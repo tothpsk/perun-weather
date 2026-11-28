@@ -14,13 +14,13 @@ GEOCODE = "https://geocoding-api.open-meteo.com/v1/search"
 WEATHER_MAX_DAYS = 16
 AIR_MAX_DAYS = 7
 
-WEATHER_VARS = "temperature_2m,apparent_temperature,uv_index,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,pressure_msl"
+WEATHER_VARS = "temperature_2m,apparent_temperature,uv_index,precipitation,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,pressure_msl,relative_humidity_2m,dew_point_2m,visibility,is_day"
 # The dedicated /v1/ecmwf endpoint does not derive uv_index (no native or
 # derived UV field is documented for IFS/AIFS); requesting it there returns
 # an all-null series rather than an error, so it is omitted for that
 # endpoint specifically and the UV chart/chip simply shows "not available".
-ECMWF_VARS = "temperature_2m,apparent_temperature,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,pressure_msl"
-AIR_VARS = "european_aqi,us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,ammonia,dust,aerosol_optical_depth,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
+ECMWF_VARS = "temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,pressure_msl,relative_humidity_2m,dew_point_2m"
+AIR_VARS = "european_aqi,us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,ammonia,dust,aerosol_optical_depth,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen,european_aqi_pm2_5,european_aqi_pm10,european_aqi_nitrogen_dioxide,european_aqi_ozone,european_aqi_sulphur_dioxide,us_aqi_pm2_5,us_aqi_pm10,us_aqi_nitrogen_dioxide,us_aqi_ozone,us_aqi_sulphur_dioxide,us_aqi_carbon_monoxide"
 
 # Models routed through the generic /v1/forecast endpoint's `models=` param.
 GENERIC_MODEL_MAP = {
@@ -210,7 +210,8 @@ def fetch_weather(location, units: str, hours: int, model: str = "best_match") -
     else:  # metric
         t_unit, w_unit, p_unit = "celsius", "kmh", "mm"
 
-    days = _days_from_hours(hours, WEATHER_MAX_DAYS)
+    # Version 6 shows every day the model provides (the charts have no range setting).
+    days = WEATHER_MAX_DAYS
     is_ecmwf = model in ECMWF_MODELS
 
     params = {
@@ -219,6 +220,7 @@ def fetch_weather(location, units: str, hours: int, model: str = "best_match") -
         "hourly": ECMWF_VARS if is_ecmwf else WEATHER_VARS,
         "daily": "sunrise,sunset",
         "forecast_days": days,
+        "past_days": 1,
         "timezone": location.timezone,
         "temperature_unit": t_unit,
         "wind_speed_unit": w_unit,
@@ -258,7 +260,8 @@ def fetch_gfs_uv(location, hours: int) -> dict:
         "latitude": location.latitude,
         "longitude": location.longitude,
         "hourly": "uv_index",
-        "forecast_days": _days_from_hours(hours, WEATHER_MAX_DAYS),
+        "forecast_days": WEATHER_MAX_DAYS,
+        "past_days": 1,
         "timezone": location.timezone,
         "models": "gfs_seamless",
     })
@@ -269,12 +272,12 @@ def fetch_air_quality(location, hours: int) -> dict:
     The air-quality API caps forecast_days at 7 and does not support the
     `models` parameter used by the weather forecast endpoint.
     """
-    days = _days_from_hours(hours, AIR_MAX_DAYS)
     params = {
         "latitude": location.latitude,
         "longitude": location.longitude,
         "hourly": AIR_VARS,
-        "forecast_days": days,
+        "forecast_days": AIR_MAX_DAYS,
+        "past_days": 1,
         "timezone": location.timezone,
     }
     return request(AIR, params)
@@ -288,7 +291,8 @@ def fetch_marine(location, hours: int) -> dict:
             "sea_surface_temperature,sea_level_height_msl,"
             "wave_height,wave_period,wave_direction"
         ),
-        "forecast_days": _days_from_hours(hours, WEATHER_MAX_DAYS),
+        "forecast_days": WEATHER_MAX_DAYS,
+        "past_days": 1,
         "timezone": location.timezone,
         "cell_selection": "sea",
     })
