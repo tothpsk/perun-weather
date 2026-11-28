@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perun Weather</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='26' fill='%23262F45'/%3E%3Cg transform='translate(14.32 14.32) scale(.62)'%3E%3Cpath d='M66 26 H78 A18 18 0 0 1 78 62 H58' fill='none' stroke='%23EEF2F8' stroke-width='13' stroke-linecap='round'/%3E%3Cpath d='M60 16 L34 64 H50 L42 108 L76 56 H60 L70 16 Z' fill='%23FDB52E' stroke='%23171A22' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E">
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<link rel="stylesheet" href="../leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Hlavná navigácia">
+    <div class="brand" id="brand"></div>
+    <div id="railMain"></div>
+    <div class="railSpacer"></div>
+    <div id="railFoot"></div>
+  </nav>
+  <aside class="places" aria-label="Lokality">
+    <div class="placesHead"><span>Lokality</span><button class="iconBtn" id="addBtn" data-tip="Pridať lokalitu" aria-label="Pridať lokalitu"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3.88v16.25M3.88 12h16.25" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button></div>
+    <div id="placeList"></div>
+    <div class="placesFoot"><div class="mutedSmall" id="modelNote"></div><div class="mutedSmall" id="srcNote"></div></div>
+  </aside>
+  <main class="main">
+    <header class="top"><div><h1 id="viewTitle">Bratislava</h1><div class="mutedSmall" id="viewSub"></div></div><button class="iconBtn refresh" id="refreshBtn" data-tip="Obnoviť údaje" aria-label="Obnoviť údaje"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></header>
+    <section id="content" class="view"></section>
+    <footer class="foot">Počasie: Open-Meteo (CC BY 4.0) · Ovzdušie: CAMS/Copernicus cez Open-Meteo · Výstrahy: MeteoAlarm · Mapy: LibreWXR, © OpenStreetMap</footer>
+  </main>
+</div>
+<div id="tip" class="tip" hidden></div>
+<div id="toast" class="toast" role="status"></div>
+<dialog id="addDlg" class="help addDlg"><div class="helpHead"><h3>Pridať lokalitu</h3><button class="iconBtn" id="addClose" aria-label="Zavrieť"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3.88 3.88l16.25 16.25M20.12 3.88L3.88 20.12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button></div>
+<div class="addRow"><input id="addQuery" type="search" placeholder="Obec alebo súradnice (48.15, 17.11)" autocomplete="off"><button class="pill" id="addGo">Hľadať</button></div><div id="addResults"></div></dialog>
+<dialog id="help" class="help"><div class="helpHead"><h3 id="helpTitle"></h3><button class="iconBtn" id="helpClose" aria-label="Zavrieť"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3.88 3.88l16.25 16.25M20.12 3.88L3.88 20.12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button></div><div id="helpBody"></div></dialog>
+<script src="../leaflet.js"></script>
+<script src="glyphs.js"></script>
+<script src="hazards.js"></script>
+<script src="core.js"></script>
+<script src="charts.js"></script>
+<script src="screens.js"></script>
+<script src="nowcast.js"></script>
+<script src="bridge.js"></script>
+</body>
+</html>

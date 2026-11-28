@@ -20,6 +20,14 @@ from .config import Location, load, save, load_cache, save_cache
 from .normalize import prepare
 
 ASSETS = Path(__file__).parent / "data"
+
+
+def ui_entry() -> Path:
+    """Front end of version 6; PERUN_UI=legacy opens the old chart.html for comparison."""
+    import os
+    if os.environ.get("PERUN_UI", "").lower() == "legacy":
+        return ASSETS / "chart.html"
+    return ASSETS / "app" / "index.html"
 EUROPE_BOUNDS = {"min_lat": 34.0, "max_lat": 72.5, "min_lon": -25.5, "max_lon": 45.5}
 EUROPE_ONLY_MODELS = {"icon_d2", "icon_eu", "arpege_europe", "knmi_arome_europe", "chmi_aladin_ce_2km", "chmi_aladin_cz_1km"}
 
@@ -104,7 +112,7 @@ class App(Adw.Application):
 
         window.set_content(box)
         window.present()
-        self.web.load_uri(Gio.File.new_for_path(str(ASSETS / "chart.html")).get_uri())
+        self.web.load_uri(Gio.File.new_for_path(str(ui_entry())).get_uri())
 
     def on_loaded(self, web, event):
         if event == WebKit.LoadEvent.FINISHED:
@@ -318,7 +326,8 @@ class App(Adw.Application):
         self.refresh_generation += 1
         generation = self.refresh_generation
         location = self.settings.locations[self.settings.selected]
-        units = self.settings.units
+        # Version 6: data are always fetched in metric units; the front end converts them.
+        units = "metric" if ui_entry().parent.name == "app" else self.settings.units
         hours = self.settings.hours
         model = self.settings.model
         marine_enabled = self.settings.marine_enabled

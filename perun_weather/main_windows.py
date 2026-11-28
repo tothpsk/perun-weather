@@ -20,6 +20,14 @@ from .normalize import prepare
 
 
 ASSETS = Path(__file__).parent / "data"
+
+
+def ui_entry() -> Path:
+    """Front end of version 6; PERUN_UI=legacy opens the old chart.html for comparison."""
+    import os
+    if os.environ.get("PERUN_UI", "").lower() == "legacy":
+        return ASSETS / "chart.html"
+    return ASSETS / "app" / "index.html"
 EUROPE_BOUNDS = {
     "min_lat": 34.0,
     "max_lat": 72.5,
@@ -158,7 +166,7 @@ class App(QObject):
 
     def start(self):
         self.window.show()
-        self.web.load(QUrl.fromLocalFile(str(ASSETS / "chart.html")))
+        self.web.load(QUrl.fromLocalFile(str(ui_entry())))
         return self.qt_app.exec()
 
     def on_loaded(self, ok):
@@ -423,7 +431,8 @@ class App(QObject):
         generation = self.refresh_generation
 
         location = self.settings.locations[self.settings.selected]
-        units = self.settings.units
+        # Version 6: data are always fetched in metric units; the front end converts them.
+        units = "metric" if ui_entry().parent.name == "app" else self.settings.units
         hours = self.settings.hours
         model = self.settings.model
         marine_enabled = self.settings.marine_enabled
