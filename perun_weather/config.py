@@ -60,10 +60,6 @@ class Settings:
     marine_enabled: bool = False
     aqi_scale: str = "eu"
     radar_enabled: bool = False
-    radar_client_id: str = ""
-    radar_client_secret: str = ""
-    radar_provider: str = "librewxr"
-    radar_weatherapi_layer: str = "precip"
 
 def load() -> Settings:
     _migrate_legacy_config()
@@ -72,7 +68,8 @@ def load() -> Settings:
     try:
         raw = json.loads((CONFIG / "settings.json").read_text(encoding="utf-8"))
         raw["locations"] = [Location(**x) for x in raw["locations"]]
-        out = Settings(**raw)
+        known = Settings.__dataclass_fields__
+        out = Settings(**{k: v for k, v in raw.items() if k in known})
         out.selected = max(0, min(out.selected, len(out.locations) - 1))
         return out
     except Exception:
