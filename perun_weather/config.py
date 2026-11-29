@@ -60,6 +60,33 @@ class Settings:
     marine_enabled: bool = False
     aqi_scale: str = "eu"
     radar_enabled: bool = False
+    # Version 6: separate display units as in the Android app (data are always fetched in metric units).
+    unit_temp: str = ""
+    unit_wind: str = ""
+    unit_pressure: str = ""
+    unit_precip: str = ""
+
+
+UNIT_CHOICES = {
+    "unit_temp": ("c", "f"),
+    "unit_wind": ("kmh", "ms", "mph", "kn"),
+    "unit_pressure": ("hpa", "mmhg", "inhg"),
+    "unit_precip": ("mm", "in"),
+}
+_LEGACY_UNITS = {
+    "metric": ("c", "kmh", "hpa", "mm"),
+    "imperial": ("f", "mph", "inhg", "in"),
+    "ms": ("c", "ms", "hpa", "mm"),
+    "knots": ("c", "kn", "hpa", "mm"),
+}
+
+
+def _fill_units(settings: "Settings") -> None:
+    """Derive the v6 display units from the old single `units` setting once."""
+    legacy = _LEGACY_UNITS.get(settings.units, _LEGACY_UNITS["metric"])
+    for (key, choices), default in zip(UNIT_CHOICES.items(), legacy):
+        if getattr(settings, key) not in choices:
+            setattr(settings, key, default)
 
 def load() -> Settings:
     _migrate_legacy_config()
@@ -71,9 +98,12 @@ def load() -> Settings:
         known = Settings.__dataclass_fields__
         out = Settings(**{k: v for k, v in raw.items() if k in known})
         out.selected = max(0, min(out.selected, len(out.locations) - 1))
+        _fill_units(out)
         return out
     except Exception:
-        return Settings()
+        out = Settings()
+        _fill_units(out)
+        return out
 
 def save(settings: Settings) -> None:
     CONFIG.mkdir(parents=True, exist_ok=True)

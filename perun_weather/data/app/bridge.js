@@ -29,19 +29,24 @@ function adapt(d){const off=Number(d.utc_offset_seconds)||0,p={name:d.name,lat:+
   const pr=h.pressure_msl;h.pressure_trend=h.time.map((_,i)=>i>=3&&ok(pr[i])&&ok(pr[i-3])?pr[i]-pr[i-3]:null);
   const air=d.air&&d.air.hourly;p.air=air&&air.european_aqi&&air.european_aqi.some(ok)?series(air,off):null;
   const m=d.marine;p.seaH=m&&m.hourly&&((m.hourly.wave_height||[]).some(ok)||(m.hourly.sea_surface_temperature||[]).some(ok))?series(m.hourly,Number(m.utc_offset_seconds)||off):null;
-  if(p.seaH)['wave_height','wave_direction','wave_period','sea_surface_temperature','sea_level_height_msl'].forEach(k=>{if(!p.seaH[k])p.seaH[k]=p.seaH.time.map(()=>null)});
+  if(p.seaH){['wave_height','wave_direction','wave_period','sea_surface_temperature','sea_level_height_msl'].forEach(k=>{if(!p.seaH[k])p.seaH[k]=p.seaH.time.map(()=>null)});p.seaH.sea_surface_temperature=p.seaH.sea_surface_temperature.map(cT)}
   p.official=(d.alerts||[]).filter(a=>a.source&&a.source!=='Local estimate'&&a.level!=='neutral').map(a=>({hz:alertHazard((a.event||'')+' '+(a.title||'')),lv:ALERT_C[a.level]?a.level:'yellow',
     name:alertName(a.event||a.title,alertHazard((a.event||'')+' '+(a.title||'')),a.source),text:a.title&&a.title!==a.event?a.title:'',src:a.issuer||a.source,area:a.source,start:isoEpoch(a.start,off),end:isoEpoch(a.end,off),official:true}))
     .filter(a=>Number.isFinite(a.start)&&Number.isFinite(a.end));
   return p}
 
 // ---------- calls from Python ----------
-window.setAppState=function(s){APP.state={...APP.state,...s};renderPlaces();updateFoot();if(S.view==='settings')renderSettings()};
-window.renderForecast=function(d){if(!d)return;APP.payload=d;const p=adapt(d);
+function applyUnits(){const s=APP.state,n={temp:s.unit_temp||'c',wind:s.unit_wind||'kmh',pres:s.unit_pressure||'hpa',prec:s.unit_precip||'mm'};
+  const changed=Object.keys(n).some(k=>UNITS[k]!==n[k]);Object.assign(UNITS,n);return changed}
+window.setAppState=function(s){APP.state={...APP.state,...s};const ch=applyUnits();if(ch&&APP.payload&&S.view!=='settings')window.renderForecast(APP.payload);else{if(ch&&APP.payload)loadPayload(APP.payload);renderPlaces()}updateFoot();if(S.view==='settings')renderSettings()};
+function loadPayload(d){APP.payload=d;const p=adapt(d);
   const key=p.lat.toFixed(3)+','+p.lon.toFixed(3);if(key!==APP.key){S.fday=S.aday=S.sday=S.skyDay=null;APP.key=key}
-  if(!p.h){P=null;$('content').innerHTML='<div class="empty">Pre túto lokalitu nie sú dostupné údaje predpovede.</div>';return}
+  if(!p.h){P=null;return false}
+  if(P&&P.ens&&P.lat===p.lat&&P.lon===p.lon)p.ens=P.ens;
   P=p;OFF=p.off;S.place={name:p.name,lat:p.lat,lon:p.lon};const real=Date.now()/1000,t=P.h.time;S.now=Math.max(t[0],Math.min(t[t.length-1],real));
-  P.alerts=[...P.official,...localAlerts(P,S.now)].filter(a=>a.end>S.now).sort((a,b)=>lvN(b.lv)-lvN(a.lv)||a.start-b.start);
+  P.alerts=[...P.official,...localAlerts(P,S.now)].filter(a=>a.end>S.now).sort((a,b)=>lvN(b.lv)-lvN(a.lv)||a.start-b.start);return true}
+window.renderForecast=function(d){if(!d)return;
+  if(!loadPayload(d)){$('content').innerHTML='<div class="empty">Pre túto lokalitu nie sú dostupné údaje predpovede.</div>';return}
   renderPlaces();go(S.view);ncRefresh(P.lat,P.lon,updateNowcast)};
 window.setRefreshing=function(on){const b=$('refreshBtn');if(b)b.classList.toggle('spin',!!on)};
 window.showToast=function(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(window._toast);window._toast=setTimeout(()=>t.classList.remove('show'),4000)};
@@ -78,14 +83,22 @@ function renderSettings(){const s=APP.state,eu=s.icon_models_available!==false;l
   MODELS.forEach(([v,l,g])=>{if(g!==grp){if(grp)opts+='</optgroup>';if(g)opts+=`<optgroup label="${g==='Global'?'Globálne':'Európa'}">`;grp=g}
     const off=EU_ONLY.includes(v)&&!eu;opts+=`<option value="${v}"${v===s.model?' selected':''}${off?' disabled':''}>${esc(l)}${off?' – len pre Európu':''}</option>`});opts+='</optgroup>';
   const sw=(k,label,help)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" class="toggle" data-set="${k}"${s[k]?' checked':''}></label>`;
+  const sel=(k,label,help,opts)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><select data-unit="${k}">${opts.map(([v,l])=>`<option value="${v}"${(s[k]||opts[0][0])===v?' selected':''}>${l}</option>`).join('')}</select></label>`;
   $('content').innerHTML=`<div class="settings"><div class="card"><div class="cardHead"><span>Predpoveď</span></div>
     <label class="setRow"><span><b>Model predpovede</b><small>Best match vyberie najvhodnejší model pre lokalitu. Ak model nemá dáta, aplikácia sa vráti k Best match.</small></span><select id="modelSel">${opts}</select></label>
     ${sw('auto','Automatické obnovenie','Údaje sa obnovia samy každých 6 hodín.')}
     ${sw('radar_enabled','Nowcast a búrky z radaru','Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.')}
     ${sw('marine_enabled','Morské údaje','Teplota mora, vlny a hladina pre pobrežné lokality.')}</div>
-    <div class="card"><div class="cardHead"><span>O aplikácii</span></div><div class="ts">Perun Weather 6 (vývojová verzia z vetvy v6). Jednotky, jazyk a nápoveda pribudnú v ďalších krokoch.</div>
+    <div class="card"><div class="cardHead"><span>Jednotky</span></div>
+    ${sel('unit_temp','Teplota','Teplota vzduchu, pocitová teplota, rosný bod a teplota mora.',[['c','°C – stupne Celzia'],['f','°F – stupne Fahrenheita']])}
+    ${sel('unit_wind','Rýchlosť vetra','Vietor, nárazy a pohyb búrok.',[['kmh','km/h'],['ms','m/s'],['mph','mph'],['kn','kn – uzly']])}
+    ${sel('unit_pressure','Tlak vzduchu','Tlak prepočítaný na hladinu mora.',[['hpa','hPa'],['mmhg','mmHg'],['inhg','inHg']])}
+    ${sel('unit_precip','Zrážky','Úhrn zrážok (mm alebo palce) a sneh (cm alebo palce).',[['mm','mm a cm'],['in','palce (in)']])}
+    <div class="ts">Hranice farieb a výstrah ostávajú rovnaké, mení sa len zobrazenie hodnôt.</div></div>
+    <div class="card"><div class="cardHead"><span>O aplikácii</span></div><div class="ts">Perun Weather 6 (vývojová verzia z vetvy v6). Jazyk a nápoveda pribudnú v ďalších krokoch.</div>
     <div class="ts">Počasie: Open-Meteo (CC BY 4.0) · Ovzdušie: CAMS/Copernicus · Výstrahy: MeteoAlarm · Radar: LibreWXR · Mapy: © OpenStreetMap</div></div></div>`;
   $('modelSel').onchange=e=>setSetting('model',e.target.value);
+  document.querySelectorAll('[data-unit]').forEach(x=>x.onchange=()=>{APP.state[x.dataset.unit]=x.value;applyUnits();if(APP.payload)loadPayload(APP.payload);renderPlaces();setSetting(x.dataset.unit,x.value)});
   document.querySelectorAll('[data-set]').forEach(c=>c.onchange=()=>{APP.state[c.dataset.set]=c.checked;setSetting(c.dataset.set,c.checked?'true':'false');if(c.dataset.set==='radar_enabled'&&P)ncRefresh(P.lat,P.lon,updateNowcast,true)})}
 
 // ---------- start ----------

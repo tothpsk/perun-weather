@@ -9,7 +9,18 @@ const ok=v=>v!=null&&Number.isFinite(v);
 
 // ---------- numbers ----------
 const num=(v,d=0)=>{if(!ok(v))return'—';let s=Math.abs(v).toFixed(d);if(+s===0)return(0).toFixed(d).replace('.',',');return(v<0?'−':'')+s.replace('.',',')};
-const deg=v=>num(v)+'°';
+// ---------- units (WeatherUnits.kt): data stay in °C, km/h, hPa, mm and cm; convert only for display ----------
+const UNITS={temp:'c',wind:'kmh',pres:'hpa',prec:'mm'};
+const W_DIV={kmh:1,ms:3.6,mph:1.609344,kn:1.852},W_SYM={kmh:'km/h',ms:'m/s',mph:'mph',kn:'kn'};
+const P_DIV={hpa:1,mmhg:1.33322387415,inhg:33.8638866667},P_SYM={hpa:'hPa',mmhg:'mmHg',inhg:'inHg'};
+const cT=v=>ok(v)&&UNITS.temp==='f'?v*1.8+32:v,cTd=v=>ok(v)&&UNITS.temp==='f'?v*1.8:v;
+const cW=v=>ok(v)?v/W_DIV[UNITS.wind]:v,cP=v=>ok(v)?v/P_DIV[UNITS.pres]:v;
+const cR=v=>ok(v)&&UNITS.prec==='in'?v/25.4:v,cS=v=>ok(v)&&UNITS.prec==='in'?v/2.54:v;
+const uT=()=>UNITS.temp==='f'?'°F':'°C',uW=()=>W_SYM[UNITS.wind],uP=()=>P_SYM[UNITS.pres],uR=()=>UNITS.prec==='in'?'in':'mm',uS=()=>UNITS.prec==='in'?'in':'cm',uRh=()=>uR()+'/h';
+const dW=()=>UNITS.wind==='ms'?1:0,dP=()=>UNITS.pres==='inhg'?2:0,dR=(d=1)=>UNITS.prec==='in'?d+1:d;
+const fW=v=>num(cW(v),dW()),fP=v=>num(cP(v),dP()),fR=(v,d=1)=>num(cR(v),dR(d)),fS=(v,d=1)=>num(cS(v),dR(d));
+const fPt=v=>num(cP(v),UNITS.pres==='inhg'?2:1); // pressure change
+const deg=v=>num(cT(v))+'°';
 
 // ---------- semantic scales (OverviewArt.kt, ForecastScreen.kt) ----------
 const rgb=(r,g,b)=>'#'+[r,g,b].map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
@@ -145,10 +156,10 @@ async function loadEnsemble(p){if(p.ens!==undefined)return p.ens;const q=`latitu
 function localAlerts(p,now){const h=p.h,out=[],i0=h.time.findIndex(t=>t>=now-3600);if(i0<0)return out;
   const win=(n,test,mk)=>{for(let i=i0;i<Math.min(h.time.length,i0+n);i++)if(test(i)){let j=i;while(j+1<h.time.length&&j+1<i0+n&&test(j+1))j++;out.push({...mk(i,j),start:h.time[i],end:h.time[j]+3600,official:false});return}};
   win(6,i=>[95,96,99].includes(h.weather_code[i]),()=>({hz:'Storm',lv:'red',name:'Búrky',text:'Model predpovedá búrku.'}));
-  win(12,i=>h.wind_gusts_10m[i]>=60,(i,j)=>({hz:'Wind',lv:'orange',name:'Vietor',text:'Nárazy vetra do '+num(Math.max(...h.wind_gusts_10m.slice(i,j+1)))+' km/h.'}));
-  win(6,i=>h.precipitation[i]>=10,()=>({hz:'Rain',lv:'orange',name:'Dážď',text:'Hodinový úhrn zrážok od 10 mm.'}));
-  win(24,i=>h.temperature_2m[i]>=35,()=>({hz:'Heat',lv:'yellow',name:'Vysoké teploty',text:'Teplota od 35 °C.'}));
-  win(24,i=>h.temperature_2m[i]<=-15,()=>({hz:'Cold',lv:'yellow',name:'Nízke teploty',text:'Teplota do −15 °C.'}));
+  win(12,i=>h.wind_gusts_10m[i]>=60,(i,j)=>({hz:'Wind',lv:'orange',name:'Vietor',text:'Nárazy vetra do '+fW(Math.max(...h.wind_gusts_10m.slice(i,j+1)))+' '+uW()+'.'}));
+  win(6,i=>h.precipitation[i]>=10,()=>({hz:'Rain',lv:'orange',name:'Dážď',text:'Hodinový úhrn zrážok od '+fR(10,0)+' '+uR()+'.'}));
+  win(24,i=>h.temperature_2m[i]>=35,()=>({hz:'Heat',lv:'yellow',name:'Vysoké teploty',text:'Teplota od '+num(cT(35))+' '+uT()+'.'}));
+  win(24,i=>h.temperature_2m[i]<=-15,()=>({hz:'Cold',lv:'yellow',name:'Nízke teploty',text:'Teplota do '+num(cT(-15))+' '+uT()+'.'}));
   return out}
 
 // ---------- astronomy (Sun and Moon positions; algorithms after SunCalc, V. Agafonkin, BSD-2) ----------

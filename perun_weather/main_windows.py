@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 
 from . import alerts
 from . import api
-from .config import Location, load, load_cache, save, save_cache
+from .config import UNIT_CHOICES, Location, load, load_cache, save, save_cache
 from .normalize import prepare
 
 
@@ -344,6 +344,9 @@ class App(QObject):
                     refresh_needed = True
                 elif key == "radar_enabled":
                     self.settings.radar_enabled = value == "true"
+                elif key in UNIT_CHOICES:
+                    if value in UNIT_CHOICES[key]:
+                        setattr(self.settings, key, value)
 
                 save(self.settings)
                 self.push_locations()
@@ -417,6 +420,10 @@ class App(QObject):
             "marine_enabled": self.settings.marine_enabled,
             "aqi_scale": self.settings.aqi_scale,
             "radar_enabled": self.settings.radar_enabled,
+            "unit_temp": self.settings.unit_temp,
+            "unit_wind": self.settings.unit_wind,
+            "unit_pressure": self.settings.unit_pressure,
+            "unit_precip": self.settings.unit_precip,
         }
 
         self.call_js(

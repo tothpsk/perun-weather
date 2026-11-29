@@ -16,7 +16,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
 from . import api
 from . import alerts
-from .config import Location, load, save, load_cache, save_cache
+from .config import UNIT_CHOICES, Location, load, save, load_cache, save_cache
 from .normalize import prepare
 
 ASSETS = Path(__file__).parent / "data"
@@ -259,6 +259,9 @@ class App(Adw.Application):
                     refresh_needed = True
                 elif key == "radar_enabled":
                     self.settings.radar_enabled = value == "true"
+                elif key in UNIT_CHOICES:
+                    if value in UNIT_CHOICES[key]:
+                        setattr(self.settings, key, value)
                     
                 save(self.settings)
                 self.push_locations()
@@ -317,6 +320,10 @@ class App(Adw.Application):
             "marine_enabled": self.settings.marine_enabled,
             "aqi_scale": self.settings.aqi_scale,
             "radar_enabled": self.settings.radar_enabled,
+            "unit_temp": self.settings.unit_temp,
+            "unit_wind": self.settings.unit_wind,
+            "unit_pressure": self.settings.unit_pressure,
+            "unit_precip": self.settings.unit_precip,
         }
         self.call_js("setAppState(" + json.dumps(payload, ensure_ascii=False) + ")")
 
