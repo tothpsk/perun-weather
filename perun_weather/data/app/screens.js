@@ -151,7 +151,7 @@ function drawOutlook(){const h=P.h,days=daysOf(h.time,dayStart(S.now)).slice(0,5
 const ncCol=r=>r>=7.6?'#EF5350':r>=2.5?'#FFCA28':r>=.5?'#66BB6A':r>=.1?'#A5D6A7':'#2A3446';
 const ncClass=r=>r>=7.6?_t('silné'):r>=2.5?_t('mierne'):r>=.5?_t('slabé'):r>=.1?_t('veľmi slabé'):_t('bez zrážok');
 function nowcastTile(i){let pts=[],src;
-  if(NC.pts&&NC.pts.length){pts=NC.pts;src=_t('LibreWXR radar a nowcast · odhad z odrazivosti')}
+  if(NC.pts&&NC.pts.length){pts=NC.pts;src=NC.src==='radar'?_t('LibreWXR radar a nowcast · odhad z odrazivosti'):_t('Open-Meteo, 15-minútový model')+(NC.fallback&&APP.state.radar_enabled?_t(' (radar nie je dostupný)'):'')}
   else{for(let q=0;q<8;q++){const tt=Math.floor(S.now/900)*900+q*900,hi=hourIndex(P.h.time,tt);pts.push([tt,V('precipitation',hi)||0,V('snowfall',hi)>0])}src=_t('Open-Meteo, hodinový model')+(APP.state.radar_enabled?_t(' (radar nie je dostupný)'):'')}
   const wet=pts.map(p=>p[1]>=.1),first=wet.indexOf(true),snowy=pts.some(p=>p[2])||(V('snowfall',i)>0&&!(V('rain',i)>0))||(NC.pts&&V('temperature_2m',i)<=0.5),w=snowy?_t('Sneženie'):_t('Dážď'),last=pts[pts.length-1][0]+(pts.length>1?pts[1][0]-pts[0][0]:900);let head;
   const mins=t=>Math.max(0,Math.round((t-S.now)/60));

@@ -27,9 +27,17 @@ function ncStrikes(gj,lat0,lon0){if(!gj||!Array.isArray(gj.features))return null
 async function ncStorm(lat,lon){const q=`lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&radius_km=100`,j=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
   const [c,l]=await Promise.all([j(`${LWX}/v2/storm-cells?${q}`),j(`${LWX}/v2/lightning?${q}&limit=500`)]);const strikes=ncStrikes(l,lat,lon);
   return{cells:ncCells(c,lat,lon),strikes,lightning:strikes?strikes.filter(x=>x.dist<=25).length:null}}
-/** Loads radar nowcast and storm cells for the place, at most every 10 minutes; calls done() when new data arrive. */
-async function ncRefresh(lat,lon,done,force=false){if(!APP.state.radar_enabled){NC.pts=NC.storm=null;NC.key='';return}
-  const key=lat.toFixed(3)+','+lon.toFixed(3);if(NC.busy||(!force&&key===NC.key&&Date.now()-NC.at<600000))return;
+// Open-Meteo minutely_15 every 10 minutes over the next hour, the rate of each quarter hour in mm/h (OverviewNowcast.kt ncModel).
+async function ncModel(lat,lon){const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&minutely_15=precipitation&forecast_minutely_15=8&past_minutely_15=1&timeformat=unixtime&timezone=GMT`);
+  if(!r.ok)throw new Error('HTTP '+r.status);const m=(await r.json()).minutely_15;const t=m.time,v=m.precipitation,base=Math.floor(Date.now()/1000);
+  return [0,10,20,30,40,50,60].map(min=>{const st=base+min*60,i=t.findIndex(x=>st>x-900&&st<=x);if(i<0||!(v[i]>=0))throw new Error('Missing nowcast interval');return[st,v[i]*4,false]})}
+/** Nowcast of the place by its source (Android ncLoad): "libre" = LibreWXR radar, the Open-Meteo model only as a fallback;
+ * "openmeteo" = the model directly. Storm cells and lightning come from LibreWXR. At most every 10 minutes. */
+async function ncRefresh(lat,lon,done,force=false){const source=curSources().nowcastSource,radarOn=!!APP.state.radar_enabled;
+  const key=lat.toFixed(3)+','+lon.toFixed(3)+','+source+','+radarOn;if(NC.busy||(!force&&key===NC.key&&Date.now()-NC.at<600000))return;
   if(key!==NC.key){NC.pts=NC.storm=null}NC.busy=true;
-  const [pts,storm]=await Promise.all([ncRadar(lat,lon).catch(e=>{console.warn('[Perun Weather] radar nowcast:',e);return null}),ncStorm(lat,lon).catch(()=>({cells:null,strikes:null,lightning:null}))]);
-  NC.pts=pts;NC.src=pts?'radar':null;NC.storm=storm;NC.key=key;NC.at=Date.now();NC.busy=false;done&&done()}
+  const useRadar=radarOn&&source!=='openmeteo';
+  const [radar,storm]=await Promise.all([useRadar?ncRadar(lat,lon).catch(e=>{console.warn('[Perun Weather] radar nowcast:',e);return null}):null,
+    radarOn?ncStorm(lat,lon).catch(()=>({cells:null,strikes:null,lightning:null})):null]);
+  let pts=radar,src=radar?'radar':null;if(!pts){pts=await ncModel(lat,lon).catch(e=>{console.warn('[Perun Weather] model nowcast:',e);return null});src=pts?'openmeteo':null}
+  NC.pts=pts;NC.src=src;NC.fallback=!radar&&source!=='openmeteo';NC.storm=storm;NC.key=key;NC.at=Date.now();NC.busy=false;done&&done()}

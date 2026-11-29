@@ -4,6 +4,7 @@
 const LANG=new URLSearchParams(location.search).get('lang')==='en'?'en':'sk';
 document.documentElement.lang=LANG;
 const EN={
+'Open-Meteo, 15-minútový model':'Open-Meteo, 15-minute model',
 "Ensemble:": "Ensemble:",
 "automatický výber podľa rodiny predpovedného modelu": "automatic choice by the family of the forecast model",
 "výber lokality": "choice of the location",
