@@ -257,3 +257,24 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .changelog details summary{cursor:pointer;color:var(--blue);font-size:13px;font-weight:600;margin:8px 0 14px}
 .lic{margin:0 0 12px;font-size:13px;line-height:1.45}.lic b{display:block;margin-bottom:2px}
 pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit;margin:0}
+/* settings hub (Android AppSettingsScreen) */
+.setWrap{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,640px);gap:20px;align-items:start}
+.setHub{padding:6px 0}
+.hubRow{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;text-align:left;border-top:1px solid #ffffff12;color:var(--text)}
+.hubRow:first-child{border-top:0}.hubRow:hover{background:#ffffff08}.hubRow.on{background:#4FC3F71A}
+.hubRow span{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.hubRow b{font-size:14px;font-weight:600}.hubRow small{color:var(--dim);font-size:12px;line-height:1.35}
+.hubRow i{font-style:normal;color:var(--blue);font-size:22px}
+.setPage{display:grid;gap:14px}.setTitle{margin:2px 0 0;font-size:22px}
+.sgroup{padding:10px 0 14px;border-top:1px solid #ffffff10}.sgroup:first-child{border-top:0;padding-top:2px}
+.sgHead{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:8px}.sgHead>span{flex:1}
+.sgroup .ts{margin-bottom:10px}
+.tileGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 14px}
+.tcell{display:flex;align-items:center;background:#1A1D24;border:1px solid #414958;border-radius:14px;min-height:52px}
+.tcell.dragging{background:#283241;border-color:var(--blue);opacity:.85}
+.tcell .drag{width:40px;display:flex;justify-content:center;cursor:grab}
+.tcell label{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:12px;cursor:pointer;font-size:14px}
+.tcell input{width:18px;height:18px;accent-color:#4FC3F7}
+.pctRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.err{color:#FF8A80;font-size:12.5px;margin:0 0 8px}
+@media (max-width:1050px){.setWrap{grid-template-columns:1fr}}
+.setSec{margin:14px 0 6px;color:var(--text);font-weight:600}

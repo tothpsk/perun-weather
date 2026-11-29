@@ -35,8 +35,16 @@ const AQIB=[[20,'#50F0E6',_t('Dobrá')],[40,'#50CCAA',_t('Prijateľná')],[60,'#
 const aqiBand=v=>!ok(v)||v<0?null:AQIB.find(b=>v<=b[0]);
 // Air quality screen uses its own six colours (AirQualityScreen.kt) with the European AQI bands.
 const AQC=['#50D7B7','#9CCC65','#FFCA28','#FF8A65','#EF5350','#AB47BC'];
-const aqLevel=v=>!ok(v)||v<0?-1:v<=20?0:v<=40?1:v<=60?2:v<=80?3:v<=100?4:5;
+// Detail scale (Android AirPreferences: perun_air_detail scale European|UnitedStates, gasUnit Micrograms|Ppb).
+const AQUS=()=>APP.state.aqi_scale==='us',AQKEY=()=>AQUS()?'us_aqi':'european_aqi';
+const aqLevel=v=>{if(!ok(v)||v<0)return -1;const L=AQUS()?[50,100,150,200,300]:[20,40,60,80,100],k=L.findIndex(x=>v<=x);return k<0?5:k};
 const aqColor=v=>{const l=aqLevel(v);return l<0?'#8294AD':AQC[l]};
+const aqLabel=l=>(AQUS()?[_t('Dobrá'),_t('Mierna'),_t('Nezdravá pre citlivé skupiny'),_t('Nezdravá'),_t('Veľmi nezdravá'),_t('Nebezpečná')]:[_t('Dobrá'),_t('Prijateľná'),_t('Mierna'),_t('Zlá'),_t('Veľmi zlá'),_t('Extrémne zlá')])[l]||'';
+const PPB=()=>APP.state.gas_unit==='ppb';
+const GASF={nitrogen_dioxide:.5314,ozone:.5094,sulphur_dioxide:.3816,carbon_monoxide:.000873};
+const gasConv=(k,v)=>!PPB()||!ok(v)?v:v*(GASF[k]||1);
+const gasUnit=k=>!PPB()?'µg/m³':k==='carbon_monoxide'?'ppm':k in GASF?'ppb':'µg/m³';
+const gasDec=(k,v)=>PPB()&&k==='carbon_monoxide'?2:v<10?1:0;
 const windAlert=k=>!ok(k)||k<50?null:k<62?'#FDD835':k<89?'#FB8C00':'#E53935';
 const BFT_L=[0,1.1,5.8,12.2,19.8,28.8,38.9,50,61.9,74.9,88.2,102.6,117.7];
 const BFT_C=['#6270B7','#39619F','#4994A9','#4D8D7C','#53A553','#359E35','#A69D50','#A0645C','#AF5088','#754A92','#45698D','#5B9098','#7D44A5'];
@@ -149,12 +157,18 @@ const KEYS='temperature_2m,apparent_temperature,precipitation,precipitation_prob
 const AIRK='european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide,european_aqi_pm2_5,european_aqi_pm10,european_aqi_nitrogen_dioxide,european_aqi_ozone,european_aqi_sulphur_dioxide,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen';
 const ENSK='temperature_2m,apparent_temperature,precipitation,wind_speed_10m,wind_gusts_10m,cloud_cover,uv_index,relative_humidity_2m,dew_point_2m,visibility,pressure_msl';
 const pct=(a,p)=>{a=a.filter(ok).sort((x,y)=>x-y);if(!a.length)return null;const k=(a.length-1)*p/100,f=Math.floor(k),c=Math.min(f+1,a.length-1);return a[f]+(a[c]-a[f])*(k-f)};
-async function loadEnsemble(p){if(p.ens!==undefined)return p.ens;const q=`latitude=${p.lat}&longitude=${p.lon}&timezone=auto&timeformat=unixtime`;
+// Ensemble envelope percentiles from the settings (Android LongEnvelopePreferences: perun_long_forecast envelopeLower/Upper).
+const envLo=()=>{const s=APP.state;return Number.isInteger(s.envelope_lower)?s.envelope_lower:10},envHi=()=>{const s=APP.state;return Number.isInteger(s.envelope_upper)?s.envelope_upper:90};
+const envText=t=>t.replace(/P10/g,'P'+envLo()).replace(/P90/g,'P'+envHi());
+// Members are kept, so a change of the percentiles does not need a new download.
+function ensBands(p){const m=p.ensM;if(!m)return null;const k=envLo()+'-'+envHi();if(p.ens&&p.ensK===k)return p.ens;const out={time:m.time};
+  Object.entries(m.v).forEach(([v,mem])=>{const lo=[],me=[],hi=[];m.time.forEach((_,i)=>{const xs=mem.map(a=>a[i]);lo.push(pct(xs,envLo()));me.push(pct(xs,50));hi.push(pct(xs,envHi()))});out[v]=[lo,me,hi]});
+  p.ens=out;p.ensK=k;return out}
+async function loadEnsemble(p){if(p.ensM!==undefined)return p.ensM?ensBands(p):null;const q=`latitude=${p.lat}&longitude=${p.lon}&timezone=auto&timeformat=unixtime`;
   try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);const r=await fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${q}&models=ecmwf_ifs025_ensemble&forecast_days=16&hourly=${ENSK}`,{signal:c.signal});clearTimeout(t);const j=await r.json();if(j.error)throw 0;
-    const h=j.hourly,out={time:h.time};ENSK.split(',').forEach(v=>{const mem=Object.keys(h).filter(k=>k===v||k.startsWith(v+'_member')).map(k=>h[k]);if(!mem.length)return;
-      const lo=[],me=[],hi=[];h.time.forEach((_,i)=>{const xs=mem.map(m=>m[i]);lo.push(pct(xs,10));me.push(pct(xs,50));hi.push(pct(xs,90))});out[v]=[lo,me,hi]});p.ens=out}
-  catch(e){p.ens=null}
-  return p.ens}
+    const h=j.hourly,v={};ENSK.split(',').forEach(k=>{const mem=Object.keys(h).filter(x=>x===k||x.startsWith(k+'_member')).map(x=>h[x]);if(mem.length)v[k]=mem});p.ensM={time:h.time,v}}
+  catch(e){p.ensM=null;p.ens=null}
+  return p.ensM?ensBands(p):null}
 // Local estimates from the forecast (AlertModel.kt): thunderstorm, gusts, precipitation, heat, cold.
 function localAlerts(p,now){const h=p.h,out=[],i0=h.time.findIndex(t=>t>=now-3600);if(i0<0)return out;
   const win=(n,test,mk)=>{for(let i=i0;i<Math.min(h.time.length,i0+n);i++)if(test(i)){let j=i;while(j+1<h.time.length&&j+1<i0+n&&test(j+1))j++;out.push({...mk(i,j),start:h.time[i],end:h.time[j]+3600,official:false});return}};

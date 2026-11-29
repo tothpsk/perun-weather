@@ -16,7 +16,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
 from . import api
 from . import alerts
-from .config import UNIT_CHOICES, Location, load, save, load_cache, save_cache
+from .config import REFRESH_CHOICES, UNIT_CHOICES, Location, load, save, load_cache, save_cache
 from . import __version__
 from .normalize import prepare
 
@@ -263,6 +263,7 @@ class App(Adw.Application):
                 value = message.get("value")
                 if key == "auto":
                     self.settings.auto = value == "true"
+                    self.settings.refresh_minutes = 360 if self.settings.auto else 0
                 elif key == "units":
                     self.settings.units = value
                     refresh_needed = True
@@ -286,6 +287,17 @@ class App(Adw.Application):
                         save(self.settings)
                         self.load_ui()
                         return
+                elif key == "refresh_minutes":
+                    minutes = int(value)
+                    if minutes in REFRESH_CHOICES:
+                        self.settings.refresh_minutes = minutes
+                        self.settings.auto = minutes > 0
+                elif key == "gas_unit":
+                    self.settings.gas_unit = "ppb" if value == "ppb" else "ugm3"
+                elif key == "envelope":
+                    lo, hi = (int(x) for x in str(value).split(",", 1))
+                    if 0 <= lo < hi <= 100:
+                        self.settings.envelope_lower, self.settings.envelope_upper = lo, hi
                 elif key == "aqi_scale":
                     self.settings.aqi_scale = "us" if value == "us" else "eu"
                 elif key == "marine_enabled":
@@ -307,7 +319,7 @@ class App(Adw.Application):
                 save(self.settings)
                 self.push_locations()
                 
-                if key == "auto":
+                if key in ("auto", "refresh_minutes"):
                     self._arm_timer()
 
             if refresh_needed:
@@ -367,6 +379,10 @@ class App(Adw.Application):
             "unit_precip": self.settings.unit_precip,
             "ui": self.settings.ui,
             "version": __version__,
+            "refresh_minutes": self.settings.refresh_minutes,
+            "gas_unit": self.settings.gas_unit,
+            "envelope_lower": self.settings.envelope_lower,
+            "envelope_upper": self.settings.envelope_upper,
         }
         self.call_js("setAppState(" + json.dumps(payload, ensure_ascii=False) + ")")
 
@@ -508,8 +524,8 @@ class App(Adw.Application):
             self.call_js("showToast('Unable to load forecast data.')")
 
         now = datetime.now().strftime("%H:%M")
-        if self.settings.auto:
-            next_time = datetime.fromtimestamp(datetime.now().timestamp() + 21600).strftime("%H:%M")
+        if self.settings.refresh_minutes > 0:
+            next_time = datetime.fromtimestamp(datetime.now().timestamp() + self.settings.refresh_minutes * 60).strftime("%H:%M")
             status = f"Last updated: {now} · next auto-refresh: {next_time}"
         else:
             status = f"Last updated: {now} · auto-refresh disabled"
@@ -520,8 +536,8 @@ class App(Adw.Application):
         if self.timer_id:
             GLib.source_remove(self.timer_id)
             self.timer_id = None
-        if self.settings.auto:
-            self.timer_id = GLib.timeout_add_seconds(21600, self._timer)
+        if self.settings.refresh_minutes > 0:
+            self.timer_id = GLib.timeout_add_seconds(self.settings.refresh_minutes * 60, self._timer)
 
     def _timer(self):
         self.refresh()

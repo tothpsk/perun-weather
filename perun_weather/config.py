@@ -67,7 +67,14 @@ class Settings:
     unit_precip: str = ""
     # Version 6: screen choices of the front end (charts shown, custom charts, sea charts).
     ui: dict = field(default_factory=dict)
+    # Version 6, settings as in the Android app.
+    refresh_minutes: int = -1          # 0 = never; -1 = derive from the old `auto` switch once
+    gas_unit: str = "ugm3"             # "ugm3" or "ppb" (CO in ppm)
+    envelope_lower: int = 10           # ensemble envelope percentiles
+    envelope_upper: int = 90
 
+
+REFRESH_CHOICES = (0, 15, 30, 60, 120, 180, 360, 720, 1440)
 
 UNIT_CHOICES = {
     "unit_temp": ("c", "f"),
@@ -90,6 +97,19 @@ def _fill_units(settings: "Settings") -> None:
         if getattr(settings, key) not in choices:
             setattr(settings, key, default)
 
+def _fill_v6(settings: "Settings") -> None:
+    """Defaults and range checks of the v6 settings (Android app 1.5.0 values)."""
+    if settings.refresh_minutes not in REFRESH_CHOICES:
+        settings.refresh_minutes = 360 if settings.auto else 0
+    if settings.gas_unit not in ("ugm3", "ppb"):
+        settings.gas_unit = "ugm3"
+    if settings.aqi_scale not in ("eu", "us"):
+        settings.aqi_scale = "eu"
+    lo, hi = settings.envelope_lower, settings.envelope_upper
+    if not (isinstance(lo, int) and isinstance(hi, int) and 0 <= lo < hi <= 100):
+        settings.envelope_lower, settings.envelope_upper = 10, 90
+
+
 def load() -> Settings:
     _migrate_legacy_config()
     CONFIG.mkdir(parents=True, exist_ok=True)
@@ -101,10 +121,12 @@ def load() -> Settings:
         out = Settings(**{k: v for k, v in raw.items() if k in known})
         out.selected = max(0, min(out.selected, len(out.locations) - 1))
         _fill_units(out)
+        _fill_v6(out)
         return out
     except Exception:
         out = Settings()
         _fill_units(out)
+        _fill_v6(out)
         return out
 
 def save(settings: Settings) -> None:

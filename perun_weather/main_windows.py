@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 
 from . import alerts
 from . import api
-from .config import UNIT_CHOICES, Location, load, load_cache, save, save_cache
+from .config import REFRESH_CHOICES, UNIT_CHOICES, Location, load, load_cache, save, save_cache
 from . import __version__
 from .normalize import prepare
 
@@ -330,6 +330,7 @@ class App(QObject):
 
                 if key == "auto":
                     self.settings.auto = value == "true"
+                    self.settings.refresh_minutes = 360 if self.settings.auto else 0
 
                 elif key == "units":
                     self.settings.units = value
@@ -360,6 +361,17 @@ class App(QObject):
                         self.load_ui()
                         return
 
+                elif key == "refresh_minutes":
+                    minutes = int(value)
+                    if minutes in REFRESH_CHOICES:
+                        self.settings.refresh_minutes = minutes
+                        self.settings.auto = minutes > 0
+                elif key == "gas_unit":
+                    self.settings.gas_unit = "ppb" if value == "ppb" else "ugm3"
+                elif key == "envelope":
+                    lo, hi = (int(x) for x in str(value).split(",", 1))
+                    if 0 <= lo < hi <= 100:
+                        self.settings.envelope_lower, self.settings.envelope_upper = lo, hi
                 elif key == "aqi_scale":
                     self.settings.aqi_scale = "us" if value == "us" else "eu"
                 elif key == "marine_enabled":
@@ -381,7 +393,7 @@ class App(QObject):
                 save(self.settings)
                 self.push_locations()
 
-                if key == "auto":
+                if key in ("auto", "refresh_minutes"):
                     self._arm_timer()
 
             if refresh_needed:
@@ -456,6 +468,10 @@ class App(QObject):
             "unit_precip": self.settings.unit_precip,
             "ui": self.settings.ui,
             "version": __version__,
+            "refresh_minutes": self.settings.refresh_minutes,
+            "gas_unit": self.settings.gas_unit,
+            "envelope_lower": self.settings.envelope_lower,
+            "envelope_upper": self.settings.envelope_upper,
         }
 
         self.call_js(
@@ -621,9 +637,9 @@ class App(QObject):
 
         now = datetime.now().strftime("%H:%M")
 
-        if self.settings.auto:
+        if self.settings.refresh_minutes > 0:
             next_time = datetime.fromtimestamp(
-                datetime.now().timestamp() + 21600
+                datetime.now().timestamp() + self.settings.refresh_minutes * 60
             ).strftime("%H:%M")
             status = (
                 f"Last updated: {now} · next auto-refresh: {next_time}"
@@ -639,8 +655,8 @@ class App(QObject):
     def _arm_timer(self):
         self.timer.stop()
 
-        if self.settings.auto:
-            self.timer.start(21600 * 1000)
+        if self.settings.refresh_minutes > 0:
+            self.timer.start(self.settings.refresh_minutes * 60 * 1000)
 
 
 def main():
