@@ -36,16 +36,27 @@ def _current(loc, model: str):
         return None
 
 
-def _alerts(loc, alert_source: str):
-    ids = set(alert_source_set(alert_source)) - {"local"}
-    if not ids:
-        return []
-    try:
-        data = cap.fetch_unified(loc, "v2:" + ",".join(sorted(ids)))
-    except Exception:  # noqa: BLE001 - a failed source gives no mark, as on the Now screen
-        return []
-    return [{"hazards": a["hazards"], "level": a["level"], "start": a["start"], "end": a["end"], "refs": a["refs"]}
-            for a in data.get("alerts", [])]
+def _alerts(loc, alert_source: str, model: str):
+    """Official warnings of the place and, when they are chosen for it, the local estimates from the forecast."""
+    chosen = set(alert_source_set(alert_source))
+    ids = chosen - {"local"}
+    out = []
+    if ids:
+        try:
+            data = cap.fetch_unified(loc, "v2:" + ",".join(sorted(ids)))
+            out += [{"hazards": a["hazards"], "level": a["level"], "start": a["start"], "end": a["end"], "refs": a["refs"]}
+                    for a in data.get("alerts", [])]
+        except Exception:  # noqa: BLE001 - a failed source gives no mark, as on the Now screen
+            pass
+    if "local" in chosen:
+        try:
+            from . import notify
+            hourly, _off = notify.fetch_hourly(loc, model)
+            out += [{"hazards": a["hazards"], "level": a["level"], "start": a["start"], "end": a["end"], "refs": a["refs"],
+                     "local": True} for a in notify.local_alerts(hourly, time.time())]
+        except Exception:  # noqa: BLE001
+            pass
+    return out
 
 
 def summaries(settings, force: bool = False) -> list[dict]:
@@ -60,7 +71,7 @@ def summaries(settings, force: bool = False) -> list[dict]:
         if hit and not force and now - hit[0] < KEEP:
             out.append(hit[1])
             continue
-        item = {"key": key, "current": _current(loc, src["weatherModel"]), "alerts": _alerts(loc, src["alertSource"])}
+        item = {"key": key, "current": _current(loc, src["weatherModel"]), "alerts": _alerts(loc, src["alertSource"], src["weatherModel"])}
         _CACHE[sig] = (now, item)
         out.append(item)
     return out

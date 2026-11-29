@@ -4,6 +4,7 @@
 const LANG=new URLSearchParams(location.search).get('lang')==='en'?'en':'sk';
 document.documentElement.lang=LANG;
 const EN={
+"Potiahni pre zmenu šírky":"Drag to change the width",
 "Smer vetra":"Wind direction",
 "Dorastajúci kosáčik":"Waxing crescent",
 "Dorastajúci Mesiac":"Waxing gibbous",

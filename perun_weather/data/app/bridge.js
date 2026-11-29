@@ -47,7 +47,7 @@ function adapt(d){const off=Number(d.utc_offset_seconds)||0,p={name:d.name,lat:+
 
 // ---------- screen choices kept in settings.json (key "ui") ----------
 let uiLoaded=false;
-function loadUi(){if(uiLoaded||!APP.state.ui)return;uiLoaded=true;const u=APP.state.ui||{};const ids=(a,all)=>Array.isArray(a)?a.filter(x=>all.includes(x)):null;
+function loadUi(){if(uiLoaded||!APP.state.ui)return;uiLoaded=true;const u=APP.state.ui||{};if(u.side)setSide(u.side,false);const ids=(a,all)=>Array.isArray(a)?a.filter(x=>all.includes(x)):null;
   const ch=ids(u.charts,['Temp','Rain','Wind','Cloud','Uv','Humidity','Visibility','Pressure']);if(ch)S.enabled=new Set(ch);
   const se=ids(u.sea,Object.keys(SM));if(se)S.seaShow=new Set(se);if(Array.isArray(u.seaHide))S.seaHide=new Set(u.seaHide.filter(x=>x==='max'||x==='min'));
   const cg=(a,cat)=>Array.isArray(a)?a.filter(g=>g&&g.id&&g.title&&Array.isArray(g.metrics)).map(g=>({id:String(g.id),title:String(g.title).slice(0,40),visible:g.visible!==false,metrics:g.metrics.filter(m=>m in cat).slice(0,4)})).filter(g=>g.metrics.length).slice(0,3):null;
@@ -90,10 +90,16 @@ const dragIcon='<svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="tru
 function placeMark(items){if(!items||!items.length)return'';const g=groupAlerts([...items].sort((a,b)=>LEVEL_RANK[b.lv]-LEVEL_RANK[a.lv]));
   const f=g[0],rest=g.slice(1),rc=rest.length?ALERT_C[rest.reduce((m,x)=>LEVEL_RANK[x.lv]>LEVEL_RANK[m]?x.lv:m,rest[0].lv)]:'';
   return `<span class="pmark" data-tip="${esc(g.map(x=>x.name+' · '+ALERT_N[x.lv]).join('\n'))}">${hazard(f.hz,ALERT_C[f.lv],22)}${rest.length?`<b style="color:${rc};border-color:${rc}">+${rest.length}</b>`:''}</span>`}
-function renderPlaces(){const L=APP.state.locations||[],sel=APP.state.selected,keys=APP.state.location_keys||[];
+// The list of places can be widened by its right edge; the width is saved with the interface settings.
+function setSide(w,save){w=Math.max(220,Math.min(480,Math.round(w)));document.documentElement.style.setProperty('--side',w+'px');if(save){APP.state.ui={...(APP.state.ui||{}),side:w};setSetting('ui',JSON.stringify(APP.state.ui))}}
+function hookSideGrip(){const pl=document.querySelector('.places');if(!pl||pl.querySelector('.sideGrip'))return;const g=document.createElement('div');g.className='sideGrip';g.title=_t('Potiahni pre zmenu šírky');pl.appendChild(g);
+  g.onpointerdown=e=>{e.preventDefault();g.setPointerCapture(e.pointerId);g.classList.add('on');const x0=e.clientX,w0=pl.getBoundingClientRect().width;
+    g.onpointermove=ev=>setSide(w0+ev.clientX-x0,false);g.onpointerup=ev=>{g.onpointermove=g.onpointerup=null;g.classList.remove('on');setSide(w0+ev.clientX-x0,true);if(S.view!=='maps')go(S.view)}};
+  g.ondblclick=()=>{setSide(256,true);go(S.view)}}
+function renderPlaces(){hookSideGrip();const L=APP.state.locations||[],sel=APP.state.selected,keys=APP.state.location_keys||[];
   $('placeList').innerHTML=L.length?L.map((p,k)=>{let wx='',al=null;const sm=PLACES[keys[k]];
-    if(k===sel&&P&&P.h){const i=hourIndex(P.h.time,S.now);wx=sym(P.h.weather_code[i],28,P.h.is_day[i]===1)+`<b>${deg(P.h.temperature_2m[i])}</b>`;al=(P.official||[]).filter(a=>a.end>S.now)}
-    else if(sm){if(sm.current)wx=sym(sm.current.code,28,sm.current.day)+`<b>${deg(sm.current.t)}</b>`;al=(sm.alerts||[]).map(officialAlert).filter(a=>a.end>S.now)}
+    if(k===sel&&P&&P.h){const i=hourIndex(P.h.time,S.now);wx=sym(P.h.weather_code[i],28,P.h.is_day[i]===1)+`<b>${deg(P.h.temperature_2m[i])}</b>`;al=(P.alerts||[]).filter(a=>a.end>S.now)}
+    else if(sm){if(sm.current)wx=sym(sm.current.code,28,sm.current.day)+`<b>${deg(sm.current.t)}</b>`;al=(sm.alerts||[]).map(a=>a.local?{...officialAlert(a),official:false,local:true,name:hzName((a.hazards||['Generic'])[0])}:officialAlert(a)).filter(a=>a.end>S.now)}
     return `<div class="place${k===sel?' on':''}" data-k="${k}" role="button" tabindex="0"><span class="pwx">${wx}</span><span class="pname"><b>${esc(p.name)}</b><small>${esc(p.country||'')}</small></span>${placeMark(al)}<span class="phandle" data-tip="${_t('Presunúť lokalitu')}" aria-label="${_t('Presunúť lokalitu')}">${dragIcon}</span>${L.length>1?`<button class="del" data-del="${k}" data-tip="${_t('Odstrániť lokalitu')}" aria-label="${_t('Odstrániť')} ${esc(p.name)}">×</button>`:''}</div>`}).join(''):_t('<div class="mutedSmall pad">Zatiaľ nemáš žiadnu lokalitu. Pridaj ju tlačidlom +.</div>');
   document.querySelectorAll('.place').forEach(el=>{const k=+el.dataset.k;
     el.onclick=e=>{if(e.target.closest('.del')||e.target.closest('.phandle'))return;if(k!==APP.state.selected){APP.state.selected=k;renderPlaces();$('content').innerHTML=_t('<div class="empty">Načítavam údaje…</div>');native('select',{index:k})}};

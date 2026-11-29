@@ -15,6 +15,11 @@ function setCursor(g,t,kind='hover'){const G=cursorGroup(g);G[kind]=t;if(G.raf)r
 // The same smoothing as smoothPath on the values, so marks sit on the drawn line.
 function smoothVals(v){const o=v.slice();let a=0;while(a<v.length){if(!ok(v[a])){a++;continue}let b=a;while(b+1<v.length&&ok(v[b+1]))b++;const ys=v.slice(a,b+1);
   for(let r=0;r<2;r++){const c=ys.slice();for(let k=1;k<ys.length-1;k++)ys[k]=.25*c[k-1]+.5*c[k]+.25*c[k+1]}ys.forEach((y,k)=>o[a+k]=y);a=b+1}return o}
+// Monotone cubic through the points (Android seaCurve): no overshoot, the curve passes through every value.
+function monoPath(p){if(p.length<2)return p.length?`M${p[0][0]} ${p[0][1]}`:'';const n=p.length,dl=[],sl=new Array(n).fill(0);for(let i=0;i<n-1;i++)dl.push((p[i+1][1]-p[i][1])/(p[i+1][0]-p[i][0]));
+  sl[0]=dl[0];sl[n-1]=dl[n-2];for(let i=1;i<n-1;i++){const a=dl[i-1],b=dl[i];sl[i]=a*b<=0?0:2*a*b/(a+b)}
+  for(let i=0;i<n-1;i++){if(dl[i]===0){sl[i]=0;sl[i+1]=0}else{const a=sl[i]/dl[i],b=sl[i+1]/dl[i],l=Math.hypot(a,b);if(l>3){sl[i]=3/l*a*dl[i];sl[i+1]=3/l*b*dl[i]}}}
+  let d=`M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;for(let i=0;i<n-1;i++){const [ax,ay]=p[i],[bx,by]=p[i+1],h=(bx-ax)/3;d+=`C${(ax+h).toFixed(1)} ${(ay+sl[i]*h).toFixed(1)} ${(bx-h).toFixed(1)} ${(by-sl[i+1]*h).toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`}return d}
 function smoothPath(pts){if(pts.length<2)return'';const ys=pts.map(p=>p[1]);for(let r=0;r<2;r++){const c=ys.slice();for(let k=1;k<ys.length-1;k++)ys[k]=.25*c[k-1]+.5*c[k]+.25*c[k+1]}
   let d=`M${pts[0][0].toFixed(1)} ${ys[0].toFixed(1)}`;for(let k=0;k<pts.length-1;k++){const x1=pts[k][0],x2=pts[k+1][0],y1=ys[k],y2=ys[k+1],y0=ys[Math.max(k-1,0)],y3=ys[Math.min(k+2,pts.length-1)],lo=Math.min(y1,y2),hi=Math.max(y1,y2),cl=v=>Math.max(lo,Math.min(hi,v));
     d+=`C${(x1+(x2-x1)/3).toFixed(1)} ${cl(y1+(y2-y0)/6).toFixed(1)} ${(x2-(x2-x1)/3).toFixed(1)} ${cl(y2-(y3-y1)/6).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`}return d}
@@ -38,7 +43,9 @@ function timeChart(el,cfg){
     const y=(m,v)=>{const [lo,hi]=sc[m.axis];return bottom-(v-lo)/(hi-lo)*(bottom-top)};
     let o=`<svg width="${W}" height="${H}" class="tc" role="img" aria-label="${esc(cfg.title||'')}"><defs><clipPath id="cp${el.id}"><rect x="${left}" y="${top}" width="${wd}" height="${bottom-top}"/></clipPath></defs>`;
     o+=`<g clip-path="url(#cp${el.id})">`;
-    if(cfg.isDay)idx.forEach(i=>{if(cfg.isDay(i))o+=`<rect x="${x(cfg.times[i])}" y="${top}" width="${Math.max(0,x(cfg.times[i]+step)-x(cfg.times[i]))+.4}" height="${bottom-top}" fill="#FFFFFF0C"/>`});
+    // Daylight as one band per day (hour rectangles side by side show seams).
+    if(cfg.isDay){let a=null,b=null;const flush=()=>{if(a!=null)o+=`<rect x="${x(a).toFixed(1)}" y="${top}" width="${Math.max(0,x(b)-x(a)).toFixed(1)}" height="${bottom-top}" fill="#FFFFFF0C"/>`;a=null};
+      idx.forEach(i=>{if(cfg.isDay(i)){if(a==null)a=cfg.times[i];b=cfg.times[i]+step}else flush()});flush()}
     for(let k=0;k<=4;k++){const yy=top+(bottom-top)*k/4;o+=`<line x1="${left}" x2="${right}" y1="${yy}" y2="${yy}" stroke="${C.edge}" stroke-opacity=".5" stroke-width=".5"/>`}
     if(cfg.zeroLine){const m=shown[0],yy=y(m,0);o+=`<line x1="${left}" x2="${right}" y1="${yy}" y2="${yy}" stroke="#BBC4D2" stroke-opacity=".7"/>`}
     shown.forEach(m=>{const col=typeof m.color==='function'?m.color(3):m.color;
@@ -48,8 +55,8 @@ function timeChart(el,cfg){
       if(m.kind==='bar'){idx.forEach(i=>{const v=m.vals[i];if(ok(v)&&v>0){const a=x(cfg.times[i]-step),b=x(cfg.times[i]),yy=y(m,v);o+=`<rect x="${a+.25}" y="${yy}" width="${Math.max(.5,b-a-.5)}" height="${Math.max(0,bottom-yy)}" fill="${m.barColor?m.barColor(i):col}"/>`}})}
       else{const segs=segments(cfg.times,m.vals,step,x,v=>y(m,v));
         if(m.kind==='area'){const z=y(m,0);segs.forEach(s=>{o+=`<path d="${smoothPath(s)}L${s[s.length-1][0]} ${z}L${s[0][0]} ${z}Z" fill="${col}" fill-opacity=".18"/>`})}
-        segs.forEach(s=>{o+=`<path d="${m.step?('M'+s.map(p=>p.join(' ')).join('L')):smoothPath(s)}" fill="none" stroke="${col}" stroke-width="1.8" ${m.dash?'stroke-dasharray="5 3"':''} stroke-linejoin="round"/>`});
-        if(m.marks){const sv=smoothVals(m.vals);m.marks.forEach(([i,high])=>{const xx=x(cfg.times[i]),yy=y(m,sv[i]);if(xx<left||xx>right)return;o+=high?`<path d="M${xx} ${yy-11}l4.5 8h-9z" fill="#4FC3F7"/>`:`<path d="M${xx} ${yy+11}l4.5-8h-9z" fill="#FFA45B"/>`})}}});
+        segs.forEach(s=>{o+=`<path d="${m.step?('M'+s.map(p=>p.join(' ')).join('L')):m.mono?monoPath(s):smoothPath(s)}" fill="none" stroke="${col}" stroke-width="1.8" ${m.dash?'stroke-dasharray="5 3"':''} stroke-linejoin="round"/>`});
+        if(m.marks){const sv=m.mono?m.vals:smoothVals(m.vals);m.marks.forEach(([i,high])=>{const xx=x(cfg.times[i]),yy=y(m,sv[i]);if(xx<left||xx>right)return;o+=high?`<path d="M${xx} ${yy-4}l-4 8h8z" fill="#4FC3F7"/>`:`<path d="M${xx} ${yy+4}l-4-8h8z" fill="#FFA45B"/>`})}}});
     o+='</g>';
     // axes: line in the colour of the first quantity of the axis, unit or icon above
     axes.forEach((a,k)=>{const m=shown.find(s=>s.axis===a),c=typeof m.color==='function'?m.color(3):m.color,isL=k%2===0,ax=isL?left-40*Math.floor(k/2):right+40*Math.floor(k/2),A=(cfg.axes&&cfg.axes[a])||{};
@@ -73,7 +80,7 @@ function timeChart(el,cfg){
     el.innerHTML=o;const svg=el.querySelector('svg'),cur=svg.querySelector('.cur'),hit=svg.querySelector('.hit');
     const draw=t=>{if(t==null){cur.innerHTML='';return}let bi=-1,bd=1e12;idx.forEach(i=>{const d=Math.abs(cfg.times[i]-t);if(d<bd){bd=d;bi=i}});if(bi<0||bd>step*1.5){cur.innerHTML='';return}
       const tt=cfg.times[bi],xx=x(tt);let s=marker(tt,C.blue,cfg.badgeTime?hhmm(tt):dmy(tt)+' '+hhmm(tt),cfg.compact?17:20);let prev=-1e9;
-      shown.map(m=>{const v=m.vals[bi];if(!ok(v))return null;const lv=m.kind!=='bar'&&!m.step?(m._sv||(m._sv=smoothVals(m.vals)))[bi]:v;return [m,v,Math.max(top,Math.min(bottom,y(m,ok(lv)?lv:v)))]}).filter(Boolean).sort((a,b)=>a[2]-b[2]).forEach(([m,v,yy])=>{
+      shown.map(m=>{const v=m.vals[bi];if(!ok(v))return null;const lv=m.kind!=='bar'&&!m.step&&!m.mono?(m._sv||(m._sv=smoothVals(m.vals)))[bi]:v;return [m,v,Math.max(top,Math.min(bottom,y(m,ok(lv)?lv:v)))]}).filter(Boolean).sort((a,b)=>a[2]-b[2]).forEach(([m,v,yy])=>{
         const c=typeof m.color==='function'?m.color(v):m.color,lab=(m.fmt?m.fmt(v,bi):num(v,m.dec??1)+(m.unit?' '+m.unit:'')),w=textW(lab,9.5)+6,h=15,cy=Math.max(Math.max(top,Math.min(bottom-h,yy-h/2)),prev+2);prev=cy+h;
         const cx=xx+6+w<=right?xx+6:xx-6-w;s+=`<circle cx="${xx}" cy="${yy}" r="3" fill="${c}"/><rect x="${cx}" y="${cy}" width="${w}" height="${h}" rx="3" fill="${C.badge}" stroke="${c}"/><text x="${cx+3}" y="${cy+11}" fill="${c}" font-size="9.5">${lab}</text>`});
       cur.innerHTML=s};

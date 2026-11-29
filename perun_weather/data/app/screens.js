@@ -427,7 +427,7 @@ function renderSea(){const M=P.seaH,G=cursorGroup('sea'),on=!!APP.state.marine_e
   graphs.forEach(g=>{const hasLevel=g.metrics.includes('Level');
     HELP['seaChart_'+g.id]=()=>[g.title,g.metrics.map(m=>hrow(SM[m].color,SM[m].label+' · '+seaUnit(m),SM[m].tip)).join('')+(hasLevel?`<div class="hrow"><svg width="12" height="12"><path d="M6 1l5 9H1z" fill="${SEA_RISE}"/></svg><div><b>${_t('Modelové maximum')}</b></div></div><div class="hrow"><svg width="12" height="12"><path d="M6 11L1 2h10z" fill="${SEA_FALL}"/></svg><div><b>${_t('Modelové minimum')}</b></div></div>`+htext(_t('Kliknutím na položku legendy ju v grafe skryješ alebo zobrazíš.')):'')+
       htext(_t('Hodnoty sú modelované, nie merané. Nie sú určené na navigáciu ani na rozhodnutia o bezpečnosti.'))+htext(_t('Prejdi myšou nad graf pre hodnoty vo všetkých grafoch naraz; kliknutím kurzor ukotvíš.'))];
-    const metrics=g.metrics.map(id=>{const m=SM[id];return{id,label:m.label,vals:id==='Temperature'?M.sea_surface_temperature:M[m.key],color:m.color,axis:seaUnit(id),unit:seaUnit(id),dec:id==='Level'?2:1,
+    const metrics=g.metrics.map(id=>{const m=SM[id];return{id,label:m.label,vals:id==='Temperature'?M.sea_surface_temperature:M[m.key],color:m.color,axis:seaUnit(id),unit:seaUnit(id),dec:id==='Level'?2:1,mono:true,
       marks:id==='Level'?ext.filter(([,hi])=>!(hi?S.seaHide.has('max'):S.seaHide.has('min'))):null}});
     const zeroAxes=Object.fromEntries([...new Set(metrics.map(m=>m.axis))].map(a=>[a,{zero:g.metrics.filter(id=>seaUnit(id)===a).every(id=>id==='Waves'||id==='Period')}]));
     const el=$('ch_s'+g.id);
