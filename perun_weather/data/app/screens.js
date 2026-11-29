@@ -243,6 +243,13 @@ const LM={Temp:[_t('Teplota'),'temperature_2m','temp','°C','#EF5350'],Feels:[_t
   Humidity:[_t('Vlhkosť'),'relative_humidity_2m','percent','%',C.blue],Dew:[_t('Rosný bod'),'dew_point_2m','temp','°C','#B8D957'],Visibility:[_t('Viditeľnosť'),'visibility','visibility','km','#FF9800'],Pressure:[_t('Tlak vzduchu'),'pressure_msl','pressure','hPa','#BA9EDB']};
 const SERIES={Temp:['Temp','Feels'],Rain:['Rain','Prob'],Wind:['Wind','Gust'],Cloud:['Cloud'],Uv:['Uv'],Humidity:['Humidity','Dew'],Visibility:['Visibility'],Pressure:['Pressure']};
 const LTIP={Temp:_t('Teplota vzduchu vo výške 2 m.'),Feels:_t('Pocitová teplota so zohľadnením vetra a vlhkosti.'),Rain:_t('Hodinový úhrn zrážok vrátane snehu (vodný ekvivalent).'),Prob:_t('Pravdepodobnosť zrážok v danej hodine.'),Wind:_t('Priemerná rýchlosť vetra vo výške 10 m.'),Gust:_t('Najsilnejšie nárazy vetra v hodine.'),Cloud:_t('Celková oblačnosť.'),Uv:_t('UV index podľa stupnice WHO.'),Humidity:_t('Relatívna vlhkosť vzduchu.'),Dew:_t('Rosný bod.'),Visibility:_t('Horizontálna viditeľnosť.'),Pressure:_t('Tlak vzduchu prepočítaný na hladinu mora.')};
+function ensNote(){const src=curSources(),m=resolveEnsemble(src.weatherModel,src.ensembleModel);
+  let t=_t('Ensemble: ')+eLabel(m)+' ('+m+') · '+(src.ensembleModel==='auto'?_t('automatický výber podľa rodiny predpovedného modelu'):_t('výber lokality'))+` · P${envLo()}–P${envHi()}.`;
+  if(P&&P.ensM===null)t+=' '+_t('Ensemble pre túto lokalitu nie je dostupný.');
+  else if(P&&P.ensM){const nm=k=>(Object.values(LM).find(x=>x[1]===k)||[k])[0],miss=ENSK.split(',').filter(k=>!P.ensM.v[k]&&!(P.ensFailed||[]).includes(k));
+    if(miss.length)t+=' '+_t('Bez dostatočných členov: ')+miss.map(nm).join(', ')+'.';
+    if(P.ensFailed&&P.ensFailed.length)t+=' '+_t('Požiadavka zlyhala alebo ju API odmietlo: ')+P.ensFailed.map(nm).join(', ')+'.'}
+  return t}
 function metricCfg(id){const [label,key,axis,unit0,col]=LM[id],h=P.h,ens=S.band&&ensBands(P)&&P.ens[key];const conv={visibility:v=>ok(v)?v/1000:v,temp:cT,wind:cW,rain:cR,pressure:cP}[axis]||(v=>v);
   const unit={temp:uT(),wind:uW(),rain:uR(),pressure:uP()}[axis]||unit0;
   let vs=h[key].map(conv),band=null;if(ens){const idxMap=new Map(P.ens.time.map((t,i)=>[t,i]));const g=(arr,i)=>{const j=idxMap.get(h.time[i]);return j==null?null:conv(arr[j])};
@@ -254,7 +261,7 @@ function renderCharts(){const graphs=[...['Temp','Rain','Wind','Cloud','Uv','Hum
   const G=cursorGroup('charts');
   $('content').innerHTML=`<div class="toolbar">${modeBtns(FMODES.map(m=>({...m})),null,'cm').replace(/class="mode"/g,'class="mode"')}<button class="pill" id="customBtn">${nav('Settings',18)} ${_t('Vlastné')} (${S.custom.length}/3)</button><span class="grow"></span><span class="mutedSmall">${_t('Obálka')}</span>${segs([['0',_t('Vypnutá')],['1',_t('Zapnutá')]],S.band?'1':'0','bd')}${nowBtn('chNow',G.pin==null)}</div>
    <div class="chartGrid">${graphs.map(g=>`<div class="card chart"><div class="chHead"><b>${esc(g.title)}${S.band&&g.metrics.some(m=>m!=='Prob')?_t(' <small class="mutedSmall">· medián ensemble</small>'):''}</b><div class="legend" id="lg_${g.id}"></div></div><div class="chBox" id="ch_${g.id}"></div>${info(g.metrics.map(m=>LTIP[m]).join(' ')+(S.band?envText(_t(' Zobrazený je medián ensemble (P50), pásmo P10–P90.')):''),'chart_'+g.id)}</div>`).join('')}</div>
-   <div class="foot2">${_t('Rozsah: všetky dostupné dni modelu')} (${daysOf(P.h.time,dayStart(S.now)).length} ${_t('dní). Prejdi myšou nad graf pre hodnoty vo všetkých grafoch naraz; kliknutím kurzor ukotvíš, tlačidlo Teraz ho presunie na aktuálny čas.')}</div>`;
+   <div class="foot2">${_t('Rozsah: všetky dostupné dni modelu')} (${daysOf(P.h.time,dayStart(S.now)).length} ${_t('dní). Prejdi myšou nad graf pre hodnoty vo všetkých grafoch naraz; kliknutím kurzor ukotvíš, tlačidlo Teraz ho presunie na aktuálny čas.')}${S.band?' '+ensNote():''}</div>`;
   FMODES.forEach(m=>{const b=document.querySelector(`[data-cm="${m.id}"]`);if(!b)return;const on=S.enabled.has(m.id);b.classList.toggle('on',on);b.innerHTML=m.icon(on?'#101F39':C.text);b.onclick=()=>{on?S.enabled.delete(m.id):S.enabled.add(m.id);saveUi();renderCharts()}});
   document.querySelectorAll('[data-bd]').forEach(b=>b.onclick=async()=>{S.band=b.dataset.bd==='1';if(S.band){b.textContent=_t('Načítavam…');await loadEnsemble(P)}renderCharts()});
   $('chNow').onclick=()=>{const g=cursorGroup('charts');setCursor('charts',g.pin==null?S.now:null,'pin');$('chNow').classList.toggle('dim',g.pin==null)};

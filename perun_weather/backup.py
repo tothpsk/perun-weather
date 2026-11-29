@@ -12,10 +12,10 @@ app restores as an unused store and exports again.
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 from datetime import datetime, timezone
 
+from .catalogue import location_key, normalize_sources
 from .config import REFRESH_CHOICES, UNIT_CHOICES, Location, Settings
 
 BACKUP_VERSION = 1
@@ -105,32 +105,6 @@ def _keeps(store: str, key: str) -> bool:
             and not any(w in key.lower() for w in SKIP_WORDS))
 
 
-# ---------- location key of perun_location_preferences (LocationSourcePreferences.kt) ----------
-def _kotlin_double(x: float) -> str:
-    """Double.toString of the JVM: shortest digits, plain between 10^-3 and 10^7 (17.0, 48.1486), else 1.0E-4."""
-    from decimal import Decimal
-    x = float(x)
-    if x == 0.0:
-        return "0.0"
-    if 1e-3 <= abs(x) < 1e7:
-        text = repr(x)
-        if "e" in text or "E" in text:
-            text = format(Decimal(text), "f")
-        return text if "." in text else text + ".0"
-    sign, digits, exponent = Decimal(repr(x)).normalize().as_tuple()
-    d = "".join(map(str, digits))
-    exp10 = len(d) - 1 + exponent
-    mantissa = d[0] + "." + (d[1:] or "0")
-    return ("-" if sign else "") + f"{mantissa}E{exp10}"
-
-
-def location_key(latitude: float, longitude: float) -> str:
-    lat = 0.0 if latitude == 0.0 else float(latitude)
-    lon = 0.0 if longitude == 0.0 else float(longitude)
-    raw = f"{_kotlin_double(lat)},{_kotlin_double(lon)}".encode("utf-8")
-    return "location.v1." + hashlib.sha256(raw).hexdigest()
-
-
 # ---------- reading a file ----------
 def parse(raw: str) -> dict:
     try:
@@ -194,8 +168,9 @@ def export(settings: Settings) -> str:
 
     for key, (android_key, mapping) in UNIT_MAPS.items():
         put("perun_forecast", android_key, mapping.get(getattr(settings, key), next(iter(mapping.values()))))
-    android_model = MODEL_TO_ANDROID.get(settings.model, "best_match")
-    put("perun_forecast", "model", android_model)
+    selected_sources = (normalize_sources(settings.sources.get(location_key(settings.locations[settings.selected].latitude,
+                        settings.locations[settings.selected].longitude))) if settings.locations else normalize_sources({}))
+    put("perun_forecast", "model", selected_sources["weatherModel"])
     tiles = ui.get("tiles")
     old_tiles = _value(stores.get("perun_forecast", {}).get("visibleOverviewTiles2")) or ["alerts"]
     if isinstance(tiles, list):
@@ -227,27 +202,12 @@ def export(settings: Settings) -> str:
     put("perun_air_detail", "scale", "UnitedStates" if settings.aqi_scale == "us" else "European")
     put("perun_air_detail", "gasUnit", "Ppb" if settings.gas_unit == "ppb" else "Micrograms")
 
-    # One forecast model on the desktop, one per place on Android: the places get the desktop model only after it was
-    # changed here, so the choices made on the phone survive a trip through the desktop.
-    if settings.model != extra.get("_imported_model"):
-        prefs = stores.setdefault("perun_location_preferences", {})
-        default_alerts = _value(stores.get("perun_forecast", {}).get("alertSourceDefault")) or DEFAULT_ALERTS
-        for loc in settings.locations:
-            key = location_key(loc.latitude, loc.longitude)
-            if key not in prefs and android_model == "best_match":
-                continue  # Android uses its own defaults (best match, its alert sources) for a place without an entry
-            try:
-                entry = json.loads(_value(prefs.get(key)) or "{}")
-            except ValueError:
-                entry = {}
-            if not isinstance(entry, dict):
-                entry = {}
-            entry.setdefault("version", 1)
-            entry["weatherModel"] = android_model
-            entry.setdefault("ensembleModel", "auto")
-            entry.setdefault("alertSource", default_alerts)
-            entry.setdefault("nowcastSource", "libre")
-            prefs[key] = _typed(json.dumps(entry))
+    # Sources of each place (perun_location_preferences): the same entries as in Android, kept 1:1. Entries of places
+    # that are not on the desktop (the Current location of the phone) stay as they came.
+    prefs = stores.setdefault("perun_location_preferences", {})
+    for key, entry in (settings.sources or {}).items():
+        if isinstance(key, str) and key.startswith("location."):
+            prefs[key] = _typed(json.dumps(normalize_sources(entry), separators=(",", ":")))
 
     put("perun_desktop", "lang", settings.lang)
     put("perun_desktop", "refreshMinutes", settings.refresh_minutes if settings.refresh_minutes in REFRESH_CHOICES else 360)
@@ -366,21 +326,24 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
     if gas in ("Micrograms", "Ppb"):
         settings.gas_unit = "ppb" if gas == "Ppb" else "ugm3"
 
-    # The model of the selected place (Android keeps one per place), otherwise the old global one.
-    model = None
-    if settings.locations:
-        loc = settings.locations[settings.selected]
+    # Sources of each place, 1:1 with Android.
+    if replace:
+        settings.sources = {}
+    for key, entry in stores.get("perun_location_preferences", {}).items():
+        raw_entry = _value(entry)
+        if not key.startswith("location.v1.") or not isinstance(raw_entry, str):
+            continue
         try:
-            entry = json.loads(get("perun_location_preferences", location_key(loc.latitude, loc.longitude)) or "{}")
-            model = entry.get("weatherModel") if isinstance(entry, dict) else None
+            settings.sources[key] = normalize_sources(json.loads(raw_entry))
         except ValueError:
-            model = None
-    model = model or get("perun_forecast", "model")
-    if isinstance(model, str) and model in MODEL_FROM_ANDROID:
-        settings.model = MODEL_FROM_ANDROID[model]
-    elif model:
-        settings.model = "best_match"
-    extra["_imported_model"] = settings.model
+            continue
+    legacy = get("perun_forecast", "model")
+    for loc in settings.locations:
+        key = location_key(loc.latitude, loc.longitude)
+        if key not in settings.sources:
+            settings.sources[key] = normalize_sources({"weatherModel": legacy,
+                                                       "alertSource": get("perun_forecast", "alertSourceDefault")})
+    settings.sources_migrated = True
 
     lang = get("perun_desktop", "lang")
     if lang in ("sk", "en"):

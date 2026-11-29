@@ -74,6 +74,9 @@ class Settings:
     envelope_upper: int = 90
     # Stores and keys of an Android backup that the desktop does not use; written back on export (backup.py).
     android: dict = field(default_factory=dict)
+    # Sources of each place as in Android (perun_location_preferences): key location.v1.<sha256> -> entry.
+    sources: dict = field(default_factory=dict)
+    sources_migrated: bool = False
 
 
 REFRESH_CHOICES = (0, 15, 30, 60, 120, 180, 360, 720, 1440)
@@ -112,6 +115,34 @@ def _fill_v6(settings: "Settings") -> None:
         settings.envelope_lower, settings.envelope_upper = 10, 90
 
 
+def location_sources(settings: "Settings", location: "Location") -> dict:
+    from .catalogue import location_key, normalize_sources
+    return normalize_sources(settings.sources.get(location_key(location.latitude, location.longitude)))
+
+
+def set_location_sources(settings: "Settings", location: "Location", entry: dict) -> None:
+    from .catalogue import location_key, normalize_sources
+    settings.sources[location_key(location.latitude, location.longitude)] = normalize_sources(entry)
+
+
+def _migrate_sources(settings: "Settings") -> None:
+    """Version 6: the one forecast model of 5.x becomes the model of every saved place."""
+    if settings.sources_migrated:
+        return
+    from .backup import MODEL_TO_ANDROID
+    from .catalogue import ALL_ALERT_SOURCES
+    model = MODEL_TO_ANDROID.get(settings.model, "best_match")
+    from .catalogue import location_key
+    for location in settings.locations:
+        known = location_key(location.latitude, location.longitude) in settings.sources
+        current = location_sources(settings, location)
+        if not known:
+            current["weatherModel"] = model
+            current["alertSource"] = ALL_ALERT_SOURCES
+        set_location_sources(settings, location, current)
+    settings.sources_migrated = True
+
+
 def load() -> Settings:
     _migrate_legacy_config()
     CONFIG.mkdir(parents=True, exist_ok=True)
@@ -124,11 +155,13 @@ def load() -> Settings:
         out.selected = max(0, min(out.selected, len(out.locations) - 1))
         _fill_units(out)
         _fill_v6(out)
+        _migrate_sources(out)
         return out
     except Exception:
         out = Settings()
         _fill_units(out)
         _fill_v6(out)
+        _migrate_sources(out)
         return out
 
 def save(settings: Settings) -> None:

@@ -75,6 +75,8 @@ function glyph(name,color,size=24,o={}){const g=GL[name];if(!g)return'';const [k
     const tr=l.t&&o.turn?` transform="rotate(${o.turn} 12 12)"`:'';
     return l.f?`<path d="${l.d}" fill="${c}"${tr}/>`:`<path d="${l.d}" fill="none" stroke="${c}" stroke-width="${line*(l.w||1)}" stroke-linecap="round" stroke-linejoin="round"${tr}/>`}).join('')}</svg>`}
 const hazard=(name,color,size=22)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${HZ[name]||HZ.Generic}" fill="none" stroke="${color}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// Pencil of the source editor (LocationSourcePencil).
+const pencil=(size=22,color='currentColor')=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="M4 16L16 4l4 4L8 20H4zM14 6l4 4" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const nav=(name,size=24,color='currentColor')=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${NAV[name]}" fill="none" stroke="${color}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // Wind arrow (TkDirectionArrow): points where the wind blows to; north is up.
 function arrow(dir,color,size=40){if(!ok(dir))return'';const a=(dir+180)*Math.PI/180,vx=Math.sin(a),vy=-Math.cos(a),st=Math.max(size*1.75/24,1),h=(size-st)/2,c=size/2;
@@ -164,11 +166,16 @@ const envText=t=>t.replace(/P10/g,'P'+envLo()).replace(/P90/g,'P'+envHi());
 function ensBands(p){const m=p.ensM;if(!m)return null;const k=envLo()+'-'+envHi();if(p.ens&&p.ensK===k)return p.ens;const out={time:m.time};
   Object.entries(m.v).forEach(([v,mem])=>{const lo=[],me=[],hi=[];m.time.forEach((_,i)=>{const xs=mem.map(a=>a[i]);lo.push(pct(xs,envLo()));me.push(pct(xs,50));hi.push(pct(xs,envHi()))});out[v]=[lo,me,hi]});
   p.ens=out;p.ensK=k;return out}
-async function loadEnsemble(p){if(p.ensM!==undefined)return p.ensM?ensBands(p):null;const q=`latitude=${p.lat}&longitude=${p.lon}&timezone=auto&timeformat=unixtime`;
-  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);const r=await fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${q}&models=ecmwf_ifs025_ensemble&forecast_days=16&hourly=${ENSK}`,{signal:c.signal});clearTimeout(t);const j=await r.json();if(j.error)throw 0;
-    const h=j.hourly,v={};ENSK.split(',').forEach(k=>{const mem=Object.keys(h).filter(x=>x===k||x.startsWith(k+'_member')).map(x=>h[x]);if(mem.length)v[k]=mem});p.ensM={time:h.time,v}}
-  catch(e){p.ensM=null;p.ens=null}
-  return p.ensM?ensBands(p):null}
+// Ensemble of the place (LongEnsembleData.kt): the model chosen in its sources or picked by the family of the
+// forecast model; one request per quantity, three at a time, so that a quantity the ensemble lacks does not fail all.
+async function loadEnsemble(p){const src=curSources(),model=resolveEnsemble(src.weatherModel,src.ensembleModel);
+  if(p.ensM!==undefined&&p.ensModel===model)return p.ensM?ensBands(p):null;p.ensModel=model;p.ens=null;
+  const q=`latitude=${p.lat}&longitude=${p.lon}&timezone=auto&timeformat=unixtime&forecast_days=16&models=${encodeURIComponent(model)}`,keys=ENSK.split(','),v={};let time=null,failed=[];
+  const one=async k=>{try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);const r=await fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${q}&hourly=${k}`,{signal:c.signal});clearTimeout(t);
+      const j=await r.json();if(j.error||!j.hourly)throw 0;const h=j.hourly;const mem=Object.keys(h).filter(x=>x===k||x.startsWith(k+'_member')).map(x=>h[x]).filter(a=>a.some(ok));
+      if(mem.length>=2){v[k]=mem;time=time||h.time}}catch(e){failed.push(k)}};
+  const queue=[...keys];await Promise.all([0,1,2].map(async()=>{while(queue.length)await one(queue.shift())}));
+  p.ensM=time?{time,v}:null;p.ensFailed=failed;return p.ensM?ensBands(p):null}
 // Local estimates from the forecast (AlertModel.kt): thunderstorm, gusts, precipitation, heat, cold.
 function localAlerts(p,now){const h=p.h,out=[],i0=h.time.findIndex(t=>t>=now-3600);if(i0<0)return out;
   const win=(n,test,mk)=>{for(let i=i0;i<Math.min(h.time.length,i0+n);i++)if(test(i)){let j=i;while(j+1<h.time.length&&j+1<i0+n&&test(j+1))j++;out.push({...mk(i,j),start:h.time[i],end:h.time[j]+3600,official:false});return}};

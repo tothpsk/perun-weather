@@ -15,9 +15,10 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow
 
 from . import alerts
 from . import api
-from .config import REFRESH_CHOICES, UNIT_CHOICES, Location, load, load_cache, save, save_cache
+from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
 from . import __version__
 from . import backup
+from . import catalogue
 from .normalize import prepare
 
 
@@ -130,6 +131,10 @@ class Bridge(QObject):
     @Slot(str)
     def open_url(self, url):
         self.app.handle_action({"action": "open_url", "url": url})
+
+    @Slot(int, str)
+    def sources(self, index, value):
+        self.app.handle_action({"action": "sources", "index": index, "value": value})
 
     @Slot(str, str)
     def setting(self, key, value):
@@ -255,33 +260,24 @@ class App(QObject):
         )
 
     def ensure_model_available(self):
-        if not self.settings.locations:
-            return False
-
-        location = self.settings.locations[self.settings.selected]
-
-        if (
-            self.settings.model in EUROPE_ONLY_MODELS
-            and not self.is_european_location(location)
-        ):
-            unavailable = self.settings.model
-            self.settings.model = "best_match"
-            save(self.settings)
-
-            message = api.msg(
-                self.settings.lang,
-                "europe_only",
-                model=api.MODEL_LABELS.get(unavailable, unavailable),
-            )
-            self.call_js("showToast(" + json.dumps(message) + ")")
-            return True
-
+        """Version 6: each place has its own model, verified in the source editor as in Android."""
         return False
 
     def handle_action(self, message):
         try:
             action = message.get("action")
             refresh_needed = False
+
+            if action == "sources":
+                index = int(message.get("index", -1))
+                if 0 <= index < len(self.settings.locations):
+                    entry = json.loads(message.get("value") or "{}")
+                    set_location_sources(self.settings, self.settings.locations[index], entry)
+                    save(self.settings)
+                    self.push_locations()
+                    if index == self.settings.selected:
+                        self.refresh()
+                return
 
             if action == "backup_export":
                 self.backup_export()
@@ -381,6 +377,8 @@ class App(QObject):
 
                 if not duplicate:
                     self.settings.locations.append(location)
+                    if catalogue.location_key(location.latitude, location.longitude) not in self.settings.sources:
+                        set_location_sources(self.settings, location, {"alertSource": catalogue.ALL_ALERT_SOURCES})
                     self.settings.selected = len(self.settings.locations) - 1
                     self.ensure_model_available()
                     save(self.settings)
@@ -405,9 +403,12 @@ class App(QObject):
                     refresh_needed = True
 
                 elif key == "model":
-                    self.settings.model = value
-                    self.ensure_model_available()
-                    refresh_needed = True
+                    if value in catalogue.WEATHER_IDS and self.settings.locations:
+                        location = self.settings.locations[self.settings.selected]
+                        current = location_sources(self.settings, location)
+                        current["weatherModel"] = value
+                        set_location_sources(self.settings, location, current)
+                        refresh_needed = True
 
                 elif key == "interval":
                     self.settings.interval = int(value)
@@ -492,6 +493,11 @@ class App(QObject):
     def _render_search_results(self, results_json):
         self.call_js("renderSearchResults(" + results_json + ")")
 
+    def current_sources(self):
+        if not self.settings.locations:
+            return catalogue.normalize_sources({})
+        return location_sources(self.settings, self.settings.locations[self.settings.selected])
+
     def push_locations(self):
         selected_location = (
             self.settings.locations[self.settings.selected]
@@ -518,7 +524,8 @@ class App(QObject):
             "units": self.settings.units,
             "hours": self.settings.hours,
             "auto": self.settings.auto,
-            "model": self.settings.model,
+            "model": self.current_sources()["weatherModel"],
+            "sources": [location_sources(self.settings, loc) for loc in self.settings.locations],
             "interval": self.settings.interval,
             "smoothing": self.settings.smoothing,
             "icon_models_available": icon_available,
@@ -553,7 +560,7 @@ class App(QObject):
         # Version 6: data are always fetched in metric units; the front end converts them.
         units = "metric" if ui_entry().parent.name == "app" else self.settings.units
         hours = self.settings.hours
-        model = self.settings.model
+        model = location_sources(self.settings, location)["weatherModel"]
         marine_enabled = self.settings.marine_enabled
         self.refresh_pending = True
         self.call_js("setRefreshing(true)")
@@ -599,7 +606,7 @@ class App(QObject):
                 for i in range(len(times))
             ]
 
-            if model != "gfs" and any(source is None for source in uv_sources):
+            if model not in ("ncep_gfs_seamless", "ncep_gfs_global") and any(source is None for source in uv_sources):
                 try:
                     uv_sources = merge_uv_fallback(
                         weather, api.fetch_gfs_uv(location, hours)
@@ -665,20 +672,24 @@ class App(QObject):
             self.refresh_finished.emit(cached, str(exc), generation)
 
     def _fallback_to_best_match(self, unavailable, place, generation):
-        if generation != self.refresh_generation:
+        if generation != self.refresh_generation or not self.settings.locations:
             return
-        if self.settings.model == unavailable:
-            self.settings.model = "best_match"
+        location = self.settings.locations[self.settings.selected]
+        current = location_sources(self.settings, location)
+        if current["weatherModel"] == unavailable:
+            current["weatherModel"] = "best_match"
+            set_location_sources(self.settings, location, current)
             save(self.settings)
             self.push_locations()
             message = api.msg(
                 self.settings.lang,
                 "no_data",
-                model=api.MODEL_LABELS.get(unavailable, unavailable),
-                place=place,
+                model=catalogue.weather_label(unavailable),
+                place=location.name,
             )
             self.call_js("showToast(" + json.dumps(message, ensure_ascii=False) + ")")
             self.refresh()
+        return
 
     def _finish_refresh(self, payload, error, generation):
         if generation != self.refresh_generation:

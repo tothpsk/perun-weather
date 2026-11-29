@@ -196,63 +196,30 @@ def _request_weather_probability(endpoint: str, params: dict) -> dict:
 
 
 def fetch_weather(location, units: str, hours: int, model: str = "best_match") -> dict:
-    """Fetch weather forecast. Matches main.py signature.
-
-    HRES and IFS 0.25° use /v1/forecast with distinct model IDs.
-    AIFS uses /v1/ecmwf. Other models use /v1/forecast.
-    """
-    if units == "imperial":
-        t_unit, w_unit, p_unit = "fahrenheit", "mph", "inch"
-    elif units == "ms":
-        t_unit, w_unit, p_unit = "celsius", "ms", "mm"
-    elif units == "knots":
-        t_unit, w_unit, p_unit = "celsius", "kn", "mm"
-    else:  # metric
-        t_unit, w_unit, p_unit = "celsius", "kmh", "mm"
-
-    # Version 6 shows every day the model provides (the charts have no range setting).
-    days = WEATHER_MAX_DAYS
-    is_ecmwf = model in ECMWF_MODELS
-
+    """Forecast of one place with a model of the Android catalogue (catalogue.py), as ForecastScreen.kt asks for it:
+    /v1/forecast with models=<id>, nothing for Best match. Data are always metric; the front end converts them."""
     params = {
         "latitude": location.latitude,
         "longitude": location.longitude,
-        "hourly": ECMWF_VARS if is_ecmwf else WEATHER_VARS,
+        "hourly": WEATHER_VARS,
         "daily": "sunrise,sunset",
-        "forecast_days": days,
+        "forecast_days": WEATHER_MAX_DAYS,
         "past_days": 1,
         "timezone": location.timezone,
-        "temperature_unit": t_unit,
-        "wind_speed_unit": w_unit,
-        "precipitation_unit": p_unit,
+        "temperature_unit": "celsius",
+        "wind_speed_unit": "kmh",
+        "precipitation_unit": "mm",
     }
     if location.elevation is not None:
         params["elevation"] = location.elevation
-
-    if model in ("ecmwf_ifs_hres", "ecmwf_ifs"):
-        params["hourly"] = WEATHER_VARS
-        params["models"] = (
-            "ecmwf_ifs" if model == "ecmwf_ifs_hres"
-            else "ecmwf_ifs025"
-        )
+    if model and model != "best_match":
+        params["models"] = model
+    try:
         return _request_weather_probability(FORECAST, params)
-
-    if is_ecmwf:
-        model_value = ECMWF_MODEL_MAP.get(model)
-        if model_value:
-            params["models"] = model_value
-        return _request_weather_probability(ECMWF, params)
-
-    model_value = GENERIC_MODEL_MAP.get(model)
-    if model_value:
-        params["models"] = model_value
-        try:
-            return _request_weather_probability(FORECAST, params)
-        except ApiRequestError as exc:
-            if exc.status is not None and 400 <= exc.status < 500 and exc.status != 429:
-                raise NoModelData(str(exc)) from exc
-            raise
-    return _request_weather_probability(FORECAST, params)
+    except ApiRequestError as exc:
+        if model != "best_match" and exc.status is not None and 400 <= exc.status < 500 and exc.status != 429:
+            raise NoModelData(str(exc)) from exc
+        raise
 
 def fetch_gfs_uv(location, hours: int) -> dict:
     """Fetch only UV index from GFS Seamless for an optional fallback."""

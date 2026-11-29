@@ -280,3 +280,17 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .setSec{margin:14px 0 6px;color:var(--text);font-weight:600}
 .pill.on{background:var(--blue);border-color:var(--blue);color:#101F39;font-weight:600}
 #bkMsg{margin-top:10px;color:var(--blue)}.setPage .card>.ts+.ts{margin-top:10px}.setPage .card>.ts+.aboutBtns{margin-top:14px}
+/* source editor (LocationSourceEditor) */
+.topBtns{display:flex;gap:6px;align-items:center}
+.place .srcp{opacity:0;color:var(--muted);padding:4px;border-radius:8px;position:absolute;right:6px;bottom:4px;display:flex}
+.place:hover .srcp,.place.on .srcp{opacity:1}.place .srcp:hover{color:var(--blue);background:#ffffff10}
+.srcHub .hubRow{padding:12px 4px}
+.srcList{max-height:52vh;overflow:auto;margin:0 -6px}
+.srow{display:flex;align-items:center;gap:10px;padding:10px 6px;border-radius:10px;cursor:pointer;font-size:14px}.srow:hover{background:#ffffff08}
+.srow span{flex:1}.srow input{accent-color:#4FC3F7;width:17px;height:17px}
+.srcNote{color:#FFB74D;font-size:12.5px;margin-top:10px}
+.srcBtns{justify-content:flex-end;margin-top:16px}
+#helpTitle{display:flex;align-items:center;gap:6px}
+.spin{width:14px;height:14px;border:2px solid #4FC3F7;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.pill[disabled]{opacity:.45;cursor:default}
