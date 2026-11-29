@@ -24,7 +24,10 @@ app_datas = [
     ('perun_weather/data/*.css', 'perun_weather/data'),
     ('perun_weather/data/*.txt', 'perun_weather/data'),
     ('perun_weather/data/*.svg', 'perun_weather/data'),
-    ('perun_weather/data/app/*', 'perun_weather/data/app'),
+    ('perun_weather/data/app/*.html', 'perun_weather/data/app'),
+    ('perun_weather/data/app/*.js', 'perun_weather/data/app'),
+    ('perun_weather/data/app/*.css', 'perun_weather/data/app'),
+    ('perun_weather/data/app/map/*.html', 'perun_weather/data/app/map'),
     ('perun_weather/data/meteoalarm/*.json', 'perun_weather/data/meteoalarm'),
 ]
 

@@ -124,6 +124,9 @@ const LOGO=(s=44)=>`<svg width="${s}" height="${s}" viewBox="0 0 108 108" aria-l
 
 // ---------- time (local time of the place: UTC getters on shifted epoch) ----------
 let OFF=3600;
+// UTC offset of the place at time t (its time zone with daylight saving time), as java.time ZoneId in Android.
+function tzOff(t){if(!P||!P.tz)return P?P.off:OFF;try{const f=tzOff.f&&tzOff.z===P.tz?tzOff.f:(tzOff.z=P.tz,tzOff.f=new Intl.DateTimeFormat('en-US',{timeZone:P.tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+  const q=Object.fromEntries(f.formatToParts(new Date(t*1000)).map(x=>[x.type,x.value]));return Math.round((Date.UTC(+q.year,q.month-1,+q.day,+q.hour%24,+q.minute,+q.second)/1000-Math.floor(t))/60)*60}catch(e){return P.off}}
 const lt=t=>new Date((t+OFF)*1000);
 const two=n=>String(n).padStart(2,'0');
 const hhmm=t=>{const d=lt(t);return two(d.getUTCHours())+':'+two(d.getUTCMinutes())};

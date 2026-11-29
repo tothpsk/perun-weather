@@ -21,7 +21,7 @@ function shell(){$('brand').innerHTML=LOGO(46);
 }
 const lvN=l=>({red:3,orange:2,yellow:1}[l]||0);
 let mapInit=false;
-function go(v){S.view=v;document.querySelectorAll('.railBtn').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='settings'){$('viewTitle').textContent=_t('Nastavenia');$('viewSub').textContent='';Object.values(CUR).forEach(g=>g.charts.clear());renderSettings();return}if(!P||!P.h)return;
+function go(v){S.view=v;if(P)OFF=P.off;document.querySelectorAll('.railBtn').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='settings'){$('viewTitle').textContent=_t('Nastavenia');$('viewSub').textContent='';Object.values(CUR).forEach(g=>g.charts.clear());renderSettings();return}if(!P||!P.h)return;
   const n=NAVS.find(x=>x[0]===v);$('viewTitle').textContent=S.place.name+(v==='now'||!n?'':' · '+n[1]);$('viewSub').textContent=longDate(S.now)+' · '+hhmm(S.now);
   Object.values(CUR).forEach(g=>g.charts.clear());const R={now:renderNow,forecast:renderForecastView,charts:renderCharts,maps:renderMaps,alerts:renderAlerts,air:renderAir,sky:renderSky,sea:renderSea,settings:renderSettings}[v];R()}
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S.view!=='maps')go(S.view)},150)});
@@ -306,24 +306,12 @@ function customDialog(o=null){o=o||{list:S.custom,cat:Object.fromEntries(Object.
       g.title=t.slice(0,40);g.metrics=Object.keys(o.cat).filter(m=>ms.includes(m));if(k<0)L.push(g);else L[k]=g;save();main()}};
   main();$('help').showModal()}
 
-// ---------- MAPS (LibreWXR only) ----------
-let map,frames=[],fi=0,layers={},playing=false,timer;
-function renderMaps(){map=null;layers={};$('content').innerHTML=`<div class="mapGrid"><div class="card mapCard"><div id="map"></div><div class="timeline"><button class="playBtn" id="play" aria-label="${_t('Prehrať')}">▶</button><input type="range" id="tl" min="0" max="0" value="0" aria-label="${_t('Čas snímky')}"><b id="tlLabel">${_t('Načítavam…')}</b></div></div>
- <div class="mapSide"><div class="card"><div class="cardHead"><span>${_t('Vrstva')}</span></div><div class="ts">${_t('Radar a nowcast · −2 h až +60 min')}</div></div>
- <div class="card"><div class="cardHead"><span>${_t('Legenda · odrazivosť')}</span></div><div class="dbz"></div><div class="dbzAx"><span>10</span><span>30</span><span>50</span><span>70 dBZ</span></div><div class="ts">${_t('Odrazivosť, nie úhrn v mm. Nowcast je odhad pohybu ech.')}</div>
- <div class="ts" style="margin-top:8px">${_t('Krytie vrstvy')}</div><input type="range" id="op" min="20" max="100" value="80"></div><div class="mutedSmall">${_t('Mapy: Weather data via LibreWXR (librewxr.net) · podklad © OpenStreetMap')}</div></div></div>`;
- setTimeout(initMap,30)}
-function initMap(){if(!window.L){$('map').innerHTML=_t('<div class="empty">Mapovú knižnicu sa nepodarilo načítať.</div>');return}
- map=L.map('map',{center:[P.lat,P.lon],zoom:7,minZoom:4,maxZoom:10});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'© OpenStreetMap'}).addTo(map);L.control.scale({imperial:false}).addTo(map);
- L.circleMarker([P.lat,P.lon],{radius:6,color:'#fff',weight:2,fillColor:'#E53935',fillOpacity:1}).addTo(map);
- const use=(past,now)=>{frames=past.map(f=>({...f,fc:false})).concat(now.map(f=>({...f,fc:true})));$('tl').max=frames.length-1;fi=past.length-1;$('tl').value=fi;show(fi)};
- fetch('https://api.librewxr.net/public/weather-maps.json').then(r=>r.json()).then(j=>use(j.radar.past,j.radar.nowcast||[])).catch(()=>{$('tlLabel').textContent=_t('LibreWXR je nedostupné')});
- $('tl').oninput=e=>{stop();show(+e.target.value)};$('op').oninput=e=>Object.values(layers).forEach(l=>l.setOpacity(e.target.value/100));
- $('play').onclick=()=>{if(playing)stop();else{playing=true;$('play').textContent='❚❚';timer=setInterval(()=>show((fi+1)%frames.length),600)}}}
-function stop(){playing=false;clearInterval(timer);if($('play'))$('play').textContent='▶'}
-function show(i){fi=i;const f=frames[i];if(!f||!map)return;if(!layers[i])layers[i]=L.tileLayer('https://api.librewxr.net'+f.path+'/256/{z}/{x}/{y}/7/1_0.png',{opacity:0,maxZoom:10,attribution:'LibreWXR'}).addTo(map);
- Object.entries(layers).forEach(([k,l])=>l.setOpacity(+k===i?$('op').value/100:0));$('tl').value=i;const m=Math.round((f.time*1000-Date.now())/60000);
- $('tlLabel').innerHTML=(Math.abs(m)<6?_t('Teraz'):(m<0?'−':'+')+Math.abs(m)+_t(' min'))+' · '+new Date(f.time*1000).toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit'})+(f.fc?' · <span style="color:#FFB74D">nowcast</span>':'')}
+// ---------- MAPS: the Android map page (assets/map/librewxr_map.html) with the same layers and controls ----------
+// Radar or satellite, movement arrows, storm cells, lightning, alerts in the view, legend, opacity, history, step and speed.
+function renderMaps(){$('content').innerHTML=`<div class="card mapCard mapFrame"><iframe id="mapFrame" title="${_t('Mapy')}" src="map/map_${LANG}.html"></iframe></div><div class="mutedSmall" style="margin-top:8px">${_t('Mapy: Weather data via LibreWXR (librewxr.net) · podklad © OpenStreetMap')}</div>`;
+  const send=()=>{const f=$('mapFrame');if(f&&f.contentWindow&&P)f.contentWindow.postMessage({type:'perun-map',place:{lat:P.lat,lon:P.lon,name:(APP.state.locations[APP.state.selected]||{}).name||''}},'*')};
+  $('mapFrame').addEventListener('load',()=>{send();setTimeout(send,300)})}
+addEventListener('message',e=>{if(e.data&&e.data.type==='perun-map-ready'&&S.view==='maps'){const f=$('mapFrame');if(f&&P)f.contentWindow.postMessage({type:'perun-map',place:{lat:P.lat,lon:P.lon,name:(APP.state.locations[APP.state.selected]||{}).name||''}},'*')}});
 
 // ---------- AIR QUALITY (AirQualityScreen.kt) ----------
 const AMODES=[{id:'Index',label:_t('Index kvality ovzdušia'),sym:'AQI',key:'european_aqi',g:'AqIndex'},{id:'Pm25',label:_t('Jemné častice PM2.5'),sym:'PM2.5',key:'pm2_5',g:'AqPm25',unit:'µg/m³',lim:25},{id:'Pm10',label:_t('Prachové častice PM10'),sym:'PM10',key:'pm10',g:'AqPm10',unit:'µg/m³',lim:50},
@@ -357,7 +345,10 @@ function skyMain(base,span){const p=[];for(let t=base-3600;t<=base+span+7200;t+=
   for(let i=1;i<p.length;i++){const a=p[i-1][1],b=p[i][1];if(i<p.length-1){const c=p[i+1][1];if(b<a&&b<=c&&b<30)out.push([p[i][0],0]);if(b>a&&b>=c&&b>70)out.push([p[i][0],2])}
     if((a-50)*(b-50)<0)out.push([p[i-1][0]+Math.trunc((50-a)/(b-a)*3600),b>a?1:3])}return out}
 const SKY_MAIN=()=>[_t('Nov'),_t('Prvá štvrť'),_t('Spln'),_t('Posledná štvrť')];
-function renderSky(){if(!S.skyDay)S.skyDay=dayStart(S.now);const d=S.skyDay,today=dayStart(S.now),a=skyDay(d),y=skyDay(d-86400),il=a.ph,south=P.lat<0;
+// The chosen date is kept as a calendar date; the offset of that date (summer or winter time) is used on this screen.
+const skyYmd=k=>{const x=new Date((S.now+P.off)*1000);return Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate())/86400000+(k||0)};
+function renderSky(){if(S.skyDay==null)S.skyDay=skyYmd();S.skyDay=Math.max(Date.UTC(1950,0,1)/864e5,Math.min(Date.UTC(2100,11,31)/864e5,S.skyDay));
+  const noonUtc=S.skyDay*86400+43200;OFF=tzOff(noonUtc-P.off);const d=S.skyDay*86400-OFF,isToday=S.skyDay===skyYmd(),today=isToday?d:null,a=skyDay(d),y=skyDay(d-86400),il=a.ph,south=P.lat<0;
   const md=t=>{const x=lt(t);return WD[x.getUTCDay()][0].toUpperCase()+WD[x.getUTCDay()].slice(1)+' '+x.getUTCDate()+(LANG==='en'?' ':'. ')+MO[x.getUTCMonth()]+' '+x.getUTCFullYear()};
   const dur=s=>s==null||s<0?'—':Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+_t(' min');const known=a.len>=0&&y.len>=0,ch=known?a.len-y.len:null;
   const chTxt=ch==null?'—':(ch>0?'+':ch<0?'-':'')+Math.floor(Math.abs(ch)/60)+_t(' min ')+Math.abs(ch)%60+' s',chC=!known||ch===0?C.text:ch>0?'#66D17A':'#FF8F6B';
@@ -375,10 +366,10 @@ function renderSky(){if(!S.skyDay)S.skyDay=dayStart(S.now);const d=S.skyDay,toda
   HELP.skyChart=[_t('Výška na oblohe'),htext(_t('Graf ukazuje výšku Slnka a Mesiaca nad obzorom v stupňoch. 0° je obzor: kladná hodnota znamená, že teleso je nad obzorom, záporná, že je pod ním.'))+hrow('#FFD166',_t('Slnko'),_t('Plná žltá čiara, svetlejšia výplň medzi čiarou a obzorom. Svetlejšie pozadie grafu označuje deň.'))+hrow('#C8CED8',_t('Mesiac'),_t('Bodkovaná sivá čiara. Malé disky na nej označujú hlavné fázy: nov, prvú štvrť, spln a poslednú štvrť.'))+htext(_t('Nízko presné geometrické výpočty v aplikácii, nie meranie. Graf nevyjadruje viditeľnosť cez oblaky ani prekážky.'))];
   HELP.sunDay=[_t('Slnko'),htext(_t('Východ, západ a dĺžka dňa sa počítajú v aplikácii pre lokalitu a vybraný dátum, rovnako ako v Android aplikácii. Časy sú v miestnom čase lokality.'))+htext(_t('Slnečné poludnie je stred medzi východom a západom. Okamih najvyššej polohy Slnka sa od neho môže líšiť o pár minút.'))+htext(_t('Pri polárnom dni alebo noci východ a západ nemusia nastať; vtedy sa zobrazí pomlčka.'))+htext(_t('Zmena dĺžky dňa porovnáva deň s predchádzajúcim dňom. Je približná, s presnosťou na niekoľko sekúnd.'))];
   HELP.moon=[_t('Mesiac'),htext(_t('Východ a západ Mesiaca sa počítajú s krokom 10 minút, takže sú orientačné. Pomlčka znamená, že prechod cez obzor v danom miestnom dni nenastane.'))+htext(_t('Čas nad obzorom sa počíta od polnoci do polnoci miestneho času. Keď Mesiac vychádza večer a zapadá až ráno, sčítajú sa oba úseky dňa.'))+htext(_t('Fáza vychádza z uhlovej vzdialenosti Mesiaca od Slnka v poludnie vybraného dňa. Ikona ukazuje osvetlenú časť disku a číslo jej podiel v percentách; názov fázy uvidíš po prejdení myšou.'))+htext(_t('Trend ukazuje, či osvetlenie Mesiaca v priebehu 24 hodín okolo poludnia rastie (dorastá) alebo klesá (cúva).'))];
-  const go2=v=>{S.skyDay=Math.max(Date.UTC(1950,0,1)/1000-OFF,Math.min(Date.UTC(2100,11,31)/1000-OFF,v));renderSky()};
-  $('skPrev').onclick=()=>go2(dayStart(d-43200));$('skNext').onclick=()=>go2(dayStart(d+86400+43200));$('skNow').onclick=()=>go2(today);
+  const go2=v=>{S.skyDay=v;renderSky()};
+  $('skPrev').onclick=()=>go2(S.skyDay-1);$('skNext').onclick=()=>go2(S.skyDay+1);$('skNow').onclick=()=>go2(skyYmd());
   $('skDateBtn').onclick=()=>{const i=$('skDate');$('skDateBtn').hidden=true;i.hidden=false;i.focus();try{i.showPicker&&i.showPicker()}catch(e){}};
-  $('skDate').onchange=e=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(e.target.value);if(m)go2(Date.UTC(+m[1],+m[2]-1,+m[3])/1000-OFF)};
+  $('skDate').onchange=e=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(e.target.value);if(m)go2(Date.UTC(+m[1],+m[2]-1,+m[3])/864e5)};
   $('skDate').onblur=()=>setTimeout(()=>{if($('skDate')&&!$('skDate').hidden){$('skDate').hidden=true;$('skDateBtn').hidden=false}},200);
   $('skDate').onkeydown=e=>{if(e.key==='Escape')e.target.blur();if(e.key==='Enter')e.target.dispatchEvent(new Event('change'))};
   const span=3*86400,times=[];for(let t=d;t<=d+span;t+=600)times.push(t);const pts=times.map(t=>AS.pos(t,P.lat,P.lon)),sa=pts.map(p=>p.sun),ma=pts.map(p=>p.moon),mains=skyMain(d,span);

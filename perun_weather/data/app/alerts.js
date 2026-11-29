@@ -99,14 +99,14 @@ function renderAlerts(){const now=S.now,set=alertSet(curSources().alertSource),i
     if(!vis.length)return `<div class="mutedSmall">${_t('Mimo zobrazeného rozsahu')}</div>`;
     return `<div class="atlTrack">${days.slice(1).map(d=>`<i class="dl" style="left:${fr(d)}%"></i>`).join('')}${vis.map(a=>`<b class="${AL.sel&&AL.sel!==a.refs[0]?'dim':''}${AL.sel===a.refs[0]?' sel':''}" data-aref="${esc(a.refs[0])}" style="left:${fr(a.start)}%;width:${Math.max(.6,fr(a.end)-fr(a.start))}%;background:${ALERT_C[a.lv]}" data-tip="${esc(a.name+' · '+LEVEL_NAMES[a.lv]+' · '+rangeTxt(a))}"></b>`).join('')}</div>`};
   const axis=days.map(d=>`<span style="left:${fr(d+43200)}%"><b>${d===dayStart(now)?_t('Dnes'):d===dayStart(now)+86400?_t('Zajtra'):wdS(d+43200)}</b> · ${dmy(d+43200)}</span>`).join('');
-  const chart=`<div class="card"><div class="cardHead"><span>${_t('Aktuálne výstrahy')}</span><span class="grow"></span>${counts}</div>
+  const chart=`<div class="card"><div class="cardHead" style="margin-left:0"><span>${_t('Aktuálne výstrahy')}</span><span class="grow"></span>${counts}</div>
     <div class="atl" id="atl" style="--gut:${gut}px">${now>=from&&now<to?`<div class="atlNow" style="left:calc(var(--gut) + (100% - var(--gut)) * ${fr(now)/100})"><span>${_t('Teraz')} ${hhmm(now)}</span></div>`:''}<div class="atlCur" id="atlCur" hidden><span></span><div class="atlBox"></div></div>
     ${rows.map(r=>`<div class="atlRow"><div class="atlIcons" style="width:${gut}px" data-tip="${esc(r.hzs.map(hzName).join(' · '))}">${hzIcons(r.hzs,lvInk(rowTop(r).lv),20)}</div>${bars(r)}</div>`).join('')}
     <div class="atlAxRow"><div style="width:${gut}px">${info_(_t('Kliknutím na farebný úsek v grafe alebo na výstrahu v prehľade zobrazíš podrobnosti. Ukázaním na ikonu zobrazíš druh javu.'))}</div><div class="atlAx">${axis}</div></div></div></div>`;
   const grouped=al.some(a=>a.local)&&al.some(a=>!a.local);let group=null;
   const list=al.map(a=>{let lab='';if(grouped&&group!==a.local){group=a.local;lab=`<div class="agroup">${a.local?_t('Lokálny odhad'):_t('Oficiálne výstrahy')}</div>`}
     return lab+(AL.sel===a.refs[0]?alertDetail(a,rows,now):alertCard(a))}).join('');
-  $('content').innerHTML=head+`<div class="alertsGrid">${chart}<div><h3 class="secT">${_t('Prehľad výstrah')}</h3><div class="alist">${list}</div></div></div>${alertFoot(info)}`;
+  $('content').innerHTML=head+`<div class="alertsGrid">${chart}<div class="card"><div class="cardHead" style="margin-left:0"><span>${_t('Prehľad výstrah')}</span></div><div class="alist">${list}</div></div></div>${alertFoot(info)}`;
   bindAlerts(rows,from,total,gut)}
 const info_=tip=>`<button class="iinfo" data-tip="${esc(tip)}" aria-label="${_t('Stručný popis')}">ⓘ</button>`;
 function alertFoot(info){const s=alertSet(curSources().alertSource).filter(x=>x!=='local').map(srcShort);

@@ -163,6 +163,7 @@ def prepare(location, weather, air, units: str = "metric", official_alerts: list
         # local time, so the current-time marker lands on the visible axis
         # for every location regardless of timezone offset.
         "utc_offset_seconds": weather.get("utc_offset_seconds", 0),
+        "timezone": weather.get("timezone"),
         "uv_sources": weather.get("uv_sources", []),
         "alerts": alerts,
         "daily": {

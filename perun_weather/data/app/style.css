@@ -338,3 +338,4 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .skHead{margin-left:0}.skyCards .card{padding:12px 14px}
 .dateBtn{flex:1;font-size:16px;font-weight:600;padding:6px 10px;border-radius:999px;color:var(--text)}.dateBtn:hover{background:#ffffff10}
 #skDate{flex:1;background:#141821;color:var(--text);border:1px solid var(--blue);border-radius:10px;padding:5px 10px;font:inherit;color-scheme:dark}
+.mapFrame{padding:0;overflow:hidden;height:calc(100vh - 185px);min-height:420px}.mapFrame iframe{border:0;width:100%;height:100%;display:block;border-radius:16px}
