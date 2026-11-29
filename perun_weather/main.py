@@ -15,7 +15,7 @@ gi.require_version("WebKit", "6.0")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
-from . import api, cap, notify
+from . import api, autostart, cap, notify
 from . import alerts
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, save, load_cache, save_cache
 from . import __version__
@@ -84,6 +84,10 @@ class App(Adw.Application):
         self.timer_id = None
         self.refresh_generation = 0
         self.refresh_pending = False
+        self.tray = None
+        self.held = False
+        self.window = None
+        self.hidden_start = autostart.started_in_background() and self.settings.background
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -130,14 +134,79 @@ class App(Adw.Application):
             self.send_notification(m["id"], n)
         return False
 
+    # ---------- running in the panel ----------
+    def _tray_texts(self):
+        en = self.settings.lang == "en"
+        return {"open": "Open Perun Weather" if en else "Otvoriť Perun Weather", "refresh": "Refresh" if en else "Obnoviť",
+                "quit": "Quit" if en else "Ukončiť"}
+
+    def apply_background(self):
+        """Holds the app and shows the panel icon while running in the background is on."""
+        on = bool(self.settings.background)
+        if on and not self.held:
+            self.hold()
+            self.held = True
+        elif not on and self.held:
+            self.release()
+            self.held = False
+        if on and self.tray is None:
+            from .tray_linux import LinuxTray
+            self.tray = LinuxTray(self.show_window, self.refresh, self.quit_app, self._tray_texts())
+            self.tray.on_change = self.push_locations
+            if not self.tray.start():
+                self.tray = None
+            else:
+                self._update_tray(getattr(self, "last_payload", None))
+        elif not on and self.tray is not None:
+            self.tray.stop()
+            self.tray = None
+
+    def _update_tray(self, payload):
+        if not self.tray or not self.settings.locations:
+            return
+        place = self.settings.locations[self.settings.selected].name
+        t = autostart.current_temperature(payload, self.settings.unit_temp or "c")
+        self.tray.set_label(t, place + (" · " + t if t else ""))
+
+    def show_window(self):
+        if self.window is None:
+            self.hidden_start = False
+            self.activate()
+            return
+        self.window.set_visible(True)
+        self.window.present()
+
+    def quit_app(self):
+        if self.tray:
+            self.tray.stop()
+            self.tray = None
+        if self.held:
+            self.release()
+            self.held = False
+        self.quit()
+
+    def _on_close_request(self, window):
+        if self.settings.background:
+            window.set_visible(False)
+            return True
+        return False
+
     def do_activate(self):
-        if self.props.active_window:
-            self.props.active_window.present()
+        self.apply_background()
+        if self.hidden_start:
+            # Started after login: only the panel icon; the data and notifications are refreshed without a window.
+            self.hidden_start = False
+            self.refresh_headless()
+            return
+        if self.window is not None:
+            self.window.set_visible(True)
+            self.window.present()
             return
 
         window = Adw.ApplicationWindow(application=self, title="Perun Weather")
         self.window = window
         window.set_default_size(1800, 940)
+        window.connect("close-request", self._on_close_request)
 
         header = Adw.HeaderBar()
 
@@ -166,6 +235,8 @@ class App(Adw.Application):
 
     def load_ui(self):
         lang = "en" if self.settings.lang == "en" else "sk"
+        if self.tray:
+            self.tray.set_texts(self._tray_texts())
         self.ready = False
         self.web.load_uri(Gio.File.new_for_path(str(ui_entry())).get_uri() + "?lang=" + lang)
 
@@ -436,6 +507,15 @@ class App(Adw.Application):
                     refresh_needed = True
                 elif key == "radar_enabled":
                     self.settings.radar_enabled = value == "true"
+                elif key in ("background", "autostart"):
+                    on = value == "true"
+                    setattr(self.settings, key, on)
+                    if key == "background" and not on:
+                        self.settings.autostart = False
+                    error = autostart.set_enabled(self.settings.background and self.settings.autostart)
+                    if error:
+                        print(f"[Perun Weather] autostart: {error}")
+                    self.apply_background()
                 elif key == "notifications":
                     try:
                         raw = json.loads(value or "{}")
@@ -528,9 +608,17 @@ class App(Adw.Application):
             "envelope_lower": self.settings.envelope_lower,
             "envelope_upper": self.settings.envelope_upper,
             "notifications": notify.settings_of(self.settings.notifications),
+            "background": self.settings.background,
+            "autostart": self.settings.autostart,
+            "tray_available": bool(self.tray and self.tray.shown),
             "location_keys": [notify.place_key(loc) for loc in self.settings.locations],
         }
         self.call_js("setAppState(" + json.dumps(payload, ensure_ascii=False) + ")")
+
+    def refresh_headless(self):
+        """A refresh before the window exists (start in the background); call_js waits for the page."""
+        self.refresh()
+        self._arm_timer()
 
     def refresh(self):
         if not self.settings.locations:
@@ -665,6 +753,8 @@ class App(Adw.Application):
         self.call_js("setRefreshing(false)")
 
         if payload:
+            self.last_payload = payload
+            self._update_tray(payload)
             self.call_js("renderForecast(" + json.dumps(payload, ensure_ascii=False) + ")")
             if error:
                 self.call_js("showToast(" + json.dumps(error) + ")")

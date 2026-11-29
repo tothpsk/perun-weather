@@ -4,6 +4,17 @@
 const LANG=new URLSearchParams(location.search).get('lang')==='en'?'en':'sk';
 document.documentElement.lang=LANG;
 const EN={
+"Aplikácia beží aj so zatvoreným oknom.":"The app keeps running with the window closed.",
+"Po zatvorení okna sa aplikácia ukončí; beh na pozadí zapneš v Nastavenia → Obnovovanie.":"Closing the window quits the app; turn on running in the background in Settings → Refresh.",
+"· aj na pozadí":"· also in the background",
+"Údaje sa obnovujú, kým aplikácia beží, aj so zatvoreným oknom. Pri spustení a pri výbere lokality sa načítajú vždy.":"Data are refreshed while the app runs, also with the window closed. They are always loaded at start and when a place is selected.",
+"Údaje sa obnovujú, kým je okno otvorené. Pri spustení a pri výbere lokality sa načítajú vždy.":"Data are refreshed while the window is open. They are always loaded at start and when a place is selected.",
+"Beh na pozadí":"Running in the background",
+"Po zatvorení okna bežať na pozadí":"Keep running after the window is closed",
+"Aplikácia zostane v stavovom riadku, obnovuje údaje a posiela upozornenia. Ukončíš ju v ponuke ikony.":"The app stays in the panel, refreshes the data and sends notifications. Quit it from the icon menu.",
+"Spustiť po prihlásení":"Start after login",
+"Spustí sa skrytá, len s ikonou v stavovom riadku.":"Starts hidden, with only the icon in the panel.",
+"Ikona v stavovom riadku sa nezobrazí: panel ju nepodporuje. V GNOME zapni rozšírenie AppIndicator and KStatusNotifierItem Support. Okno otvoríš aj opätovným spustením aplikácie.":"The panel icon will not be shown: the panel does not support it. In GNOME turn on the AppIndicator and KStatusNotifierItem Support extension. You can also open the window by starting the app again.",
 "Zapnuté · nič nie je vybrané":"On · nothing selected",
 "Žltá a vyššie":"Yellow and above",
 "Oranžová a vyššie":"Orange and above",

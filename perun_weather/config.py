@@ -74,6 +74,9 @@ class Settings:
     envelope_upper: int = 90
     # Version 6: notifications as in the Android app (Notifier prefs names), see notify.py.
     notifications: dict = field(default_factory=dict)
+    # Version 6: keep running in the panel after the window is closed, and start after login.
+    background: bool = False
+    autostart: bool = False
     # Stores and keys of an Android backup that the desktop does not use; written back on export (backup.py).
     android: dict = field(default_factory=dict)
     # Sources of each place as in Android (perun_location_preferences): key location.v1.<sha256> -> entry.

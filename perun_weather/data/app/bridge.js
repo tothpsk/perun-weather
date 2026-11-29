@@ -112,8 +112,8 @@ function ntSummary(){const n=ntGet();if(!n.enabled)return _t('Vypnuté');if(!n.a
 function ntPage(head){const n=ntGet(),s=APP.state,keys=s.location_keys||[];
   const tg=(k,label,help,on)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" class="toggle" data-nt="${k}"${on?' checked':''}></label>`;
   const places=n.alertScope==='custom'?`<div class="ntPlaces">${(s.locations||[]).map((l,i)=>`<label class="ntPlace"><input type="checkbox" data-ntloc="${esc(keys[i]||'')}"${n.alertLocations.includes(keys[i])?' checked':''}> ${esc(l.name)}</label>`).join('')}</div>`:'';
-  const bg=s.refresh_minutes>0?_t('Výstrahy sa vyhodnocujú pri každom obnovení, teraz každých ')+refLabel(s.refresh_minutes)+_t(', kým je aplikácia spustená.')
-    :_t('Obnovovanie je vypnuté, výstrahy sa vyhodnotia len pri spustení aplikácie, výbere lokality a ručnom obnovení.');
+  const bg=(s.refresh_minutes>0?_t('Výstrahy sa vyhodnocujú pri každom obnovení, teraz každých ')+refLabel(s.refresh_minutes)+_t(', kým je aplikácia spustená.')
+    :_t('Obnovovanie je vypnuté, výstrahy sa vyhodnotia len pri spustení aplikácie, výbere lokality a ručnom obnovení.'))+' '+(s.background?_t('Aplikácia beží aj so zatvoreným oknom.'):_t('Po zatvorení okna sa aplikácia ukončí; beh na pozadí zapneš v Nastavenia → Obnovovanie.'));
   return head+`<div class="card">${tg('enabled',_t('Notifikácie'),_t('Upozornenia systému na nové výstrahy.'),n.enabled)}
     <div class="ts ntNote">${bg}</div>
     ${n.enabled?`${tg('alerts',_t('Výstrahy'),_t('Oznámi novú výstrahu raz, aj keď prišla z viacerých zdrojov. Aktualizáciu oznámi len pri vyššom stupni.'),n.alerts)}
@@ -122,6 +122,7 @@ function ntPage(head){const n=ntGet(),s=APP.state,keys=s.location_keys||[];
         setInfo('setNtScope',_t('Lokality'),_t('Výstrahy aktívnej lokality sa berú z práve načítanej predpovede. Ostatné lokality sa pri obnovení načítajú navyše, najviac raz za 15 minút.'))):''}
     <div class="aboutBtns"><button class="pill" id="ntTest">${_t('Odoslať skúšobné upozornenie')}</button></div>`:''}</div>`}
 function hookNotifications(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(f);
+  q('[data-bg]',c=>c.onchange=()=>{APP.state[c.dataset.bg]=c.checked;if(c.dataset.bg==='background'&&!c.checked)APP.state.autostart=false;setSetting(c.dataset.bg,c.checked);renderSettings()});
   q('[data-nt]',c=>c.onchange=()=>ntSet({[c.dataset.nt]:c.checked}));
   q('[data-ntlv]',b=>b.onclick=()=>ntSet({alertLevel:b.dataset.ntlv}));
   q('[data-ntsc]',b=>b.onclick=()=>ntSet({alertScope:b.dataset.ntsc}));
@@ -130,7 +131,7 @@ function hookNotifications(){const q=(sel,f)=>document.querySelectorAll(sel).for
 function setPages(){const s=APP.state,uiS=s.ui||{};
   const tilesOn=tileDefaults().filter(tileOn).length;
   return[
-  ['refresh',_t('Obnovovanie'),'SetBackground',(s.refresh_minutes>0?refLabel(s.refresh_minutes):_t('Nikdy'))+_t(' · kým je aplikácia otvorená')],
+  ['refresh',_t('Obnovovanie'),'SetBackground',(s.refresh_minutes>0?refLabel(s.refresh_minutes):_t('Nikdy'))+(s.background?_t(' · aj na pozadí'):_t(' · kým je aplikácia otvorená'))],
   ['notifications',_t('Notifikácie'),'SetNotifications',ntSummary()],
   ['language',_t('Jazyk'),'SetLanguage',LANG==='en'?'English':'Slovenčina'],
   ['units',_t('Jednotky a kvalita ovzdušia'),'SetUnits',`${uT()} · ${uW()} · ${uP()} · ${_t('AQI detailu: ')}${s.aqi_scale==='us'?'US AQI':'EU AQI'}`],
@@ -147,8 +148,12 @@ function renderSettings(){const pages=setPages();if(!S.setPage||!pages.find(p=>p
   hookSettings();$('content').scrollTop=sc}
 function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head=`<h2 class="setTitle">${p[1]}</h2>`;
   const sw=(k,label,help)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" class="toggle" data-set="${k}"${s[k]?' checked':''}></label>`;
-  if(id==='refresh')return head+`<div class="card">${sgroup(_t('Interval obnovovania'),chips('refm',REFRESH.map(m=>[m,refLabel(m)]),s.refresh_minutes>0?s.refresh_minutes:0),setInfo('setRefresh',_t('Interval obnovovania'),_t('Údaje sa obnovujú, kým je aplikácia otvorená. Pri spustení a pri výbere lokality sa načítajú vždy. Na rozdiel od Androidu nebeží obnovovanie na pozadí po zatvorení okna.')))}
-    ${sgroup(_t('Stav'),`<div class="ts">${esc(APP.status||_t('Zatiaľ žiadna aktualizácia.'))}</div><button class="pill" id="setRefreshNow">${_t('Obnoviť teraz')}</button>`)}</div>`;
+  if(id==='refresh')return head+`<div class="card">${sgroup(_t('Interval obnovovania'),chips('refm',REFRESH.map(m=>[m,refLabel(m)]),s.refresh_minutes>0?s.refresh_minutes:0),setInfo('setRefresh',_t('Interval obnovovania'),(s.background?_t('Údaje sa obnovujú, kým aplikácia beží, aj so zatvoreným oknom. Pri spustení a pri výbere lokality sa načítajú vždy.'):_t('Údaje sa obnovujú, kým je okno otvorené. Pri spustení a pri výbere lokality sa načítajú vždy.'))))}
+    ${sgroup(_t('Stav'),`<div class="ts">${esc(APP.status||_t('Zatiaľ žiadna aktualizácia.'))}</div><button class="pill" id="setRefreshNow">${_t('Obnoviť teraz')}</button>`)}</div>
+    <h3 class="secT setSec">${_t('Beh na pozadí')}</h3><div class="card">
+    <label class="setRow"><span><b>${_t('Po zatvorení okna bežať na pozadí')}</b><small>${_t('Aplikácia zostane v stavovom riadku, obnovuje údaje a posiela upozornenia. Ukončíš ju v ponuke ikony.')}</small></span><input type="checkbox" class="toggle" data-bg="background"${s.background?' checked':''}></label>
+    ${s.background?`<label class="setRow"><span><b>${_t('Spustiť po prihlásení')}</b><small>${_t('Spustí sa skrytá, len s ikonou v stavovom riadku.')}</small></span><input type="checkbox" class="toggle" data-bg="autostart"${s.autostart?' checked':''}></label>`:''}
+    ${s.background&&s.tray_available===false?`<div class="awarn">${_t('Ikona v stavovom riadku sa nezobrazí: panel ju nepodporuje. V GNOME zapni rozšírenie AppIndicator and KStatusNotifierItem Support. Okno otvoríš aj opätovným spustením aplikácie.')}</div>`:''}</div>`;
   if(id==='notifications')return ntPage(head);
   if(id==='language')return head+`<div class="card">${sgroup(_t('Jazyk rozhrania'),chips('lang',[['sk','Slovenčina'],['en','English']],LANG),setInfo('setLang',_t('Jazyk'),_t('Po zmene sa okno znovu načíta. Texty výstrah sa neprekladajú; zobrazia sa v jazyku vydavateľa.')))}</div>`;
   if(id==='units')return head+`<div class="card">${sgroup(_t('Teplota'),chips('unit_temp',[['c','°C'],['f','°F']],s.unit_temp||'c'))}${sgroup(_t('Vietor'),chips('unit_wind',[['kmh','km/h'],['ms','m/s'],['mph','mph'],['kn','kn']],s.unit_wind||'kmh'))}

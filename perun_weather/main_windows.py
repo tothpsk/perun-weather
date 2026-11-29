@@ -7,14 +7,14 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QObject, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QByteArray, QEvent, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
-from . import alerts, cap, notify
+from . import alerts, autostart, cap, notify
 from . import api
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
 from . import __version__
@@ -195,6 +195,15 @@ class App(QObject):
         self.notifications_ready.connect(self._send_notifications)
         self.tray = None
         self.last_notified_place = ""
+        self.last_payload = None
+        icon_file = Path(__file__).resolve().parent / "data" / "io.github.tothpsk.PerunWeather.svg"
+        self.app_icon = QIcon(str(icon_file)) if icon_file.exists() else QIcon()
+        if not self.app_icon.isNull():
+            self.qt_app.setWindowIcon(self.app_icon)
+            self.window.setWindowIcon(self.app_icon)
+        # Closing the window keeps the app in the notification area while running in the background is on.
+        self.window.installEventFilter(self)
+        self.apply_background()
 
     def _check_notifications(self, payload):
         """Announce new warnings (notify.py) from the refresh thread; they are shown on the Qt thread."""
@@ -206,15 +215,70 @@ class App(QObject):
         if show:
             self.notifications_ready.emit(show, gone)
 
+    def eventFilter(self, obj, event):
+        if obj is self.window and event.type() == QEvent.Type.Close and self.settings.background:
+            event.ignore()
+            self.window.hide()
+            return True
+        return super().eventFilter(obj, event)
+
+    def _tray_texts(self):
+        en = self.settings.lang == "en"
+        return ("Open Perun Weather" if en else "Otvoriť Perun Weather", "Refresh" if en else "Obnoviť", "Quit" if en else "Ukončiť")
+
+    def apply_background(self):
+        on = bool(self.settings.background)
+        self.qt_app.setQuitOnLastWindowClosed(not on)
+        if on:
+            self._ensure_tray()
+        elif self.tray is not None and not self.notifications_on():
+            self.tray.hide()
+            self.tray = None
+        if self.tray is not None:
+            o, r, q = self._tray_texts()
+            menu = QMenu(self.window)
+            menu.addAction(o, self.show_window)
+            menu.addAction(r, self.refresh)
+            menu.addSeparator()
+            menu.addAction(q, self.quit_app)
+            self.tray.setContextMenu(menu)
+            self.tray_menu = menu
+            self._update_tray(self.last_payload)
+
+    def notifications_on(self):
+        n = notify.settings_of(self.settings.notifications)
+        return n["enabled"] and n["alerts"]
+
+    def _update_tray(self, payload):
+        if self.tray is None or not self.settings.locations:
+            return
+        place = self.settings.locations[self.settings.selected].name
+        t = autostart.current_temperature(payload, self.settings.unit_temp or "c")
+        self.tray.setToolTip("Perun Weather · " + place + (" · " + t if t else ""))
+
+    def show_window(self):
+        self.window.showNormal()
+        self.window.activateWindow()
+        self.window.raise_()
+
+    def quit_app(self):
+        if self.tray is not None:
+            self.tray.hide()
+        self.qt_app.quit()
+
     def _ensure_tray(self):
-        """Windows shows notifications through the icon in the notification area."""
+        """The icon in the notification area: the background mode and the notifications go through it."""
         if self.tray is None and QSystemTrayIcon.isSystemTrayAvailable():
-            self.tray = QSystemTrayIcon(self.window.windowIcon() if not self.window.windowIcon().isNull() else self.qt_app.windowIcon(), self.window)
+            self.tray = QSystemTrayIcon(self.app_icon, self.window)
             self.tray.setToolTip("Perun Weather")
             self.tray.messageClicked.connect(self._open_notified_alerts)
-            self.tray.activated.connect(lambda *_: (self.window.showNormal(), self.window.activateWindow()))
+            self.tray.activated.connect(self._tray_activated)
             self.tray.show()
         return self.tray
+
+    def _tray_activated(self, reason):
+        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
+            self.show_window()
 
     def _send_notifications(self, show, gone):
         tray = self._ensure_tray()
@@ -238,11 +302,14 @@ class App(QObject):
         self.call_js("AL.sel=null;go('alerts')")
 
     def start(self):
-        self.window.show()
+        if not (autostart.started_in_background() and self.settings.background):
+            self.window.show()
         self.load_ui()
         return self.qt_app.exec()
 
     def load_ui(self):
+        if self.tray is not None:
+            self.apply_background()
         url = QUrl.fromLocalFile(str(ui_entry()))
         url.setQuery("lang=" + ("en" if self.settings.lang == "en" else "sk"))
         self.ready = False
@@ -497,6 +564,15 @@ class App(QObject):
                     refresh_needed = True
                 elif key == "radar_enabled":
                     self.settings.radar_enabled = value == "true"
+                elif key in ("background", "autostart"):
+                    on = value == "true"
+                    setattr(self.settings, key, on)
+                    if key == "background" and not on:
+                        self.settings.autostart = False
+                    error = autostart.set_enabled(self.settings.background and self.settings.autostart)
+                    if error:
+                        print(f"[Perun Weather] autostart: {error}")
+                    self.apply_background()
                 elif key == "notifications":
                     try:
                         raw = json.loads(value or "{}")
@@ -604,6 +680,9 @@ class App(QObject):
             "envelope_lower": self.settings.envelope_lower,
             "envelope_upper": self.settings.envelope_upper,
             "notifications": notify.settings_of(self.settings.notifications),
+            "background": self.settings.background,
+            "autostart": self.settings.autostart,
+            "tray_available": QSystemTrayIcon.isSystemTrayAvailable(),
             "location_keys": [notify.place_key(loc) for loc in self.settings.locations],
         }
 
@@ -759,6 +838,8 @@ class App(QObject):
         self.call_js("setRefreshing(false)")
 
         if payload:
+            self.last_payload = payload
+            self._update_tray(payload)
             self.call_js(
                 "renderForecast("
                 + json.dumps(payload, ensure_ascii=False)
