@@ -38,7 +38,7 @@ function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;cons
   const watch=(kind)=>{const id=sw(kind),st=availOf(pl,id);if(st==='nodata'||st==='failed'){ed.note=(st==='nodata'?_t('%1 nemá údaje pre túto lokalitu. Ponechaný je pôvodný výber.'):_t('%1 sa nepodarilo overiť (sieť). Ponechaný je pôvodný výber.')).replace('%1',kind==='w'?wLabel(id):eLabel(id));
     if(kind==='w')ed.weatherModel=saved.weatherModel;else ed.ensembleModel=saved.ensembleModel}};
   const render=()=>{if(!dlg.open)return;watch('w');watch('e');const ws=availOf(pl,ed.weatherModel),es=availOf(pl,ed.ensembleModel),valid=ws==='available'&&es==='available';
-    const spin='<span class="spin" aria-hidden="true"></span>';
+    const spin='';
     const hub=(id,title,val,busy)=>`<button class="hubRow" data-sec="${id}"><span><b>${title}</b><small>${esc(val)}</small></span>${busy?spin:''}<i>›</i></button>`;
     const radio=(attr,v,label,on,busy)=>`<label class="srow"><input type="radio" name="${attr}" data-${attr}="${v}"${on?' checked':''}><span>${esc(label)}</span>${busy?spin:''}</label>`;
     const ids=alertSet(ed.alertSource);let title,body;

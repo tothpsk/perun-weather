@@ -15,7 +15,7 @@ gi.require_version("WebKit", "6.0")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
-from . import api, autostart, cap, notify
+from . import api, autostart, cap, notify, places
 from . import alerts
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, save, load_cache, save_cache
 from . import __version__
@@ -118,6 +118,16 @@ class App(Adw.Application):
             return
         if show or gone:
             GLib.idle_add(self._send_notifications, show, gone)
+        self._push_places()
+
+    def _push_places(self):
+        """Current weather and warnings of every place for the list of locations (places.py), from a worker thread."""
+        try:
+            data = places.summaries(self.settings)
+        except Exception as exc:  # noqa: BLE001 - the list only loses its marks
+            print(f"[Perun Weather] places: {exc}")
+            return
+        GLib.idle_add(self.call_js, "setPlaceSummaries(" + json.dumps(data, ensure_ascii=False) + ")")
 
     def _send_notifications(self, show, gone):
         for i in gone:

@@ -14,7 +14,7 @@ from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
-from . import alerts, autostart, cap, notify
+from . import alerts, autostart, cap, notify, places
 from . import api
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
 from . import __version__
@@ -154,6 +154,7 @@ class App(QObject):
     search_results_ready = Signal(str)
     refresh_finished = Signal(object, object, int)
     notifications_ready = Signal(object, object)
+    places_ready = Signal(str)
     model_fallback = Signal(str, str, int)
 
     def __init__(self):
@@ -193,6 +194,7 @@ class App(QObject):
         self.refresh_finished.connect(self._finish_refresh)
         self.model_fallback.connect(self._fallback_to_best_match)
         self.notifications_ready.connect(self._send_notifications)
+        self.places_ready.connect(lambda js: self.call_js(js))
         self.tray = None
         self.last_notified_place = ""
         self.last_payload = None
@@ -214,6 +216,11 @@ class App(QObject):
             return
         if show:
             self.notifications_ready.emit(show, gone)
+        try:
+            data = places.summaries(self.settings)
+            self.places_ready.emit("setPlaceSummaries(" + json.dumps(data, ensure_ascii=False) + ")")
+        except Exception as exc:  # noqa: BLE001 - the list only loses its marks
+            print(f"[Perun Weather] places: {exc}")
 
     def eventFilter(self, obj, event):
         if obj is self.window and event.type() == QEvent.Type.Close and self.settings.background:

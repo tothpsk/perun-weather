@@ -81,19 +81,34 @@ function updateNowcast(){if(S.view!=='now'||!P)return;const a=$('ncTile'),b=$('s
 setInterval(()=>{if(P){S.now=Math.min(P.h.time[P.h.time.length-1],Date.now()/1000);ncRefresh(P.lat,P.lon,updateNowcast)}},60000);
 
 // ---------- locations panel ----------
-let dragFrom=null;
-function renderPlaces(){const L=APP.state.locations||[],sel=APP.state.selected;
-  $('placeList').innerHTML=L.length?L.map((p,k)=>{let t='',s='',a='';
-    if(k===sel&&P&&P.h){const i=hourIndex(P.h.time,S.now);t=deg(P.h.temperature_2m[i]);s=sym(P.h.weather_code[i],26,P.h.is_day[i]===1);const lv=(P.alerts||[]).filter(x=>x.start<=S.now+86400)[0]?.lv;if(lv)a=`<i class="adot" style="background:${ALERT_C[lv]}"></i>`}
-    return `<div class="place${k===sel?' on':''}" draggable="true" data-k="${k}" role="button" tabindex="0"><b>${esc(p.name)}</b><span class="t">${s}${t}</span><small>${a}${esc(p.country||'')}</small><button class="srcp" data-srcp="${k}" data-tip="${_t('Upraviť zdroje lokality')}" aria-label="${_t('Upraviť zdroje lokality')}">${pencil(16)}</button>${L.length>1?`<button class="del" data-del="${k}" data-tip="${_t('Odstrániť lokalitu')}" aria-label="${_t('Odstrániť')} ${esc(p.name)}">×</button>`:''}</div>`}).join(''):_t('<div class="mutedSmall pad">Zatiaľ nemáš žiadnu lokalitu. Pridaj ju tlačidlom +.</div>');
+// Android LocationsSheet: the symbol and temperature of every place, the mark of its official warnings
+// (LocationAlertMark: icon of the first group in its level colour and +N) and a drag handle.
+const PLACES={};
+window.setPlaceSummaries=function(list){(list||[]).forEach(x=>PLACES[x.key]=x);renderPlaces()};
+const dragIcon='<svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true">'+[4,10,16].map(y=>`<circle cx="4" cy="${y}" r="1.6"/><circle cx="10" cy="${y}" r="1.6"/>`).join('')+'</svg>';
+function placeMark(items){if(!items||!items.length)return'';const g=groupAlerts([...items].sort((a,b)=>LEVEL_RANK[b.lv]-LEVEL_RANK[a.lv]));
+  const f=g[0],rest=g.slice(1),rc=rest.length?ALERT_C[rest.reduce((m,x)=>LEVEL_RANK[x.lv]>LEVEL_RANK[m]?x.lv:m,rest[0].lv)]:'';
+  return `<span class="pmark" data-tip="${esc(g.map(x=>x.name+' · '+ALERT_N[x.lv]).join('\n'))}">${hazard(f.hz,ALERT_C[f.lv],22)}${rest.length?`<b style="color:${rc};border-color:${rc}">+${rest.length}</b>`:''}</span>`}
+function renderPlaces(){const L=APP.state.locations||[],sel=APP.state.selected,keys=APP.state.location_keys||[];
+  $('placeList').innerHTML=L.length?L.map((p,k)=>{let wx='',al=null;const sm=PLACES[keys[k]];
+    if(k===sel&&P&&P.h){const i=hourIndex(P.h.time,S.now);wx=sym(P.h.weather_code[i],28,P.h.is_day[i]===1)+`<b>${deg(P.h.temperature_2m[i])}</b>`;al=(P.official||[]).filter(a=>a.end>S.now)}
+    else if(sm){if(sm.current)wx=sym(sm.current.code,28,sm.current.day)+`<b>${deg(sm.current.t)}</b>`;al=(sm.alerts||[]).map(officialAlert).filter(a=>a.end>S.now)}
+    return `<div class="place${k===sel?' on':''}" data-k="${k}" role="button" tabindex="0"><span class="pwx">${wx}</span><span class="pname"><b>${esc(p.name)}</b><small>${esc(p.country||'')}</small></span>${placeMark(al)}<span class="phandle" data-tip="${_t('Presunúť lokalitu')}" aria-label="${_t('Presunúť lokalitu')}">${dragIcon}</span>${L.length>1?`<button class="del" data-del="${k}" data-tip="${_t('Odstrániť lokalitu')}" aria-label="${_t('Odstrániť')} ${esc(p.name)}">×</button>`:''}</div>`}).join(''):_t('<div class="mutedSmall pad">Zatiaľ nemáš žiadnu lokalitu. Pridaj ju tlačidlom +.</div>');
   document.querySelectorAll('.place').forEach(el=>{const k=+el.dataset.k;
-    el.onclick=e=>{if(e.target.closest('.del')||e.target.closest('.srcp'))return;if(k!==APP.state.selected){APP.state.selected=k;renderPlaces();$('content').innerHTML=_t('<div class="empty">Načítavam údaje…</div>');native('select',{index:k})}};
-    el.onkeydown=e=>{if(e.key==='Enter')el.click()};
-    el.ondragstart=e=>{dragFrom=k;e.dataTransfer.effectAllowed='move';el.classList.add('drag')};el.ondragend=()=>el.classList.remove('drag');
-    el.ondragover=e=>{e.preventDefault();el.classList.add('over')};el.ondragleave=()=>el.classList.remove('over');
-    el.ondrop=e=>{e.preventDefault();el.classList.remove('over');if(dragFrom==null||dragFrom===k)return;const o=[...L.keys()];o.splice(k,0,o.splice(dragFrom,1)[0]);dragFrom=null;native('reorder',{order:JSON.stringify(o)})}});
-  document.querySelectorAll('[data-srcp]').forEach(b=>b.onclick=e=>{e.stopPropagation();openSources(+b.dataset.srcp)});
+    el.onclick=e=>{if(e.target.closest('.del')||e.target.closest('.phandle'))return;if(k!==APP.state.selected){APP.state.selected=k;renderPlaces();$('content').innerHTML=_t('<div class="empty">Načítavam údaje…</div>');native('select',{index:k})}};
+    el.onkeydown=e=>{if(e.key==='Enter')el.click();if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){const t=k+(e.key==='ArrowUp'?-1:1);if(t<0||t>=L.length)return;const o=[...L.keys()];o.splice(t,0,o.splice(k,1)[0]);native('reorder',{order:JSON.stringify(o)})}};
+    el.querySelector('.phandle').onpointerdown=e=>placeDrag(e,el,k,L.length)});
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del;if(confirm(_t('Odstrániť lokalitu ')+L[k].name+'?'))native('delete',{index:k})})}
+// Drag by the handle: the card follows the pointer, the others slide aside; the order is saved on release.
+function placeDrag(e,el,from,n){e.preventDefault();const cards=[...document.querySelectorAll('.place')],rects=cards.map(c=>c.getBoundingClientRect()),y0=e.clientY,h=rects[from].height+6;let to=from;
+  el.classList.add('drag');el.setPointerCapture(e.pointerId);cards.forEach(c=>{if(c!==el)c.style.transition='transform .18s'});
+  const move=ev=>{const dy=ev.clientY-y0;el.style.transform=`translateY(${dy}px)`;const mid=rects[from].top+rects[from].height/2+dy;
+    to=rects.findIndex(r=>mid<r.top+r.height/2);if(to<0)to=n-1;else if(to>from)to--;
+    cards.forEach((c,j)=>{if(j===from)return;c.style.transform=j>from&&j<=to?`translateY(${-h}px)`:j<from&&j>=to?`translateY(${h}px)`:''})};
+  const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);
+    if(to!==from){const o=[...Array(n).keys()];o.splice(to,0,o.splice(from,1)[0]);native('reorder',{order:JSON.stringify(o)})}
+    cards.forEach(c=>{c.style.transform='';c.style.transition=''});el.classList.remove('drag')};
+  el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)}
 function openAdd(){$('addQuery').value='';$('addResults').innerHTML=_t('<div class="mutedSmall">Zadaj názov obce alebo súradnice.</div>');$('addDlg').showModal();$('addQuery').focus()}
 function searchPlace(){const q=$('addQuery').value.trim();if(!q)return;$('addResults').innerHTML=_t('<div class="mutedSmall">Hľadám…</div>');native('add',{query:q})}
 

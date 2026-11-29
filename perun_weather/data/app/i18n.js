@@ -4,6 +4,7 @@
 const LANG=new URLSearchParams(location.search).get('lang')==='en'?'en':'sk';
 document.documentElement.lang=LANG;
 const EN={
+"Presunúť lokalitu":"Move location",
 "Pocitová teplota zohľadňuje vietor, vlhkosť a slnečné žiarenie. Môže sa výrazne líšiť od teploty vzduchu.":"The feels-like temperature takes wind, humidity and sunshine into account. It can differ markedly from the air temperature.",
 "Teraz: %1$s · %2$s":"Now: %1$s · %2$s",
 "Teplota vzduchu: %1$s":"Air temperature: %1$s",

@@ -90,16 +90,17 @@ function renderNow(){const h=P.h,i=hourIndex(h.time,S.now),day=daysOf(h.time,day
   // alerts
   const al=sortAlerts(P.alerts||[],S.now).sort((a,b)=>LEVEL_RANK[b.lv]-LEVEL_RANK[a.lv]),groups=groupAlerts(al);const chip=a=>{const [bg,bd]=ALERT_S[a.lv],c=lvInk(a.lv),when=a.start>S.now?_t('od ')+(dayStart(a.start)===dayStart(S.now)?'':dayName(a.start,S.now).toLowerCase()+' ')+hhmm(a.start):_t('do ')+(dayStart(a.end)===dayStart(S.now)?'':dmy(a.end)+' ')+hhmm(a.end);
     return `<button class="achip" style="background:${bg};border-color:${bd}" data-tip="${esc(a.text||a.hzs.map(hzName).join(' · '))}" onclick="AL.sel='${esc(a.refs[0])}';go('alerts')"><span class="aicons">${hzIcons(a.hzs,c,22)}</span><span><b>${esc(a.name)}${a.items.length>1?' ×'+a.items.length:''}</b><small style="color:${c}">${ALERT_N[a.lv]}${a.local?_t(' · odhad'):''} · ${when}</small></span></button>`};
-  const alerts=`<div class="card alertsCard"><div class="cardHead">${idot(al.length?ALERT_C[al[0].lv]:'#66D17A',al.length?al.length+' '+(al.length===1?_t('výstraha'):al.length<5?_t('výstrahy'):_t('výstrah')):_t('Bez výstrah'),'alerts')}<span>${_t('Výstrahy')}</span>${al.length?`<button class="link" onclick="AL.sel=null;go('alerts')">${_t('Všetky výstrahy')}</button>`:''}</div>${al.length?`<div class="chips">${groups.map(chip).join('')}</div>`:(alertSet(curSources().alertSource).length?_t('<div class="ts">Pre túto lokalitu nie sú aktívne výstrahy.</div>'):`<div class="ts">${_t('Nie je zapnutý žiadny zdroj výstrah. Zapni ho cez ceruzku.')}</div>`)}</div>`;
+  const alerts=`<div class="card alertsCard"><div class="cardHead">${idot(al.length?ALERT_C[al[0].lv]:'#66D17A',al.length?al.length+' '+(al.length===1?_t('výstraha'):al.length<5?_t('výstrahy'):_t('výstrah')):_t('Bez výstrah'),'alerts')}<span>${_t('Výstrahy')}</span></div>${al.length?`<div class="chips">${groups.map(chip).join('')}</div>`:(alertSet(curSources().alertSource).length?_t('<div class="ts">Pre túto lokalitu nie sú aktívne výstrahy.</div>'):`<div class="ts">${_t('Nie je zapnutý žiadny zdroj výstrah. Zapni ho cez ceruzku.')}</div>`)}</div>`;
   // day summary with white icons (SummaryGlyph)
   const tmin=mn(vals('temperature_2m',di)),tmax=mx(vals('temperature_2m',di)),liq=sum(vals('rain',di))+sum(vals('showers',di)),snow=sum(vals('snowfall',di)),wmax=mx(vals('wind_speed_10m',di)),gmax=mx(vals('wind_gusts_10m',di)),uvmax=mx(vals('uv_index',di));
-  const wi=di.reduce((b,j)=>(V('wind_speed_10m',j)||0)>(V('wind_speed_10m',b)||0)?j:b,di[0]),wdir=V('wind_direction_10m',wi),hus=vals('relative_humidity_2m',di).filter(ok),hum=hus.length?sum(hus)/hus.length:null;
+  const wi=di.reduce((b,j)=>(V('wind_speed_10m',j)||0)>(V('wind_speed_10m',b)||0)?j:b,di[0]),wdir=V('wind_direction_10m',wi),hus=vals('relative_humidity_2m',di).filter(ok),hum=hus.length?sum(hus)/hus.length:null,pss=vals('pressure_msl',di).filter(ok),pmean=pss.length?sum(pss)/pss.length:null;
   let aqd=null;if(P.air){const d0=dayStart(S.now),a=P.air.time.map((tt,k)=>tt>=d0&&tt<d0+86400?P.air.european_aqi[k]:null).filter(ok);aqd=a.length?mx(a):null}
   const sumIt=(g,v)=>`<div>${g}<b>${v}</b></div>`;
-  const summary=`<div class="card summary"><div class="cardHead"><span>${_t('Súhrn dňa')}</span></div><div class="sumRow">${[
+  const summary=`<div class="card summary"><div class="cardHead" style="margin-left:0"><span>${_t('Súhrn dňa')}</span></div><div class="sumRow">${[
     sumIt(glyph('Temp','#fff',22),deg(tmin)+'/'+deg(tmax)),
     sumIt(glyph(snow>0&&liq<=0?'Snow':'Rain','#fff',22),snow>0&&liq<=0?fS(snow)+' '+uS():fR(liq)+' '+uR()),
-    sumIt(glyph('Wind','#fff',22),fW(wmax)+' '+uW()+(ok(wdir)?` <span class="sumDir" data-tip="${esc(_t('Smer vetra')+' '+cardinal(wdir))}">${arrow(wdir,'#fff',18)}${cardinal(wdir)}</span>`:'')),
+    sumIt(glyph('Wind','#fff',22),fW(wmax)+' '+uW()+(ok(wdir)?` <span class="sumDir" data-tip="${esc(_t('Smer vetra')+' '+cardinal(wdir))}">${arrow(wdir,'#fff',18)}</span>`:'')),
+    sumIt(glyph('Pressure','#fff',22),ok(pmean)?fP(pmean)+' '+uP():'–'),
     sumIt(glyph('Humidity','#fff',22),ok(hum)?Math.round(hum)+' %':'–'),
     sumIt(glyph('Uv','#fff',22),num(uvmax)),
     ...(P.air?[sumIt(glyph('AqIndex','#fff',22),ok(aqd)?'AQI '+Math.round(aqd):'–')]:[])].join('<i></i>')}</div></div>`;
@@ -182,8 +183,8 @@ function stormTile(){if(!APP.state.radar_enabled)return'';const st=NC.storm;
   if(st.lightning>0){dot='#FF7043';tip+=_t(' · blesky do 25 km')}
   lines.push(`${_t('Blesky do 25 km (30 min')}): <b>${st.lightning==null?'—':st.lightning}</b>`);
   let svg=`<svg width="180" height="186" viewBox="0 0 180 186" class="radar" aria-label="${_t('Búrky v okolí')}"><circle cx="${cx}" cy="${cy}" r="${R}" fill="#141821" stroke="#4B586C"/><circle cx="${cx}" cy="${cy}" r="${R/2}" fill="none" stroke="#4B586C" stroke-dasharray="3 4"/><circle cx="${cx}" cy="${cy}" r="${px(8)}" fill="none" stroke="#ffffff55" stroke-dasharray="2 2"/><text x="${cx}" y="9" text-anchor="middle" font-size="11" font-weight="700" fill="#E8EAF0">${cardinal(0)}</text>
-   <g class="sweep" style="transform-origin:${cx}px ${cy}px"><path d="M${cx} ${cy}L${cx} ${cy-R}A${R} ${R} 0 0 1 ${cx+R*Math.sin(.5)} ${cy-R*Math.cos(.5)}Z" fill="url(#swg)" opacity=".5"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy-R}" stroke="#66BB6A" stroke-width="1.2"/></g>
-   <defs><linearGradient id="swg" x1="0" x2="1"><stop offset="0" stop-color="#66BB6A" stop-opacity=".6"/><stop offset="1" stop-color="#66BB6A" stop-opacity="0"/></linearGradient></defs>`;
+   <g class="sweep" style="transform-origin:${cx}px ${cy}px"><path d="M${cx} ${cy}L${cx-R*Math.sin(.5)} ${cy-R*Math.cos(.5)}A${R} ${R} 0 0 1 ${cx} ${cy-R}Z" fill="url(#swg)" opacity=".5"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy-R}" stroke="#66BB6A" stroke-width="1.2"/></g>
+   <defs><linearGradient id="swg" x1="1" x2="0"><stop offset="0" stop-color="#66BB6A" stop-opacity=".6"/><stop offset="1" stop-color="#66BB6A" stop-opacity="0"/></linearGradient></defs>`;
   (cells||[]).slice(1,8).forEach(c=>{if(c.dist>range*1.05)return;const [x,y]=xy(c.dx,c.dy);svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${dz(c.dbz)}" fill-opacity=".7"/>`});
   if(main){const [x0,y0]=xy(main.dx,main.dy);
     if(ok(main.speed)&&ok(main.heading)&&main.speed>=3){let ex=main.dx+main.speed*.5*Math.sin(main.heading*Math.PI/180),ey=main.dy+main.speed*.5*Math.cos(main.heading*Math.PI/180);const len=Math.hypot(ex,ey);if(len>range){ex*=range/len;ey*=range/len}
