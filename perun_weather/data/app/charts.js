@@ -8,9 +8,13 @@ const textW=(s,fs=10)=>String(s).length*fs*.56;
 // Cursor groups: every chart of a group follows one cursor; a click pins it, the "Teraz" button pins it to now.
 const CUR={};
 function cursorGroup(g){return CUR[g]||(CUR[g]={hover:null,pin:null,charts:new Set()})}
-function setCursor(g,t,kind='hover'){const G=cursorGroup(g);G[kind]=t;const v=G.hover??G.pin;G.charts.forEach(f=>f(v))}
+// One redraw per frame; charts no longer in the page are dropped, so moving the cursor repaints only what is shown.
+function setCursor(g,t,kind='hover'){const G=cursorGroup(g);G[kind]=t;if(G.raf)return;G.raf=requestAnimationFrame(()=>{G.raf=0;const v=G.hover??G.pin;G.charts.forEach(f=>{if(f.el&&!f.el.isConnected){G.charts.delete(f);return}f(v)})})}
 
 // Smoothed path as in LongChart: two passes of a 1-2-1 filter, cubic segments clamped to the neighbours.
+// The same smoothing as smoothPath on the values, so marks sit on the drawn line.
+function smoothVals(v){const o=v.slice();let a=0;while(a<v.length){if(!ok(v[a])){a++;continue}let b=a;while(b+1<v.length&&ok(v[b+1]))b++;const ys=v.slice(a,b+1);
+  for(let r=0;r<2;r++){const c=ys.slice();for(let k=1;k<ys.length-1;k++)ys[k]=.25*c[k-1]+.5*c[k]+.25*c[k+1]}ys.forEach((y,k)=>o[a+k]=y);a=b+1}return o}
 function smoothPath(pts){if(pts.length<2)return'';const ys=pts.map(p=>p[1]);for(let r=0;r<2;r++){const c=ys.slice();for(let k=1;k<ys.length-1;k++)ys[k]=.25*c[k-1]+.5*c[k]+.25*c[k+1]}
   let d=`M${pts[0][0].toFixed(1)} ${ys[0].toFixed(1)}`;for(let k=0;k<pts.length-1;k++){const x1=pts[k][0],x2=pts[k+1][0],y1=ys[k],y2=ys[k+1],y0=ys[Math.max(k-1,0)],y3=ys[Math.min(k+2,pts.length-1)],lo=Math.min(y1,y2),hi=Math.max(y1,y2),cl=v=>Math.max(lo,Math.min(hi,v));
     d+=`C${(x1+(x2-x1)/3).toFixed(1)} ${cl(y1+(y2-y0)/6).toFixed(1)} ${(x2-(x2-x1)/3).toFixed(1)} ${cl(y2-(y3-y1)/6).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`}return d}
@@ -45,7 +49,7 @@ function timeChart(el,cfg){
       else{const segs=segments(cfg.times,m.vals,step,x,v=>y(m,v));
         if(m.kind==='area'){const z=y(m,0);segs.forEach(s=>{o+=`<path d="${smoothPath(s)}L${s[s.length-1][0]} ${z}L${s[0][0]} ${z}Z" fill="${col}" fill-opacity=".18"/>`})}
         segs.forEach(s=>{o+=`<path d="${m.step?('M'+s.map(p=>p.join(' ')).join('L')):smoothPath(s)}" fill="none" stroke="${col}" stroke-width="1.8" ${m.dash?'stroke-dasharray="5 3"':''} stroke-linejoin="round"/>`});
-        if(m.marks)m.marks.forEach(([i,high])=>{const xx=x(cfg.times[i]),yy=y(m,m.vals[i]);if(xx<left||xx>right)return;o+=high?`<path d="M${xx} ${yy-7}l5 8h-10z" fill="#4FC3F7"/>`:`<path d="M${xx} ${yy+7}l5-8h-10z" fill="#FFA45B"/>`})}});
+        if(m.marks){const sv=smoothVals(m.vals);m.marks.forEach(([i,high])=>{const xx=x(cfg.times[i]),yy=y(m,sv[i]);if(xx<left||xx>right)return;o+=high?`<path d="M${xx} ${yy-11}l4.5 8h-9z" fill="#4FC3F7"/>`:`<path d="M${xx} ${yy+11}l4.5-8h-9z" fill="#FFA45B"/>`})}}});
     o+='</g>';
     // axes: line in the colour of the first quantity of the axis, unit or icon above
     axes.forEach((a,k)=>{const m=shown.find(s=>s.axis===a),c=typeof m.color==='function'?m.color(3):m.color,isL=k%2===0,ax=isL?left-40*Math.floor(k/2):right+40*Math.floor(k/2),A=(cfg.axes&&cfg.axes[a])||{};
@@ -69,11 +73,11 @@ function timeChart(el,cfg){
     el.innerHTML=o;const svg=el.querySelector('svg'),cur=svg.querySelector('.cur'),hit=svg.querySelector('.hit');
     const draw=t=>{if(t==null){cur.innerHTML='';return}let bi=-1,bd=1e12;idx.forEach(i=>{const d=Math.abs(cfg.times[i]-t);if(d<bd){bd=d;bi=i}});if(bi<0||bd>step*1.5){cur.innerHTML='';return}
       const tt=cfg.times[bi],xx=x(tt);let s=marker(tt,C.blue,cfg.badgeTime?hhmm(tt):dmy(tt)+' '+hhmm(tt),cfg.compact?17:20);let prev=-1e9;
-      shown.map(m=>{const v=m.vals[bi];return ok(v)?[m,v,Math.max(top,Math.min(bottom,y(m,v)))]:null}).filter(Boolean).sort((a,b)=>a[2]-b[2]).forEach(([m,v,yy])=>{
+      shown.map(m=>{const v=m.vals[bi];if(!ok(v))return null;const lv=m.kind!=='bar'&&!m.step?(m._sv||(m._sv=smoothVals(m.vals)))[bi]:v;return [m,v,Math.max(top,Math.min(bottom,y(m,ok(lv)?lv:v)))]}).filter(Boolean).sort((a,b)=>a[2]-b[2]).forEach(([m,v,yy])=>{
         const c=typeof m.color==='function'?m.color(v):m.color,lab=(m.fmt?m.fmt(v,bi):num(v,m.dec??1)+(m.unit?' '+m.unit:'')),w=textW(lab,9.5)+6,h=15,cy=Math.max(Math.max(top,Math.min(bottom-h,yy-h/2)),prev+2);prev=cy+h;
         const cx=xx+6+w<=right?xx+6:xx-6-w;s+=`<circle cx="${xx}" cy="${yy}" r="3" fill="${c}"/><rect x="${cx}" y="${cy}" width="${w}" height="${h}" rx="3" fill="${C.badge}" stroke="${c}"/><text x="${cx+3}" y="${cy+11}" fill="${c}" font-size="9.5">${lab}</text>`});
       cur.innerHTML=s};
-    G.charts.add(draw);el._draw=draw;draw(G.hover??G.pin);
+    draw.el=el;G.charts.add(draw);el._draw=draw;draw(G.hover??G.pin);
     const tAt=e=>{const b=svg.getBoundingClientRect();return start+((e.clientX-b.left-left)/wd)*(end-start)};
     hit.onmousemove=e=>setCursor(cfg.group||'x',tAt(e));hit.onmouseleave=()=>setCursor(cfg.group||'x',null);
     hit.onclick=e=>{const g=cursorGroup(cfg.group||'x'),t=tAt(e);setCursor(cfg.group||'x',g.pin!=null&&Math.abs(g.pin-t)<step?null:t,'pin');if(cfg.onPin)cfg.onPin()};

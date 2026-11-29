@@ -139,7 +139,7 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 /* FORECAST-like screens */
 .fcGrid{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:14px;align-items:start}
-.dayList{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 210px);overflow:auto;padding-right:4px}
+.dayList{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 210px);overflow:auto;padding:2px 14px 2px 2px;scrollbar-gutter:stable}
 .fcard{text-align:left;padding:8px 12px;display:block;width:100%}
 .fcard:hover{border-color:#6A7890}
 .fcard.on{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
@@ -148,7 +148,7 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .inc{color:#FFB74D}
 .fcBody{display:flex;align-items:center;gap:12px}
 .fcText{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.fv{font-size:15px;color:var(--muted);white-space:nowrap}.fv b{font-size:23px;font-weight:700}
+.fv{font-size:15px;color:var(--muted);white-space:nowrap;height:30px;line-height:30px;display:flex;align-items:baseline;gap:2px}.fv b{font-size:23px;font-weight:700}
 .fv .dew{color:var(--muted);font-size:11px;margin-left:6px}
 .fscale{height:8px;border-radius:4px;background:var(--edge);position:relative;overflow:hidden}
 .fscale i{position:absolute;top:0;bottom:0;border-radius:4px}
@@ -167,7 +167,7 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .chartGrid{display:grid;grid-template-columns:1fr;gap:12px}
 .chart{padding:8px 12px 8px}
 .chHead{display:flex;align-items:center;gap:8px;min-height:28px}
-.chHead b{flex:1;font-size:14px}
+.chHead b{flex:none;font-size:14px}.chHead .legend{margin-left:auto}
 .legend{display:flex;gap:10px}
 .lg{display:flex;align-items:center;gap:4px;font-size:11.5px}
 .lg.off{opacity:.4}
@@ -332,3 +332,5 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .phandle:hover{color:var(--text);background:#ffffff10}
 .place.drag{z-index:5;background:#283241;border-color:#4FC3F7;box-shadow:0 8px 22px #0008;cursor:grabbing}
 .place .del{position:static;flex:none;margin-left:-4px}
+.chNote{color:#FFB74D;font-size:12px;margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
+.chBox,#mg{contain:paint;transform:translateZ(0)}

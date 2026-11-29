@@ -4,6 +4,17 @@
 const LANG=new URLSearchParams(location.search).get('lang')==='en'?'en':'sk';
 document.documentElement.lang=LANG;
 const EN={
+"údaje len do":"data only until",
+"model neposkytuje údaj":"the model gives no data",
+"UV doplnené z GFS":"UV filled in from GFS",
+"od":"from",
+"niektoré hodiny chýbajú":"some hours are missing",
+"bez ensemble, zobrazený je model":"no ensemble, the model is shown",
+"Prejdi myšou nad graf pre hodnoty vo všetkých grafoch naraz; kliknutím kurzor ukotvíš.":"Hover over a chart for values in all charts at once; click to pin the cursor.",
+"dní). Prejdi myšou nad graf pre hodnoty vo všetkých grafoch naraz; kliknutím kurzor ukotvíš.":"days). Hover over a chart for values in all charts at once; click to pin the cursor.",
+"Graf dňa":"Day chart",
+"Hodinový priebeh vybraného dňa pre všetky veličiny. Prejdi myšou nad graf pre hodnoty; kliknutím kurzor ukotvíš.":"Hourly course of the selected day for all quantities. Hover over the chart for values; click to pin the cursor.",
+"Ikona riadku ukáže po prejdení myšou názov a jednotku veličiny. Tmavšie pozadie označuje noc, zvislá čiara aktuálny čas.":"Hovering over the icon of a row shows the name and unit of the quantity. The darker background marks the night, the vertical line the current time.",
 "Presunúť lokalitu":"Move location",
 "Pocitová teplota zohľadňuje vietor, vlhkosť a slnečné žiarenie. Môže sa výrazne líšiť od teploty vzduchu.":"The feels-like temperature takes wind, humidity and sunshine into account. It can differ markedly from the air temperature.",
 "Teraz: %1$s · %2$s":"Now: %1$s · %2$s",

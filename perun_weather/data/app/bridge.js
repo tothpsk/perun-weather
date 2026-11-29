@@ -37,6 +37,7 @@ function adapt(d){const off=Number(d.utc_offset_seconds)||0,p={name:d.name,lat:+
     const R=Math.PI/180,la=+m.latitude,lo=+m.longitude;p.seaDist=ok(la)&&ok(lo)?12742*Math.asin(Math.sqrt(Math.min(1,Math.sin((la-p.lat)*R/2)**2+Math.cos(p.lat*R)*Math.cos(la*R)*Math.sin((lo-p.lon)*R/2)**2))):NaN;
     p.seaRelevant=(!ok(p.seaDist)||p.seaDist<=30)&&['wave_height','sea_surface_temperature'].some(k=>M[k].some(ok))}
   // Official warnings of the place from its sources (cap.py); a cache from before 6.0 keeps the old MeteoAlarm list.
+  p.uvSrc=Array.isArray(d.uv_sources)?d.uv_sources:null;
   const O=d.official;p.alertInfo=O&&Array.isArray(O.alerts)?{reports:O.reports||[],meteo:!!O.meteoalarm,fetched:O.fetched}:null;
   p.official=p.alertInfo?O.alerts.map(officialAlert):(d.alerts||[]).filter(a=>a.source&&a.source!=='Local estimate'&&a.level!=='neutral').map(a=>{const hz=alertHazard((a.event||'')+' '+(a.title||''));
     return {hz,hzs:[hz],lv:ALERT_C[a.level]?a.level:'yellow',name:hzName(hz),text:a.title||'',issuer:a.issuer||a.source,web:'',texts:[{language:'en',event:a.event||'',headline:a.title||'',description:'',instruction:'',area:''}],
@@ -152,7 +153,7 @@ function setPages(){const s=APP.state,uiS=s.ui||{};
   ['units',_t('Jednotky a kvalita ovzdušia'),'SetUnits',`${uT()} · ${uW()} · ${uP()} · ${_t('AQI detailu: ')}${s.aqi_scale==='us'?'US AQI':'EU AQI'}`],
   ['tiles',_t('Dlaždice'),'SetOverview',tilesOn+_t(' z ')+tileDefaults().length+_t(' zapnutých')],
   ['forecast',_t('Grafy a predpoveď'),'SetForecast',_t('Percentily obálky ')+`P${envLo()}–P${envHi()}`],
-  ['sources',_t('Zdroje údajov'),'Map',_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))+' · '+_t('more ')+(s.marine_enabled?_t('zap.'):_t('vyp.'))],
+  ['sources',_t('Zdroje údajov'),'Map',_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))],
   ['backup',_t('Záloha a obnova'),'SetBackup',_t('Exportovať alebo obnoviť konfiguráciu')],
   ['about',_t('O aplikácii'),'SetAbout',_t('Verzia, autor, licencia a zdroje údajov')]]}
 function renderSettings(){const pages=setPages();if(!S.setPage||!pages.find(p=>p[0]===S.setPage))S.setPage=pages[0][0];
@@ -184,8 +185,7 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head=`<h2
     <div class="mutedSmall">${_t('Uložené pásmo: ')}P${envLo()}–P${envHi()}</div>`,setInfo('setEnv',_t('Percentily ensemble obálky'),_t('Rozsah 0–100. Dolný percentil musí byť menší než horný. P10–P90 je pásmo medzi 10. a 90. percentilom členov ensemble; minimum a maximum budú P0–P100. Obálku zapneš na obrazovke Grafy.')))}</div>`;
   if(id==='sources')return head+`<div class="card"><div class="ts">${_t('Predpovedný model, ensemble, nowcast a zdroje výstrah má každá lokalita vlastné, ako v Android aplikácii. Otvoríš ich ceruzkou pri lokalite alebo v záhlaví.')}</div>
     <div class="aboutBtns" style="margin:4px 0 8px"><button class="pill" id="srcOpen">${nav('Settings',18)} ${_t('Zdroje · ')}${esc((s.locations||[])[s.selected||0]?.name||'')}</button></div>
-    ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}
-    ${sw('marine_enabled',_t('Morské údaje'),_t('Teplota mora, vlny a hladina pre pobrežné lokality.'))}</div>`;
+    ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}</div>`;
   if(id==='backup')return head+`<div class="card"><div class="ts">${_t('Export uloží lokality a ich poradie, jednotky, zobrazenie a poradie dlaždíc, nastavenia grafov a vlastné grafy, morský panel a kvalitu ovzdušia do jedného súboru JSON v rovnakom formáte ako Android aplikácia. API kľúče sa neexportujú.')}</div>
     <div class="ts">${_t('Zo zálohy z Androidu sa prevezmú nastavenia, ktoré majú zmysel na počítači. Ostatné (pravidlá a prehľady notifikácií, widgety, obnovovanie na pozadí) sa uchovajú a pri ďalšom exporte sa zapíšu späť, takže súbor môže putovať medzi telefónom a počítačom bez straty.')}</div>
     <div class="aboutBtns"><button class="pill on" id="bkExport">${_t('Exportovať konfiguráciu')}</button><button class="pill" id="bkOpen">${_t('Obnoviť zo súboru…')}</button></div>
