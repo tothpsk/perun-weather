@@ -74,6 +74,8 @@ def settings_of(raw) -> dict:
     if s["alertScope"] not in SCOPES:
         s["alertScope"] = "active"
     s["alertLocations"] = [str(x) for x in s["alertLocations"] if isinstance(x, str)] if isinstance(s["alertLocations"], list) else []
+    from .rules import normalize
+    s.update(normalize(raw))
     return s
 
 

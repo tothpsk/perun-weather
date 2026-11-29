@@ -4,6 +4,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 import re
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -15,7 +16,7 @@ gi.require_version("WebKit", "6.0")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
-from . import api, autostart, cap, notify, places
+from . import api, autostart, cap, notify, places, rules
 from . import alerts
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, save, load_cache, save_cache
 from . import __version__
@@ -95,9 +96,10 @@ class App(Adw.Application):
         action = Gio.SimpleAction.new("open-alerts", GLib.VariantType.new("s"))
         action.connect("activate", self._on_open_alerts)
         self.add_action(action)
+        GLib.timeout_add_seconds(300, self._tick)
 
     def _on_open_alerts(self, _action, param):
-        key = param.get_string() if param else ""
+        key, _sep, view = (param.get_string() if param else "").partition("|")
         self.activate()
         for i, loc in enumerate(self.settings.locations):
             if key and notify.place_key(loc) == key and i != self.settings.selected:
@@ -107,18 +109,56 @@ class App(Adw.Application):
                 self.redraw_from_cache()
                 self.refresh()
                 break
-        self.call_js("AL.sel=null;go('alerts')")
+        self.call_js("go('" + view + "')" if view in ("forecast", "air", "now") else "AL.sel=null;go('alerts')")
 
     def _check_notifications(self, payload):
-        """Announce new warnings (notify.py) from the refresh thread; the notifications are sent on the main loop."""
-        try:
-            show, gone = notify.check_places(self.settings, payload, "en" if self.settings.lang == "en" else "sk")
-        except Exception as exc:  # noqa: BLE001 - notifications never break a refresh
-            print(f"[Perun Weather] notifications: {exc}")
-            return
+        """Announce new warnings (notify.py) and custom rules (rules.py) from the refresh thread; the notifications
+        are sent on the main loop."""
+        lang = "en" if self.settings.lang == "en" else "sk"
+        self.last_check = time.time()
+        show, gone = [], []
+        for work in (lambda: notify.check_places(self.settings, payload, lang), lambda: rules.check(self.settings, payload, lang),
+                     lambda: (rules.due_summaries(self.settings, lang), [])):
+            try:
+                s, g = work()
+                show += s
+                gone += g
+            except Exception as exc:  # noqa: BLE001 - notifications never break a refresh
+                print(f"[Perun Weather] notifications: {exc}")
         if show or gone:
             GLib.idle_add(self._send_notifications, show, gone)
+        self._status_of(payload)
         self._push_places()
+
+    def _status_of(self, payload):
+        """The value shown at the panel icon (rules.status), worked out off the main loop."""
+        try:
+            self.status_value = rules.status(self.settings, payload, "en" if self.settings.lang == "en" else "sk")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[Perun Weather] status: {exc}")
+            self.status_value = None
+        GLib.idle_add(self._update_tray, payload)
+
+    def _tick(self):
+        """Every five minutes: the summaries whose hour has come, and a refresh every 30 minutes for the
+        notifications when the regular refresh is off (Android nt_bg_fallback)."""
+        n = notify.settings_of(self.settings.notifications)
+        if n["enabled"]:
+            if self.settings.refresh_minutes <= 0 and time.time() - getattr(self, "last_check", 0) >= 30 * 60:
+                self.refresh()
+            elif n["daily"] or n["tomorrow"]:
+                lang = "en" if self.settings.lang == "en" else "sk"
+
+                def work():
+                    try:
+                        due = rules.due_summaries(self.settings, lang)
+                    except Exception as exc:  # noqa: BLE001
+                        print(f"[Perun Weather] summaries: {exc}")
+                        return
+                    if due:
+                        GLib.idle_add(self._send_notifications, due, [])
+                threading.Thread(target=work, daemon=True).start()
+        return True
 
     def _push_places(self):
         """Current weather and warnings of every place for the list of locations (places.py), from a worker thread."""
@@ -140,7 +180,8 @@ class App(Adw.Application):
             except Exception:  # noqa: BLE001 - the app icon is used instead
                 pass
             n.set_priority(Gio.NotificationPriority.HIGH if m["level"] in ("orange", "red") else Gio.NotificationPriority.NORMAL)
-            n.set_default_action_and_target("app.open-alerts", GLib.Variant.new_string(m.get("place", "")))
+            target = m.get("place", "") + ("|" + m["view"] if m.get("view") else "")
+            n.set_default_action_and_target("app.open-alerts", GLib.Variant.new_string(target))
             self.send_notification(m["id"], n)
         return False
 
@@ -175,8 +216,13 @@ class App(Adw.Application):
         if not self.tray or not self.settings.locations:
             return
         place = self.settings.locations[self.settings.selected].name
+        st = getattr(self, "status_value", None)
+        if st:
+            self.tray.set_label(st[0], st[1])
+            return False
         t = autostart.current_temperature(payload, self.settings.unit_temp or "c")
         self.tray.set_label(t, place + (" · " + t if t else ""))
+        return False
 
     def show_window(self):
         if self.window is None:
@@ -407,6 +453,13 @@ class App(Adw.Application):
             elif action == "notify_test":
                 self._send_notifications([notify.test_message("en" if self.settings.lang == "en" else "sk")], [])
 
+            elif action == "notify_summary_test":
+                def work():
+                    m = rules.test_summary(self.settings, "en" if self.settings.lang == "en" else "sk")
+                    if m:
+                        GLib.idle_add(self._send_notifications, [m], [])
+                threading.Thread(target=work, daemon=True).start()
+
             elif action == "select":
                 self.settings.selected = int(message["index"])
                 self.settings.selected = max(0, min(self.settings.selected, len(self.settings.locations) - 1))
@@ -533,6 +586,7 @@ class App(Adw.Application):
                         raw = None
                     if isinstance(raw, dict):
                         self.settings.notifications = notify.settings_of(raw)
+                        threading.Thread(target=self._status_of, args=(getattr(self, "last_payload", None),), daemon=True).start()
                 elif key == "ui":
                     try:
                         ui = json.loads(value or "{}")

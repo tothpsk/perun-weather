@@ -209,13 +209,17 @@ def export(settings: Settings) -> str:
         if isinstance(key, str) and key.startswith("location."):
             prefs[key] = _typed(json.dumps(normalize_sources(entry), separators=(",", ":")))
 
-    # Notifications: the alert part of Notifier prefs; the other keys (rules, summaries, status bar) stay as they came.
+    # Notifications: the alert, rule, summary and status bar keys of Notifier prefs; the others (the ongoing current
+    # weather) stay as they came.
     if settings.notifications:
         from .notify import settings_of
         n = settings_of(settings.notifications)
         for k in ("enabled", "alerts", "alertLevel", "alertScope"):
             put("perun_notifications", k, n[k])
         put("perun_notifications", "alertLocations", n["alertLocations"])
+        put("perun_notifications", "rules", json.dumps(n["rules"], separators=(",", ":")))
+        for k in ("daily", "dailyHour", "tomorrow", "tomorrowHour", "status", "statusParam", "statusLoc", "dailyLoc", "tomorrowLoc"):
+            put("perun_notifications", k, n[k])
 
     put("perun_desktop", "lang", settings.lang)
     put("perun_desktop", "refreshMinutes", settings.refresh_minutes if settings.refresh_minutes in REFRESH_CHOICES else 360)
@@ -353,7 +357,9 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
                                                        "alertSource": get("perun_forecast", "alertSourceDefault")})
     settings.sources_migrated = True
 
-    note = {k: get("perun_notifications", k) for k in ("enabled", "alerts", "alertLevel", "alertScope", "alertLocations")}
+    note = {k: get("perun_notifications", k) for k in ("enabled", "alerts", "alertLevel", "alertScope", "alertLocations", "rules",
+                                                      "daily", "dailyHour", "tomorrow", "tomorrowHour", "status",
+                                                      "statusParam", "statusLoc", "dailyLoc", "tomorrowLoc")}
     note = {k: v for k, v in note.items() if v is not None}
     if note or replace:
         from .notify import settings_of

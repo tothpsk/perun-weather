@@ -126,29 +126,118 @@ const chips=(attr,opts,cur)=>`<div class="seg">${opts.map(([v,l])=>`<button clas
 const setInfo=(key,title,text)=>{HELP[key]=[title,htext(text)];return info(text,key)};
 const sgroup=(label,body,inf='')=>`<div class="sgroup"><div class="sgHead"><span>${label}</span>${inf}</div>${body}</div>`;
 // ---------- notifications (Android Notifications.kt; on the desktop they come while the app runs) ----------
-const NT_DEF={enabled:false,alerts:true,alertLevel:'yellow',alertScope:'active',alertLocations:[]};
+const NT_DEF={enabled:false,alerts:true,alertLevel:'yellow',alertScope:'active',alertLocations:[],rules:[],daily:false,dailyHour:7,tomorrow:false,tomorrowHour:18,
+  status:false,statusParam:'feels',statusLoc:'active',dailyLoc:'active',tomorrowLoc:'active'};
 const ntGet=()=>({...NT_DEF,...(APP.state.notifications||{})});
 function ntSet(ch){const n={...ntGet(),...ch};APP.state.notifications=n;setSetting('notifications',JSON.stringify(n));renderSettings()}
-function ntSummary(){const n=ntGet();if(!n.enabled)return _t('Vypnuté');if(!n.alerts)return _t('Zapnuté · nič nie je vybrané');
-  return _t('Výstrahy')+' · '+({yellow:_t('Žltá a vyššie'),orange:_t('Oranžová a vyššie'),red:_t('Iba červená')}[n.alertLevel])}
+// Quantities of the custom rules (Notifications.kt Specs): key, group, kind; thresholds stay in °C, km/h, mm, cm, hPa, m, µg/m³.
+const NT_SPECS=[['temp','weather','temp'],['feels','weather','temp'],['precip','weather','rain'],['snow','weather','snow'],['prob','weather','pct'],
+  ['wind','weather','wind'],['gust','weather','wind'],['cloud','weather','pct'],['uv','weather','plain'],['humidity','weather','pct'],['dew','weather','temp'],
+  ['visibility','weather','km'],['pressure','weather','pres'],['aqi','air','plain'],['pm2_5','air','dust'],['pm10','air','dust'],['nitrogen_dioxide','air','gas'],
+  ['ozone','air','gas'],['sulphur_dioxide','air','gas'],['carbon_monoxide','air','gas'],['alder_pollen','pollen','pollen'],['birch_pollen','pollen','pollen'],
+  ['grass_pollen','pollen','pollen'],['mugwort_pollen','pollen','pollen'],['ragweed_pollen','pollen','pollen'],['olive_pollen','pollen','pollen'],
+  ['ev_storm','events','event'],['ev_hail','events','event'],['ev_fog','events','event'],['ev_snow','events','event'],['ev_freezing','events','event'],['ev_heavy','events','event']];
+const NT_KIND=Object.fromEntries(NT_SPECS.map(x=>[x[0],x[2]]));
+const NT_STATUS=['feels','precip','snow','prob','wind','gust','cloud','uv','humidity','dew','pressure','visibility','aqi','pm2_5','pm10','nitrogen_dioxide','ozone',
+  'sulphur_dioxide','carbon_monoxide','alder_pollen','birch_pollen','grass_pollen','mugwort_pollen','ragweed_pollen','olive_pollen'];
+const ntName=k=>({temp:_t('Teplota'),feels:_t('Pocitová teplota'),precip:_t('Zrážky'),snow:_t('Sneh'),prob:_t('Pravdepodobnosť zrážok'),wind:_t('Vietor'),
+  gust:_t('Nárazy vetra'),cloud:_t('Oblačnosť'),uv:_t('UV index'),humidity:_t('Vlhkosť'),dew:_t('Rosný bod'),visibility:_t('Viditeľnosť'),pressure:_t('Tlak vzduchu'),
+  aqi:_t('Index kvality ovzdušia'),pm2_5:_t('Prachové častice PM2.5'),pm10:_t('Prachové častice PM10'),nitrogen_dioxide:_t('Oxid dusičitý (NO₂)'),
+  ozone:_t('Ozón (O₃)'),sulphur_dioxide:_t('Oxid siričitý (SO₂)'),carbon_monoxide:_t('Oxid uhoľnatý (CO)'),alder_pollen:_t('Jelša'),birch_pollen:_t('Breza'),
+  grass_pollen:_t('Trávy'),mugwort_pollen:_t('Palina'),ragweed_pollen:_t('Ambrózia'),olive_pollen:_t('Oliva'),ev_storm:_t('Búrka'),ev_hail:_t('Búrka s krupobitím'),
+  ev_fog:_t('Hmla'),ev_snow:_t('Sneženie'),ev_freezing:_t('Mrznúci dážď alebo mrholenie'),ev_heavy:_t('Silný dážď')})[k]||k;
+const ntGroup=g=>({weather:_t('Počasie'),air:_t('Ovzdušie'),pollen:_t('Peľ'),events:_t('Javy')})[g];
+// canonical value → shown value, unit, decimals; and back
+function ntShow(k,v){const kind=NT_KIND[k];
+  switch(kind){case'temp':return[cT(v),uT(),0];case'wind':return[cW(v),uW(),dW()];case'rain':return[cR(v),uRh(),dR(1)];case'snow':return[cS(v),uS()+'/h',dR(1)];
+    case'pres':return[cP(v),uP(),dP()];case'pct':return[v,'%',0];case'km':return[v/1000,'km',1];case'gas':return[gasConv(k,v),gasUnit(k),gasDec(k,v)];
+    case'dust':return[v,'µg/m³',1];case'pollen':return[v,_t('zŕn/m³'),0];default:return[v,'',k==='uv'?1:0]}}
+function ntBack(k,x){const kind=NT_KIND[k];
+  switch(kind){case'temp':return UNITS.temp==='f'?(x-32)/1.8:x;case'wind':return x*W_DIV[UNITS.wind];case'rain':return UNITS.prec==='in'?x*25.4:x;
+    case'snow':return UNITS.prec==='in'?x*2.54:x;case'pres':return x*P_DIV[UNITS.pres];case'km':return x*1000;case'gas':return PPB()?x/(GASF[k]||1):x;default:return x}}
+const ntVal=(k,v)=>{const[x,u,d]=ntShow(k,v);const dd=Math.abs(x-Math.round(x))<.05?0:Math.max(d,1);return num(x,dd)+(u?' '+u:'')};
+const ntRuleLabel=r=>NT_KIND[r.metric]==='event'?ntName(r.metric)+' · '+_t('predpoveď do ')+Math.round(r.threshold)+' h'
+  :ntName(r.metric)+(r.above?' ≥ ':' ≤ ')+ntVal(r.metric,r.threshold);
+const ntPlaceName=sel=>{const s=APP.state,keys=s.location_keys||[];return(sel||'active').split(';').map(p=>p==='active'?_t('Aktívna lokalita'):(s.locations||[])[keys.indexOf(p)]?.name).filter(Boolean).join(', ')||_t('Aktívna lokalita')};
+function ntSummary(){const n=ntGet();if(!n.enabled)return _t('Vypnuté');
+  const parts=[];if(n.alerts)parts.push(_t('Výstrahy')+' · '+({yellow:_t('Žltá a vyššie'),orange:_t('Oranžová a vyššie'),red:_t('Iba červená')}[n.alertLevel]));
+  if(n.rules.length)parts.push(_t('pravidlá: ')+n.rules.length);if(n.daily)parts.push(_t('prehľad o ')+n.dailyHour+':00');if(n.tomorrow)parts.push(_t('zajtra o ')+n.tomorrowHour+':00');
+  if(n.status)parts.push(_t('Stavový riadok'));return parts.length?parts.join(' · '):_t('Zapnuté · nič nie je vybrané')}
+const ntLocSelect=(attr,cur)=>{const s=APP.state,keys=s.location_keys||[];return`<select data-${attr}><option value="active"${cur==='active'?' selected':''}>${_t('Aktívna lokalita')}</option>${(s.locations||[]).map((l,i)=>`<option value="${esc(keys[i]||'')}"${cur===keys[i]?' selected':''}>${esc(l.name)}</option>`).join('')}</select>`};
 function ntPage(head){const n=ntGet(),s=APP.state,keys=s.location_keys||[];
   const tg=(k,label,help,on)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" class="toggle" data-nt="${k}"${on?' checked':''}></label>`;
+  const row=(label,ctl)=>`<div class="setRow"><span><b>${label}</b></span>${ctl}</div>`;
   const places=n.alertScope==='custom'?`<div class="ntPlaces">${(s.locations||[]).map((l,i)=>`<label class="ntPlace"><input type="checkbox" data-ntloc="${esc(keys[i]||'')}"${n.alertLocations.includes(keys[i])?' checked':''}> ${esc(l.name)}</label>`).join('')}</div>`:'';
-  const bg=(s.refresh_minutes>0?_t('Výstrahy sa vyhodnocujú pri každom obnovení, teraz každých ')+refLabel(s.refresh_minutes)+_t(', kým je aplikácia spustená.')
-    :_t('Obnovovanie je vypnuté, výstrahy sa vyhodnotia len pri spustení aplikácie, výbere lokality a ručnom obnovení.'))+' '+(s.background?_t('Aplikácia beží aj so zatvoreným oknom.'):_t('Po zatvorení okna sa aplikácia ukončí; beh na pozadí zapneš v Nastavenia → Obnovovanie.'));
-  return head+`<div class="card">${tg('enabled',_t('Notifikácie'),_t('Upozornenia systému na nové výstrahy.'),n.enabled)}
-    <div class="ts ntNote">${bg}</div>
-    ${n.enabled?`${tg('alerts',_t('Výstrahy'),_t('Oznámi novú výstrahu raz, aj keď prišla z viacerých zdrojov. Aktualizáciu oznámi len pri vyššom stupni.'),n.alerts)}
+  const bg=(s.refresh_minutes>0?_t('Výstrahy a pravidlá sa vyhodnocujú pri každom obnovení, teraz každých ')+refLabel(s.refresh_minutes)+_t(', kým je aplikácia spustená.')
+    :_t('Obnovovanie je vypnuté – pre notifikácie sa použije interval 30 min, kým je aplikácia spustená.'))+' '+(s.background?_t('Aplikácia beží aj so zatvoreným oknom.'):_t('Po zatvorení okna sa aplikácia ukončí; beh na pozadí zapneš v Nastavenia → Obnovovanie.'));
+  const statusOpts=['weather','air','pollen'].map(g=>`<optgroup label="${ntGroup(g)}">${NT_STATUS.filter(k=>NT_SPECS.find(x=>x[0]===k)[1]===g).map(k=>`<option value="${k}"${n.statusParam===k?' selected':''}>${ntName(k)}</option>`).join('')}</optgroup>`).join('');
+  const hours=(attr,list,cur)=>chips(attr,list.map(h=>[h,h+':00']),cur);
+  const rules=n.rules.length?`<div class="ntRules">${n.rules.map((r,i)=>`<button class="ntRule" data-ntedit="${i}"><span><b>${esc(ntRuleLabel(r))}</b><small>${esc(ntPlaceName(r.loc))}</small></span><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('')}</div>`
+    :`<div class="ts">${_t('Zatiaľ žiadne pravidlo.')}</div>`;
+  if(!n.enabled)return head+`<div class="card">${tg('enabled',_t('Notifikácie'),_t('Upozornenia systému na výstrahy, vlastné pravidlá a denné prehľady.'),false)}<div class="ts ntNote">${bg}</div></div>`;
+  return head+`<div class="card">${tg('enabled',_t('Notifikácie'),_t('Upozornenia systému na výstrahy, vlastné pravidlá a denné prehľady.'),true)}<div class="ts ntNote">${bg}</div>
+    <div class="aboutBtns"><button class="pill" id="ntTest">${_t('Odoslať skúšobné upozornenie')}</button></div></div>
+  <div class="card">${tg('alerts',_t('Výstrahy'),_t('Oznámi novú výstrahu raz, aj keď prišla z viacerých zdrojov. Aktualizáciu oznámi len pri vyššom stupni.'),n.alerts)}
     ${n.alerts?sgroup(_t('Minimálna úroveň'),chips('ntlv',[['yellow',_t('Žltá a vyššie')],['orange',_t('Oranžová a vyššie')],['red',_t('Iba červená')]],n.alertLevel))
       +sgroup(_t('Lokality'),chips('ntsc',[['active',_t('Aktívna')],['all',_t('Všetky uložené')],['custom',_t('Vlastný výber')]],n.alertScope)+places,
-        setInfo('setNtScope',_t('Lokality'),_t('Výstrahy aktívnej lokality sa berú z práve načítanej predpovede. Ostatné lokality sa pri obnovení načítajú navyše, najviac raz za 15 minút.'))):''}
-    <div class="aboutBtns"><button class="pill" id="ntTest">${_t('Odoslať skúšobné upozornenie')}</button></div>`:''}</div>`}
+        setInfo('setNtScope',_t('Lokality'),_t('Výstrahy aktívnej lokality sa berú z práve načítanej predpovede. Ostatné lokality sa pri obnovení načítajú navyše, najviac raz za 15 minút.'))):''}</div>
+  <div class="card">${sgroup(_t('Vlastné pravidlá'),rules+`<div class="aboutBtns ntAdd"><button class="pill" id="ntAdd">${_t('Pridať pravidlo')}</button></div>`,
+      setInfo('setNtRules',_t('Vlastné pravidlá'),_t('Pravidlo sa vyhodnocuje z aktuálnych hodnôt zvolenej lokality pri každom obnovení. Upozorní raz pri prekročení a znova až po návrate hodnoty o desatinu prahu späť.')+'\n\n'+_t('Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky zatiaľ nie je dostupné, aplikácia nemá otvorený zdroj detekcie bleskov.')))}</div>
+  <div class="card">${tg('daily',_t('Denný prehľad'),_t('Ráno: počasie na dnes, teploty, zrážky, nárazy vetra, UV, východ a západ Slnka.'),n.daily)}
+    ${n.daily?sgroup(_t('Čas'),hours('ntdh',[5,6,7,8,9],n.dailyHour))+row(_t('Lokalita'),ntLocSelect('ntdl',n.dailyLoc)):''}
+    ${tg('tomorrow',_t('Počasie na zajtra'),_t('Večer: predpoveď na zajtrajší deň.'),n.tomorrow)}
+    ${n.tomorrow?sgroup(_t('Čas'),hours('nttm',[17,18,19,20,21],n.tomorrowHour))+row(_t('Lokalita'),ntLocSelect('nttl',n.tomorrowLoc)):''}
+    <div class="ts ntNote">${_t('Prehľad sa doručí v prvých dvoch hodinách od zvoleného času, ak je aplikácia spustená. Načíta sa nezávisle od intervalu obnovovania.')}</div>
+    ${n.daily||n.tomorrow?`<div class="aboutBtns"><button class="pill" id="ntSumTest">${_t('Ukázať prehľad teraz')}</button></div>`:''}</div>
+  <div class="card">${tg('status',_t('Stavový riadok'),_t('Zvolená hodnota sa ukáže pri ikone aplikácie na paneli namiesto teploty.'),n.status)}
+    ${n.status?row(_t('Zobrazený parameter'),`<select data-ntsp>${statusOpts}</select>`)+row(_t('Lokalita'),ntLocSelect('ntsl',n.statusLoc))
+      +`<div class="ts ntNote">${s.background?_t('Na GNOME ikonu na paneli zobrazí rozšírenie AppIndicator; text pri ikone ukazuje GNOME aj KDE. Na Windows je hodnota v popise ikony.'):_t('Ikona na paneli je len pri behu na pozadí; zapneš ho v Nastavenia → Obnovovanie.')}</div>`:''}</div>`}
+// ---------- rule editor (Android NotificationsScreen RuleSheet) ----------
+let RULE=null;
+function ruleDlg(){let d=$('ruleDlg');if(d)return d;d=document.createElement('dialog');d.id='ruleDlg';d.className='help ruleDlg';document.body.appendChild(d);
+  d.addEventListener('close',()=>{RULE=null});return d}
+function openRule(i){const n=ntGet(),r=i==null?{id:'r'+Date.now().toString(36),metric:'temp',above:true,threshold:30,loc:'active'}:{...n.rules[i]};
+  RULE={i,r,q:''};ruleDlg().showModal();drawRule()}
+function drawRule(){const d=ruleDlg(),{r,i,q}=RULE,ev=NT_KIND[r.metric]==='event',s=APP.state,keys=s.location_keys||[];
+  const qq=q.trim().toLowerCase(),list=['weather','air','pollen','events'].map(g=>{const it=NT_SPECS.filter(x=>x[1]===g&&(!qq||ntName(x[0]).toLowerCase().includes(qq)));
+    return it.length?`<div class="ruleGrp">${ntGroup(g)}</div>`+it.map(x=>`<button class="ruleMetric${x[0]===r.metric?' on':''}" data-rm="${x[0]}">${esc(ntName(x[0]))}</button>`).join(''):''}).join('')||`<div class="ts">${_t('Nič sa nenašlo')}</div>`;
+  const[x,u,dec]=ntShow(r.metric,r.threshold),sel=new Set((r.loc||'active').split(';'));
+  const locs=[['active',_t('Aktívna lokalita')],...(s.locations||[]).map((l,j)=>[keys[j]||'',l.name])];
+  const prev=d.querySelector('.ruleList')?.scrollTop;
+  d.innerHTML=`<div class="helpHead"><h3>${i==null?_t('Pridať pravidlo'):_t('Upraviť pravidlo')}</h3><button class="iconBtn" id="ruleClose" aria-label="${_t('Zavrieť')}"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3.88 3.88l16.25 16.25M20.12 3.88L3.88 20.12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button></div>
+  ${sgroup(_t('Veličina'),`<input id="ruleQ" type="search" placeholder="${_t('Hľadať')}" value="${esc(q)}" autocomplete="off"><div class="ruleList">${list}</div>`)}
+  ${ev?sgroup(_t('Predpoveď na najbližšie'),chips('rw',[[1,'1 h'],[3,'3 h'],[6,'6 h']],Math.round(r.threshold)))
+    :sgroup(_t('Podmienka'),chips('ra',[['1',_t('Dosiahne alebo prekročí')],['0',_t('Klesne na alebo pod')]],r.above?'1':'0'))
+     +sgroup(_t('Prah (')+(u||_t('hodnota'))+')',`<input id="ruleTh" type="number" step="${dec?Math.pow(10,-dec):1}" value="${+x.toFixed(Math.max(dec,1))}">`)}
+  ${sgroup(_t('Lokalita'),`<div class="ntPlaces">${locs.map(([k,l])=>`<label class="ntPlace"><input type="checkbox" data-rl="${esc(k)}"${sel.has(k)?' checked':''}> ${esc(l)}</label>`).join('')}</div>`)}
+  <div class="dlgBtns">${i!=null?`<button class="pill" id="ruleDel">${_t('Odstrániť')}</button>`:''}<button class="pill on" id="ruleSave">${_t('Uložiť')}</button></div>`;
+  const rl=d.querySelector('.ruleList'),onM=rl.querySelector('.on');
+  if(prev!=null)rl.scrollTop=prev;else if(onM)rl.scrollTop=Math.max(0,onM.offsetTop-rl.offsetTop-40);
+  $('ruleClose').onclick=()=>d.close();
+  const qi=$('ruleQ');qi.oninput=()=>{RULE.q=qi.value;drawRule();const n2=$('ruleQ');n2.focus();n2.setSelectionRange(n2.value.length,n2.value.length)};
+  d.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const m=b.dataset.rm,wasEv=NT_KIND[r.metric]==='event';if(m===r.metric)return;r.metric=m;
+    if(NT_KIND[m]==='event')r.threshold=3,r.above=true;else{const def={temp:30,feels:30,precip:5,snow:1,prob:70,wind:40,gust:60,cloud:90,uv:6,humidity:90,dew:18,visibility:1000,pressure:1000,aqi:60}[m];
+      r.threshold=def!=null?def:NT_KIND[m]==='pollen'?50:NT_KIND[m]==='gas'?(m==='carbon_monoxide'?1000:100):25;if(wasEv)r.above=true}
+    drawRule()});
+  d.querySelectorAll('[data-rw]').forEach(b=>b.onclick=()=>{r.threshold=+b.dataset.rw;drawRule()});
+  d.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{r.above=b.dataset.ra==='1';rTh();drawRule()});
+  const rTh=()=>{const t=$('ruleTh');if(t&&t.value!==''&&isFinite(+t.value))r.threshold=ntBack(r.metric,+t.value)};
+  const th=$('ruleTh');if(th)th.onchange=rTh;
+  d.querySelectorAll('[data-rl]').forEach(c=>c.onchange=()=>{const on=[...d.querySelectorAll('[data-rl]:checked')].map(x=>x.dataset.rl).filter(Boolean);r.loc=(on.length?on:['active']).join(';')});
+  $('ruleSave').onclick=()=>{rTh();const rules=[...ntGet().rules];if(i==null)rules.push(r);else rules[i]=r;d.close();ntSet({rules})};
+  const del=$('ruleDel');if(del)del.onclick=()=>{const rules=ntGet().rules.filter((_x,j)=>j!==i);d.close();ntSet({rules})}}
 function hookNotifications(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(f);
   q('[data-bg]',c=>c.onchange=()=>{APP.state[c.dataset.bg]=c.checked;if(c.dataset.bg==='background'&&!c.checked)APP.state.autostart=false;setSetting(c.dataset.bg,c.checked);renderSettings()});
   q('[data-nt]',c=>c.onchange=()=>ntSet({[c.dataset.nt]:c.checked}));
   q('[data-ntlv]',b=>b.onclick=()=>ntSet({alertLevel:b.dataset.ntlv}));
   q('[data-ntsc]',b=>b.onclick=()=>ntSet({alertScope:b.dataset.ntsc}));
   q('[data-ntloc]',c=>c.onchange=()=>{const set=new Set(ntGet().alertLocations);c.checked?set.add(c.dataset.ntloc):set.delete(c.dataset.ntloc);ntSet({alertLocations:[...set]})});
+  q('[data-ntdh]',b=>b.onclick=()=>ntSet({dailyHour:+b.dataset.ntdh}));q('[data-nttm]',b=>b.onclick=()=>ntSet({tomorrowHour:+b.dataset.nttm}));
+  q('[data-ntdl]',c=>c.onchange=()=>ntSet({dailyLoc:c.value}));q('[data-nttl]',c=>c.onchange=()=>ntSet({tomorrowLoc:c.value}));
+  q('[data-ntsp]',c=>c.onchange=()=>ntSet({statusParam:c.value}));q('[data-ntsl]',c=>c.onchange=()=>ntSet({statusLoc:c.value}));
+  q('[data-ntedit]',b=>b.onclick=()=>openRule(+b.dataset.ntedit));
+  const add=$('ntAdd');if(add)add.onclick=()=>openRule(null);
+  const st=$('ntSumTest');if(st)st.onclick=()=>native('notify_summary_test');
   const t=$('ntTest');if(t)t.onclick=()=>native('notify_test')}
 function setPages(){const s=APP.state,uiS=s.ui||{};
   const tilesOn=tileDefaults().filter(tileOn).length;

@@ -4,6 +4,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 import re
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
-from . import alerts, autostart, cap, notify, places
+from . import alerts, autostart, cap, notify, places, rules
 from . import api
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
 from . import __version__
@@ -154,6 +155,7 @@ class App(QObject):
     search_results_ready = Signal(str)
     refresh_finished = Signal(object, object, int)
     notifications_ready = Signal(object, object)
+    status_ready = Signal()
     places_ready = Signal(str)
     model_fallback = Signal(str, str, int)
 
@@ -194,6 +196,10 @@ class App(QObject):
         self.refresh_finished.connect(self._finish_refresh)
         self.model_fallback.connect(self._fallback_to_best_match)
         self.notifications_ready.connect(self._send_notifications)
+        self.status_ready.connect(lambda: self._update_tray(self.last_payload))
+        self.tick = QTimer(self.window)
+        self.tick.timeout.connect(self._tick)
+        self.tick.start(5 * 60 * 1000)
         self.places_ready.connect(lambda js: self.call_js(js))
         self.tray = None
         self.last_notified_place = ""
@@ -208,19 +214,57 @@ class App(QObject):
         self.apply_background()
 
     def _check_notifications(self, payload):
-        """Announce new warnings (notify.py) from the refresh thread; they are shown on the Qt thread."""
-        try:
-            show, gone = notify.check_places(self.settings, payload, "en" if self.settings.lang == "en" else "sk")
-        except Exception as exc:  # noqa: BLE001 - notifications never break a refresh
-            print(f"[Perun Weather] notifications: {exc}")
-            return
+        """Announce new warnings (notify.py) and custom rules (rules.py) from the refresh thread; they are shown on
+        the Qt thread."""
+        lang = "en" if self.settings.lang == "en" else "sk"
+        self.last_check = time.time()
+        show, gone = [], []
+        for work in (lambda: notify.check_places(self.settings, payload, lang), lambda: rules.check(self.settings, payload, lang),
+                     lambda: (rules.due_summaries(self.settings, lang), [])):
+            try:
+                s, g = work()
+                show += s
+                gone += g
+            except Exception as exc:  # noqa: BLE001 - notifications never break a refresh
+                print(f"[Perun Weather] notifications: {exc}")
         if show:
             self.notifications_ready.emit(show, gone)
+        self._status_of(payload)
         try:
             data = places.summaries(self.settings)
             self.places_ready.emit("setPlaceSummaries(" + json.dumps(data, ensure_ascii=False) + ")")
         except Exception as exc:  # noqa: BLE001 - the list only loses its marks
             print(f"[Perun Weather] places: {exc}")
+
+    def _status_of(self, payload):
+        """The value shown in the tooltip of the tray icon (rules.status), worked out off the Qt thread."""
+        try:
+            self.status_value = rules.status(self.settings, payload, "en" if self.settings.lang == "en" else "sk")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[Perun Weather] status: {exc}")
+            self.status_value = None
+        self.status_ready.emit()
+
+    def _tick(self):
+        """Every five minutes: due summaries, and a refresh every 30 minutes for the notifications when the
+        regular refresh is off (Android nt_bg_fallback)."""
+        n = notify.settings_of(self.settings.notifications)
+        if not n["enabled"]:
+            return
+        if self.settings.refresh_minutes <= 0 and time.time() - getattr(self, "last_check", 0) >= 30 * 60:
+            self.refresh()
+        elif n["daily"] or n["tomorrow"]:
+            lang = "en" if self.settings.lang == "en" else "sk"
+
+            def work():
+                try:
+                    due = rules.due_summaries(self.settings, lang)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"[Perun Weather] summaries: {exc}")
+                    return
+                if due:
+                    self.notifications_ready.emit(due, [])
+            threading.Thread(target=work, daemon=True).start()
 
     def eventFilter(self, obj, event):
         if obj is self.window and event.type() == QEvent.Type.Close and self.settings.background:
@@ -260,6 +304,10 @@ class App(QObject):
         if self.tray is None or not self.settings.locations:
             return
         place = self.settings.locations[self.settings.selected].name
+        st = getattr(self, "status_value", None)
+        if st:
+            self.tray.setToolTip("Perun Weather · " + st[1])
+            return
         t = autostart.current_temperature(payload, self.settings.unit_temp or "c")
         self.tray.setToolTip("Perun Weather · " + place + (" · " + t if t else ""))
 
@@ -296,6 +344,7 @@ class App(QObject):
             pix.loadFromData(QByteArray(notify.hazard_svg(m["hazard"], m["level"], 96)), "SVG")
             icon = QIcon(pix) if not pix.isNull() else QSystemTrayIcon.MessageIcon.Information
             self.last_notified_place = m.get("place", "")
+            self.last_notified_view = m.get("view", "")
             tray.showMessage(m["title"], m["body"], icon, 15000)
 
     def _open_notified_alerts(self):
@@ -306,7 +355,8 @@ class App(QObject):
             if key and notify.place_key(loc) == key and i != self.settings.selected:
                 self.handle_action({"action": "select", "index": i})
                 break
-        self.call_js("AL.sel=null;go('alerts')")
+        view = getattr(self, "last_notified_view", "")
+        self.call_js("go('" + view + "')" if view in ("forecast", "air", "now") else "AL.sel=null;go('alerts')")
 
     def start(self):
         if not (autostart.started_in_background() and self.settings.background):
@@ -424,6 +474,13 @@ class App(QObject):
 
             elif action == "notify_test":
                 self._send_notifications([notify.test_message("en" if self.settings.lang == "en" else "sk")], [])
+
+            elif action == "notify_summary_test":
+                def work():
+                    m = rules.test_summary(self.settings, "en" if self.settings.lang == "en" else "sk")
+                    if m:
+                        self.notifications_ready.emit([m], [])
+                threading.Thread(target=work, daemon=True).start()
 
             elif action == "select":
                 self.settings.selected = int(message["index"])
@@ -587,6 +644,7 @@ class App(QObject):
                         raw = None
                     if isinstance(raw, dict):
                         self.settings.notifications = notify.settings_of(raw)
+                        threading.Thread(target=self._status_of, args=(getattr(self, "last_payload", None),), daemon=True).start()
                 elif key == "ui":
                     try:
                         ui = json.loads(value or "{}")

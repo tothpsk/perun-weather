@@ -343,3 +343,15 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .setHub .hubRow{background:var(--panel);border:1px solid var(--edge);border-radius:15px}.setHub .hubRow:first-child{border-top:1px solid var(--edge)}
 .setHub .hubRow:hover{border-color:#6A7890;background:var(--panel)}.setHub .hubRow.on{border-color:var(--blue);background:#4FC3F714}
 .places{position:relative}.sideGrip{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:20}.sideGrip:hover,.sideGrip.on{background:linear-gradient(90deg,transparent 2px,#4FC3F7 2px,#4FC3F7 4px,transparent 4px)}
+.setRow select{min-width:200px}
+.ntRules{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.ntRule{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:10px 12px;border:1px solid var(--edge2);border-radius:12px;background:var(--deep);color:var(--text)}
+.ntRule:hover{border-color:var(--blue)}.ntRule span{display:flex;flex-direction:column;gap:3px}.ntRule small{color:var(--dim);font-size:12px}.ntRule svg{color:var(--dim);flex:none}
+.ntAdd{margin-top:4px}
+.ruleDlg{width:min(560px,92vw)}
+.ruleDlg input[type=search],.ruleDlg input[type=number]{width:100%;box-sizing:border-box;background:#141821;color:var(--text);border:1px solid var(--edge);border-radius:10px;padding:9px 12px;font:inherit}
+.ruleDlg input[type=number]{width:160px}
+.ruleList{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto;margin-top:10px;padding-right:14px;scrollbar-gutter:stable}
+.ruleGrp{flex-basis:100%;color:var(--dim);font-size:12px;font-weight:600;margin:6px 0 0}
+.ruleMetric{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--edge);color:var(--muted);font-size:13px}
+.ruleMetric:hover{border-color:var(--blue)}.ruleMetric.on{background:var(--blue);border-color:var(--blue);color:#101F39;font-weight:600}
