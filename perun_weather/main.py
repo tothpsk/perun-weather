@@ -18,6 +18,7 @@ from . import api
 from . import alerts
 from .config import REFRESH_CHOICES, UNIT_CHOICES, Location, load, save, load_cache, save_cache
 from . import __version__
+from . import backup
 from .normalize import prepare
 
 ASSETS = Path(__file__).parent / "data"
@@ -88,6 +89,7 @@ class App(Adw.Application):
             return
 
         window = Adw.ApplicationWindow(application=self, title="Perun Weather")
+        self.window = window
         window.set_default_size(1800, 940)
 
         header = Adw.HeaderBar()
@@ -124,6 +126,9 @@ class App(Adw.Application):
         if event == WebKit.LoadEvent.FINISHED:
             self.ready = True
             self.push_locations()
+            if getattr(self, "after_load", None):
+                self.call_js(self.after_load)
+                self.after_load = None
             self.redraw_from_cache()
             self.refresh()
 
@@ -139,6 +144,68 @@ class App(Adw.Application):
             Gio.AppInfo.launch_default_for_uri(uri, None)
         except GLib.Error as error:
             print(f"[LINK] cannot open {uri}: {error}")
+
+    # ---------- backup (Android format, see backup.py) ----------
+    def _json_filter(self):
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        f = Gtk.FileFilter()
+        f.set_name("JSON")
+        f.add_pattern("*.json")
+        f.add_mime_type("application/json")
+        store.append(f)
+        return store
+
+    def backup_export(self):
+        dialog = Gtk.FileDialog(modal=True)
+        dialog.set_initial_name(f"perun-config-{datetime.now():%Y-%m-%d}.json")
+        dialog.set_filters(self._json_filter())
+
+        def done(dlg, result):
+            try:
+                file = dlg.save_finish(result)
+            except GLib.Error:
+                return
+            try:
+                with open(file.get_path(), "w", encoding="utf-8") as out:
+                    out.write(backup.export(self.settings))
+                self.call_js("backupResult('exported')")
+            except Exception as exc:
+                print(f"[BACKUP] export failed: {exc}")
+                self.call_js("backupResult('failed')")
+
+        dialog.save(self.window, None, done)
+
+    def backup_open(self):
+        dialog = Gtk.FileDialog(modal=True)
+        dialog.set_filters(self._json_filter())
+
+        def done(dlg, result):
+            try:
+                file = dlg.open_finish(result)
+            except GLib.Error:
+                return
+            try:
+                with open(file.get_path(), "r", encoding="utf-8") as src:
+                    raw = src.read(5_000_000)
+                self.pending_backup = backup.parse(raw)
+                self.call_js("backupPreview(" + json.dumps(backup.preview(self.pending_backup), ensure_ascii=False) + ")")
+            except Exception as exc:
+                print(f"[BACKUP] invalid file: {exc}")
+                self.pending_backup = None
+                self.call_js("backupResult('invalid')")
+
+        dialog.open(self.window, None, done)
+
+    def backup_apply(self, replace):
+        pending = getattr(self, "pending_backup", None)
+        if not pending:
+            return
+        self.pending_backup = None
+        backup.apply(self.settings, pending, replace)
+        self.ensure_model_available()
+        save(self.settings)
+        self.after_load = "backupResult('restored')"
+        self.load_ui()
 
     def on_decide_policy(self, webview, decision, decision_type):
         if decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION:
@@ -195,6 +262,16 @@ class App(Adw.Application):
 
             if action == "open_url":
                 self.open_external(message.get("url", ""))
+                return
+
+            if action == "backup_export":
+                self.backup_export()
+                return
+            if action == "backup_open":
+                self.backup_open()
+                return
+            if action == "backup_apply":
+                self.backup_apply(message.get("mode") == "replace")
                 return
 
             if action == "refresh":

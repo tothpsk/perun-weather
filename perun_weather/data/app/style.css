@@ -278,3 +278,5 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .err{color:#FF8A80;font-size:12.5px;margin:0 0 8px}
 @media (max-width:1050px){.setWrap{grid-template-columns:1fr}}
 .setSec{margin:14px 0 6px;color:var(--text);font-weight:600}
+.pill.on{background:var(--blue);border-color:var(--blue);color:#101F39;font-weight:600}
+#bkMsg{margin-top:10px;color:var(--blue)}.setPage .card>.ts+.ts{margin-top:10px}.setPage .card>.ts+.aboutBtns{margin-top:14px}

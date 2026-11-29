@@ -12,7 +12,7 @@ function native(a,p={}){const b=window.qtBridge;
   if(b){switch(a){case'refresh':return b.refresh();case'select':return b.select(Number(p.index));case'delete':return b.delete(Number(p.index));
     case'reorder':return b.reorder(typeof p.order==='string'?p.order:JSON.stringify(p.order||[]));case'add':return b.add(String(p.query||''));
     case'add_confirm':return b.add_confirm(typeof p.location==='string'?p.location:JSON.stringify(p.location||{}));
-    case'setting':return b.setting(String(p.key||''),String(p.value??''));case'open_url':return b.open_url(String(p.url||''));default:return console.warn('Unknown native action:',a)}}
+    case'setting':return b.setting(String(p.key||''),String(p.value??''));case'open_url':return b.open_url(String(p.url||''));case'backup_export':return b.backup_export();case'backup_open':return b.backup_open();case'backup_apply':return b.backup_apply(String(p.mode||''));default:return console.warn('Unknown native action:',a)}}
   const q=new URLSearchParams(p).toString();window.location.href='perunweather://'+a+(q?'?'+q:'')}
 const setSetting=(k,v)=>native('setting',{key:k,value:String(v)});
 
@@ -110,6 +110,7 @@ function setPages(){const s=APP.state,m=MODELS.find(x=>x[0]===s.model),uiS=s.ui|
   ['tiles',_t('Dlaždice'),'SetOverview',tilesOn+_t(' z ')+tileDefaults().length+_t(' zapnutých')],
   ['forecast',_t('Grafy a predpoveď'),'SetForecast',_t('Percentily obálky ')+`P${envLo()}–P${envHi()}`],
   ['sources',_t('Zdroje údajov'),'Map',(m?m[1].replace(/ \(.*\)$/,''):s.model)+' · '+_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))+' · '+_t('more ')+(s.marine_enabled?_t('zap.'):_t('vyp.'))],
+  ['backup',_t('Záloha a obnova'),'SetBackup',_t('Exportovať alebo obnoviť konfiguráciu')],
   ['about',_t('O aplikácii'),'SetAbout',_t('Verzia, autor, licencia a zdroje údajov')]]}
 function renderSettings(){const pages=setPages();if(!S.setPage||!pages.find(p=>p[0]===S.setPage))S.setPage=pages[0][0];
   const hub=pages.map(([id,t,g,sum])=>`<button class="hubRow${id===S.setPage?' on':''}" data-page="${id}">${id==='sources'?nav(g,24,C.blue):glyph(g,C.blue,24)}<span><b>${t}</b><small>${esc(sum)}</small></span><i>›</i></button>`).join('');
@@ -139,6 +140,10 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head=`<h2
     return head+`<div class="card"><label class="setRow"><span><b>${_t('Model predpovede')}</b><small>${_t('Best match vyberie najvhodnejší model pre lokalitu. Ak model nemá dáta, aplikácia sa vráti k Best match.')}</small></span><select id="modelSel">${opts}</select></label>
     ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}
     ${sw('marine_enabled',_t('Morské údaje'),_t('Teplota mora, vlny a hladina pre pobrežné lokality.'))}</div>`}
+  if(id==='backup')return head+`<div class="card"><div class="ts">${_t('Export uloží lokality a ich poradie, jednotky, zobrazenie a poradie dlaždíc, nastavenia grafov a vlastné grafy, morský panel a kvalitu ovzdušia do jedného súboru JSON v rovnakom formáte ako Android aplikácia. API kľúče sa neexportujú.')}</div>
+    <div class="ts">${_t('Zo zálohy z Androidu sa prevezmú nastavenia, ktoré majú zmysel na počítači. Ostatné (notifikácie, widgety, obnovovanie na pozadí, zdroje lokalít) sa uchovajú a pri ďalšom exporte sa zapíšu späť, takže súbor môže putovať medzi telefónom a počítačom bez straty.')}</div>
+    <div class="aboutBtns"><button class="pill on" id="bkExport">${_t('Exportovať konfiguráciu')}</button><button class="pill" id="bkOpen">${_t('Obnoviť zo súboru…')}</button></div>
+    <div class="ts bkMsg" id="bkMsg">${esc(APP.backupMsg||'')}</div></div>`;
   return head+`<div class="card"><div class="ts">${_t('Osobná aplikácia na počasie, výstrahy, kvalitu ovzdušia a peľ. Predpoveď je modelová a nenahrádza oficiálne výstrahy.')}</div>
     <div class="aboutRows"><div><span>${_t('Verzia')}</span><b>${esc(s.version||'–')}</b></div><div><span>${_t('Autor')}</span><b>Peter Tóth</b></div>
     <div><span>${_t('Zdrojový kód')}</span><a href="https://github.com/tothpsk/perun-weather">github.com/tothpsk/perun-weather</a></div></div>
@@ -162,8 +167,24 @@ function hookSettings(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(
   const es=$('envSave');if(es){const lo=$('envLo'),hi=$('envHi'),chk=()=>{const a=+lo.value,b=+hi.value,v=/^\d{1,3}$/.test(lo.value)&&/^\d{1,3}$/.test(hi.value)&&a>=0&&b<=100&&a<b;$('envErr').hidden=v;es.disabled=!v||(a===envLo()&&b===envHi());return v};
     lo.oninput=hi.oninput=chk;chk();const put=(a,b)=>{s.envelope_lower=a;s.envelope_upper=b;setSetting('envelope',a+','+b);renderSettings()};
     es.onclick=()=>{if(chk())put(+lo.value,+hi.value)};$('envReset').onclick=()=>put(10,90)}
+  const bx=$('bkExport');if(bx){bx.onclick=()=>native('backup_export');$('bkOpen').onclick=()=>native('backup_open')}
   const ms=$('modelSel');if(ms)ms.onchange=e=>setSetting('model',e.target.value);
   q('[data-set]',c=>c.onchange=()=>{s[c.dataset.set]=c.checked;setSetting(c.dataset.set,c.checked?'true':'false');if(c.dataset.set==='radar_enabled'&&P)ncRefresh(P.lat,P.lon,updateNowcast,true);renderSettings()})}
+
+// ---------- backup: messages and the restore dialog (AppSettingsScreen BackupSettings) ----------
+const BK_LABEL={perun_locations:_t('Lokality'),perun_forecast:_t('Predpoveď, jednotky a dlaždice'),perun_marine:_t('More'),perun_location_preferences:_t('Modely a zdroje lokalít'),
+  perun_long_forecast:_t('Dlhodobá predpoveď a grafy'),perun_air_detail:_t('Kvalita ovzdušia a peľ'),perun_notifications:_t('Notifikácie a pravidlá'),perun_background:_t('Obnovovanie na pozadí'),
+  perun_widgets:_t('Widgety'),perun_widget_day:_t('Widgety'),perun_widget_air:_t('Widgety'),perun_widget_sky:_t('Widgety'),perun_widget_storm:_t('Widgety'),perun_desktop:_t('Počítač (jazyk, obnovovanie, radar)')};
+window.backupResult=function(k){const m={exported:_t('Konfigurácia bola uložená.'),failed:_t('Export sa nepodaril.'),invalid:_t('Súbor nie je platná záloha aplikácie Perun.'),restored:_t('Konfigurácia bola obnovená.')}[k]||'';
+  APP.backupMsg=m;showToast(m);const e=$('bkMsg');if(e)e.textContent=m};
+window.backupPreview=function(p){const g=new Map();Object.entries(p.stores||{}).forEach(([n,c])=>{const l=BK_LABEL[n]||n.replace(/^perun_/,'');g.set(l,(g.get(l)||0)+c)});
+  $('helpTitle').textContent=_t('Obnoviť konfiguráciu');
+  $('helpBody').innerHTML=(p.exported?`<div class="ts">${_t('Exportované: ')}${esc(p.exported)}</div>`:'')+[...g].map(([l,c])=>`<div class="ts">${esc(l)} · ${c} ${_t('položiek')}</div>`).join('')
+    +(p.widgets?`<div class="ts">${_t('Widgety na ploche: ')}${p.widgets}${_t('. Na počítači sa nepoužijú, ale ostanú v zálohe.')}</div>`:'')
+    +`<div class="mutedSmall">${_t('Nahradiť zmaže terajšie nastavenia a použije zálohu. Zlúčiť ponechá, čo v zálohe chýba. Okno sa potom znovu načíta.')}</div>
+    <div class="aboutBtns" style="justify-content:flex-end;margin-top:14px"><button class="pill" id="bkCancel">${_t('Zrušiť')}</button><button class="pill" id="bkMerge">${_t('Zlúčiť')}</button><button class="pill on" id="bkReplace">${_t('Nahradiť')}</button></div>`;
+  $('help').classList.remove('wide');$('help').showModal();
+  $('bkCancel').onclick=()=>$('help').close();$('bkMerge').onclick=()=>{$('help').close();native('backup_apply',{mode:'merge'})};$('bkReplace').onclick=()=>{$('help').close();native('backup_apply',{mode:'replace'})}};
 
 // ---------- about: changelog, licences ----------
 function openAbout(k){const A=ABOUT[LANG]||ABOUT.sk;let t,b;

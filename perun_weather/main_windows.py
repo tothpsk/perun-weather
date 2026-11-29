@@ -11,12 +11,13 @@ from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QMainWindow
+from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow
 
 from . import alerts
 from . import api
 from .config import REFRESH_CHOICES, UNIT_CHOICES, Location, load, load_cache, save, save_cache
 from . import __version__
+from . import backup
 from .normalize import prepare
 
 
@@ -114,6 +115,18 @@ class Bridge(QObject):
             {"action": "add_confirm", "location": location_json}
         )
 
+    @Slot()
+    def backup_export(self):
+        self.app.handle_action({"action": "backup_export"})
+
+    @Slot()
+    def backup_open(self):
+        self.app.handle_action({"action": "backup_open"})
+
+    @Slot(str)
+    def backup_apply(self, mode):
+        self.app.handle_action({"action": "backup_apply", "mode": mode})
+
     @Slot(str)
     def open_url(self, url):
         self.app.handle_action({"action": "open_url", "url": url})
@@ -187,8 +200,49 @@ class App(QObject):
 
         self.ready = True
         self.push_locations()
+        if getattr(self, "after_load", None):
+            self.call_js(self.after_load)
+            self.after_load = None
         self.redraw_from_cache()
         self.refresh()
+
+    # ---------- backup (Android format, see backup.py) ----------
+    def backup_export(self):
+        name = f"perun-config-{datetime.now():%Y-%m-%d}.json"
+        path, _ = QFileDialog.getSaveFileName(self.window, "Perun Weather", str(Path.home() / name), "JSON (*.json)")
+        if not path:
+            return
+        try:
+            Path(path).write_text(backup.export(self.settings), encoding="utf-8")
+            self.call_js("backupResult('exported')")
+        except Exception as exc:
+            print(f"[BACKUP] export failed: {exc}")
+            self.call_js("backupResult('failed')")
+
+    def backup_open(self):
+        path, _ = QFileDialog.getOpenFileName(self.window, "Perun Weather", str(Path.home()), "JSON (*.json);;*")
+        if not path:
+            return
+        try:
+            with open(path, "r", encoding="utf-8") as src:
+                raw = src.read(5_000_000)
+            self.pending_backup = backup.parse(raw)
+            self.call_js("backupPreview(" + json.dumps(backup.preview(self.pending_backup), ensure_ascii=False) + ")")
+        except Exception as exc:
+            print(f"[BACKUP] invalid file: {exc}")
+            self.pending_backup = None
+            self.call_js("backupResult('invalid')")
+
+    def backup_apply(self, replace):
+        pending = getattr(self, "pending_backup", None)
+        if not pending:
+            return
+        self.pending_backup = None
+        backup.apply(self.settings, pending, replace)
+        self.ensure_model_available()
+        save(self.settings)
+        self.after_load = "backupResult('restored')"
+        self.load_ui()
 
     def call_js(self, script):
         if self.ready:
@@ -228,6 +282,16 @@ class App(QObject):
         try:
             action = message.get("action")
             refresh_needed = False
+
+            if action == "backup_export":
+                self.backup_export()
+                return
+            if action == "backup_open":
+                self.backup_open()
+                return
+            if action == "backup_apply":
+                self.backup_apply(message.get("mode") == "replace")
+                return
 
             if action == "open_url":
                 url = str(message.get("url", ""))

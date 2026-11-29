@@ -72,6 +72,8 @@ class Settings:
     gas_unit: str = "ugm3"             # "ugm3" or "ppb" (CO in ppm)
     envelope_lower: int = 10           # ensemble envelope percentiles
     envelope_upper: int = 90
+    # Stores and keys of an Android backup that the desktop does not use; written back on export (backup.py).
+    android: dict = field(default_factory=dict)
 
 
 REFRESH_CHOICES = (0, 15, 30, 60, 120, 180, 360, 720, 1440)
