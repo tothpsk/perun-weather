@@ -65,6 +65,8 @@ class Settings:
     unit_wind: str = ""
     unit_pressure: str = ""
     unit_precip: str = ""
+    # Version 6: screen choices of the front end (charts shown, custom charts, sea charts).
+    ui: dict = field(default_factory=dict)
 
 
 UNIT_CHOICES = {

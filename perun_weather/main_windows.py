@@ -356,6 +356,13 @@ class App(QObject):
                     refresh_needed = True
                 elif key == "radar_enabled":
                     self.settings.radar_enabled = value == "true"
+                elif key == "ui":
+                    try:
+                        ui = json.loads(value or "{}")
+                    except ValueError:
+                        ui = None
+                    if isinstance(ui, dict) and len(value) <= 20000:
+                        self.settings.ui = ui
                 elif key in UNIT_CHOICES:
                     if value in UNIT_CHOICES[key]:
                         setattr(self.settings, key, value)
@@ -436,6 +443,7 @@ class App(QObject):
             "unit_wind": self.settings.unit_wind,
             "unit_pressure": self.settings.unit_pressure,
             "unit_precip": self.settings.unit_precip,
+            "ui": self.settings.ui,
         }
 
         self.call_js(

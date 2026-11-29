@@ -29,16 +29,33 @@ function adapt(d){const off=Number(d.utc_offset_seconds)||0,p={name:d.name,lat:+
   const pr=h.pressure_msl;h.pressure_trend=h.time.map((_,i)=>i>=3&&ok(pr[i])&&ok(pr[i-3])?pr[i]-pr[i-3]:null);
   const air=d.air&&d.air.hourly;p.air=air&&air.european_aqi&&air.european_aqi.some(ok)?series(air,off):null;
   const m=d.marine;p.seaH=m&&m.hourly&&((m.hourly.wave_height||[]).some(ok)||(m.hourly.sea_surface_temperature||[]).some(ok))?series(m.hourly,Number(m.utc_offset_seconds)||off):null;
-  if(p.seaH){['wave_height','wave_direction','wave_period','sea_surface_temperature','sea_level_height_msl'].forEach(k=>{if(!p.seaH[k])p.seaH[k]=p.seaH.time.map(()=>null)});p.seaH.sea_surface_temperature=p.seaH.sea_surface_temperature.map(cT)}
+  if(p.seaH){const M=p.seaH;['wave_height','wave_direction','wave_period','sea_surface_temperature','sea_level_height_msl'].forEach(k=>{if(!M[k])M[k]=M.time.map(()=>null)});
+    // marineValue(): negative heights and periods and directions outside 0–360° are not valid
+    ['wave_height','wave_period'].forEach(k=>{M[k]=M[k].map(v=>ok(v)&&v>=0?v:null)});M.wave_direction=M.wave_direction.map(v=>ok(v)&&v>=0&&v<=360?v:null);
+    // keep only the hours that have some sea value (the model covers fewer days than the weather forecast)
+    const keys=['wave_height','sea_surface_temperature','sea_level_height_msl','wave_period'];let last=M.time.length-1;while(last>0&&!keys.some(k=>ok(M[k][last])))last--;
+    Object.keys(M).forEach(k=>{if(Array.isArray(M[k]))M[k]=M[k].slice(0,last+1)});
+    p.seaC=M.sea_surface_temperature.slice();M.sea_surface_temperature=M.sea_surface_temperature.map(cT);
+    const R=Math.PI/180,la=+m.latitude,lo=+m.longitude;p.seaDist=ok(la)&&ok(lo)?12742*Math.asin(Math.sqrt(Math.min(1,Math.sin((la-p.lat)*R/2)**2+Math.cos(p.lat*R)*Math.cos(la*R)*Math.sin((lo-p.lon)*R/2)**2))):NaN;
+    p.seaRelevant=(!ok(p.seaDist)||p.seaDist<=30)&&['wave_height','sea_surface_temperature'].some(k=>M[k].some(ok))}
   p.official=(d.alerts||[]).filter(a=>a.source&&a.source!=='Local estimate'&&a.level!=='neutral').map(a=>({hz:alertHazard((a.event||'')+' '+(a.title||'')),lv:ALERT_C[a.level]?a.level:'yellow',
     name:alertName(a.event||a.title,alertHazard((a.event||'')+' '+(a.title||'')),a.source),text:a.title&&a.title!==a.event?a.title:'',src:a.issuer||a.source,area:a.source,start:isoEpoch(a.start,off),end:isoEpoch(a.end,off),official:true}))
     .filter(a=>Number.isFinite(a.start)&&Number.isFinite(a.end));
   return p}
 
+// ---------- screen choices kept in settings.json (key "ui") ----------
+let uiLoaded=false;
+function loadUi(){if(uiLoaded||!APP.state.ui)return;uiLoaded=true;const u=APP.state.ui||{};const ids=(a,all)=>Array.isArray(a)?a.filter(x=>all.includes(x)):null;
+  const ch=ids(u.charts,['Temp','Rain','Wind','Cloud','Uv','Humidity','Visibility','Pressure']);if(ch)S.enabled=new Set(ch);
+  const se=ids(u.sea,Object.keys(SM));if(se)S.seaShow=new Set(se);if(Array.isArray(u.seaHide))S.seaHide=new Set(u.seaHide.filter(x=>x==='max'||x==='min'));
+  const cg=(a,cat)=>Array.isArray(a)?a.filter(g=>g&&g.id&&g.title&&Array.isArray(g.metrics)).map(g=>({id:String(g.id),title:String(g.title).slice(0,40),visible:g.visible!==false,metrics:g.metrics.filter(m=>m in cat).slice(0,4)})).filter(g=>g.metrics.length).slice(0,3):null;
+  const c1=cg(u.custom,LM);if(c1)S.custom=c1;const c2=cg(u.seaCustom,SM);if(c2)S.seaCustom=c2}
+function saveUi(){const u={charts:[...S.enabled],custom:S.custom,sea:[...S.seaShow],seaHide:[...S.seaHide],seaCustom:S.seaCustom};APP.state.ui=u;setSetting('ui',JSON.stringify(u))}
+
 // ---------- calls from Python ----------
 function applyUnits(){const s=APP.state,n={temp:s.unit_temp||'c',wind:s.unit_wind||'kmh',pres:s.unit_pressure||'hpa',prec:s.unit_precip||'mm'};
   const changed=Object.keys(n).some(k=>UNITS[k]!==n[k]);Object.assign(UNITS,n);return changed}
-window.setAppState=function(s){APP.state={...APP.state,...s};const ch=applyUnits();if(ch&&APP.payload&&S.view!=='settings')window.renderForecast(APP.payload);else{if(ch&&APP.payload)loadPayload(APP.payload);renderPlaces()}updateFoot();if(S.view==='settings')renderSettings()};
+window.setAppState=function(s){APP.state={...APP.state,...s};loadUi();const ch=applyUnits();if(ch&&APP.payload&&S.view!=='settings')window.renderForecast(APP.payload);else{if(ch&&APP.payload)loadPayload(APP.payload);renderPlaces()}updateFoot();if(S.view==='settings')renderSettings()};
 function loadPayload(d){APP.payload=d;const p=adapt(d);
   const key=p.lat.toFixed(3)+','+p.lon.toFixed(3);if(key!==APP.key){S.fday=S.aday=S.sday=S.skyDay=null;APP.key=key}
   if(!p.h){P=null;return false}

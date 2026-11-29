@@ -59,7 +59,7 @@ function timeChart(el,cfg){
       else{const nm=dayName(d+43200,cfg.now),wd=WS[lt(d+43200).getUTCDay()],full=(nm===_t('Dnes')||nm===_t('Zajtra')?nm:wd)+' · '+dmy(d+43200),mid=wd+' '+lt(d+43200).getUTCDate()+'.',s=textW(full)+6<perDay?full:textW(mid)+4<perDay?mid:lt(d+43200).getUTCDate()+'.';
         if(x(d+43200)>=left&&x(d+43200)<=right)o+=tx(s,(a+b)/2,bottom+14,wd===_t('so')||wd===_t('ne')?'#E8EAF0':C.muted,'text-anchor="middle"')}}
     if(cfg.windDir){idx.forEach(i=>{if(hourOf(cfg.times[i])%12!==0)return;const dir=cfg.windDir[i];if(!ok(dir))return;const xx=x(cfg.times[i]);if(xx<left||xx>right)return;const a=(dir+180)*Math.PI/180,vx=Math.sin(a),vy=-Math.cos(a),cx=xx,cy=top-7,tx_=cx+vx*5,ty_=cy+vy*5,sx=-vy*2,sy=vx*2;
-      o+=`<path d="M${cx-vx*5} ${cy-vy*5}L${tx_} ${ty_}M${tx_} ${ty_}L${tx_-vx*3+sx} ${ty_-vy*3+sy}M${tx_} ${ty_}L${tx_-vx*3-sx} ${ty_-vy*3-sy}" stroke="#66D17A" stroke-width="1" fill="none"/>`})}
+      o+=`<path d="M${cx-vx*5} ${cy-vy*5}L${tx_} ${ty_}M${tx_} ${ty_}L${tx_-vx*3+sx} ${ty_-vy*3+sy}M${tx_} ${ty_}L${tx_-vx*3-sx} ${ty_-vy*3-sy}" stroke="${cfg.dirColor||'#66D17A'}" stroke-width="1" fill="none"/>`})}
     if(cfg.extra)o+=cfg.extra({x,y:v=>y(shown[0],v),top,bottom,left,right});
     // now marker (white) and the cursor layer
     const marker=(t,c,s,by)=>{const xx=x(t);if(xx<left-1||xx>right+1)return'';const w=textW(s,9.5)+6,bx=Math.max(left-3,Math.min(right-w+3,xx-w/2));

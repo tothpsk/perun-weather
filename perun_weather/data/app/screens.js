@@ -2,7 +2,7 @@
 'use strict';
 const S={place:{name:''},view:'now',outlook:'Temp',fmode:'Temp',fday:null,amode:'Index',aday:null,smode:'Temperature',sday:null,band:false,
   enabled:new Set(['Temp','Rain','Wind','Cloud','Uv','Humidity','Visibility','Pressure']),
-  custom:[],skyDay:null,now:0};
+  custom:[],skyDay:null,now:0,seaShow:new Set(['Temperature','Level','Waves','Period']),seaHide:new Set(),seaCustom:[]};
 let P=null; // loaded place
 const V=(k,i)=>P.h[k]?P.h[k][i]:null;
 const sum=a=>a.filter(ok).reduce((x,y)=>x+y,0),mx=a=>{a=a.filter(ok);return a.length?Math.max(...a):null},mn=a=>{a=a.filter(ok);return a.length?Math.min(...a):null},mean=a=>{a=a.filter(ok);return a.length?sum(a)/a.length:null};
@@ -33,7 +33,7 @@ const sub=(s,c=C.muted)=>`<div class="ts" style="color:${c}">${s}</div>`;
 const modeBtns=(modes,cur,attr)=>`<div class="modes">${modes.map(m=>`<button class="mode${m.id===cur?' on':''}" data-${attr}="${m.id}" data-tip="${esc(m.label)}" aria-label="${esc(m.label)}">${m.icon(m.id===cur?'#101F39':C.text)}</button>`).join('')}</div>`;
 const segs=(labels,cur,attr)=>`<div class="seg">${labels.map(([id,l])=>`<button class="${id===cur?'on':''}" data-${attr}="${id}">${l}</button>`).join('')}</div>`;
 const nowBtn=(id,on=true)=>`<button class="pill nowBtn${on?'':' dim'}" id="${id}">${_t('Teraz')}</button>`;
-function hookOpen(){document.querySelectorAll('[data-open]').forEach(t=>t.onclick=e=>{if(e.target.closest('.idot'))return;const [v,m]=t.dataset.open.split(':');if(m){if(v==='forecast')S.fmode=m;if(v==='air')S.amode=m;if(v==='sea')S.smode=m}go(v)})}
+function hookOpen(){document.querySelectorAll('[data-open]').forEach(t=>t.onclick=e=>{if(e.target.closest('.idot'))return;const [v,m]=t.dataset.open.split(':');if(m){if(v==='forecast')S.fmode=m;if(v==='air')S.amode=m;if(v==='sea'){S.seaShow=new Set([m]);saveUi()}}go(v)})}
 
 // ---------- HELP texts (OverviewHelp.kt) ----------
 Object.assign(HELP,{
@@ -105,9 +105,7 @@ function renderNow(){const h=P.h,i=hourIndex(h.time,S.now),day=daysOf(h.time,day
     T.push(tile({title:_t('Kvalita ovzdušia'),dot:ab?ab[1]:C.grey,tip:ab?ab[2]:_t('Údaj nedostupný'),help:'air',open:'air:Index',body:vu(num(aq),'',ab?ab[1]:C.text)+sub(ab?ab[2]:'—',ab?ab[1]:C.muted),g:scaleGraphic(true,aq,100,v=>(aqiBand(v)||AQIB[0])[1],ab?ab[1]:C.grey)}));
     const pl=POLLEN.map(pp=>[pp,P.air[pp[0]]?P.air[pp[0]][ai]:null]).filter(([,v])=>ok(v)&&v>0).sort((a,b)=>b[1]-a[1]).slice(0,2),top=pl[0]?pollenLevel(pl[0][0],pl[0][1]):0;
     T.push(tile({title:_t('Peľ aktuálne'),dot:POLLEN_C[Math.max(0,top)],tip:pl.length?POLLEN_N[top]+_t(' úroveň'):_t('Bez peľu'),help:'pollen',open:'air:Pollen',body:pl.length?pl.map(([pp,v])=>`<div class="ts" style="color:${POLLEN_C[pollenLevel(pp,v)]}"><b>${pp[1]}</b> ${num(v)} ${_t('zŕn/m³')}</div>`).join(''):vu('0',_t('zŕn/m³'))+sub(_t('Žiadny peľ v dostupných údajoch')),g:`<svg width="40" height="40" viewBox="2.1 2.1 19.8 19.8"><circle cx="12" cy="12" r="3" fill="${POLLEN_C[Math.max(0,top)]}"/>${[0,1,2,3,4,5].map(k=>`<circle cx="${12+7.5*Math.cos(k*Math.PI/3)}" cy="${12+7.5*Math.sin(k*Math.PI/3)}" r="2.4" fill="${POLLEN_C[Math.max(0,top)]}" opacity=".75"/>`).join('')}</svg>`}))}
-  if(P.seaH){const si=hourIndex(P.seaH.time,S.now),st=P.seaH.sea_surface_temperature[si],wh=P.seaH.wave_height[si];
-    T.push(tile({title:_t('Teplota mora'),dot:'#FFB74D',tip:_t('Teplota povrchu mora'),help:'seaTemp',open:'sea:Temperature',body:vu(num(st,1),uT(),'#FFB74D')+sub('Copernicus Marine'),g:glyph('SeaTemp','#FFB74D',44)}));
-    T.push(tile({title:_t('Vlny'),dot:C.blue,tip:_t('Významná výška vĺn'),help:'seaWaves',open:'sea:Waves',body:vu(num(wh,1),'m',C.blue)+sub(_t('perióda ')+num(P.seaH.wave_period[si],1)+' s'),g:arrow(P.seaH.wave_direction[si],C.blue,44)}))}
+  T.push(...seaTiles());
   if(T.length%2){T[T.length-1]=T[T.length-1].replace('class="tile','class="tile w2')}
   $('content').innerHTML=`<div class="nowGrid"><div class="nowL">${hero}${alerts}${summary}${next}${outlook}</div><div class="nowR"><div class="tiles">${T.join('')}${nowcastTile(i)}${stormTile()}</div></div></div>`;
   document.querySelectorAll('[data-ol]').forEach(b=>b.onclick=()=>{S.outlook=b.dataset.ol;renderNow()});
@@ -250,25 +248,27 @@ function renderCharts(){const graphs=[...['Temp','Rain','Wind','Cloud','Uv','Hum
   $('content').innerHTML=`<div class="toolbar">${modeBtns(FMODES.map(m=>({...m})),null,'cm').replace(/class="mode"/g,'class="mode"')}<button class="pill" id="customBtn">${nav('Settings',18)} ${_t('Vlastné')} (${S.custom.length}/3)</button><span class="grow"></span><span class="mutedSmall">${_t('Obálka')}</span>${segs([['0',_t('Vypnutá')],['1',_t('Zapnutá')]],S.band?'1':'0','bd')}${nowBtn('chNow',G.pin==null)}</div>
    <div class="chartGrid">${graphs.map(g=>`<div class="card chart"><div class="chHead"><b>${esc(g.title)}${S.band&&g.metrics.some(m=>m!=='Prob')?_t(' <small class="mutedSmall">· medián ensemble</small>'):''}</b><div class="legend" id="lg_${g.id}"></div></div><div class="chBox" id="ch_${g.id}"></div>${info(g.metrics.map(m=>LTIP[m]).join(' ')+(S.band?_t(' Zobrazený je medián ensemble (P50), pásmo P10–P90.'):''),'chart_'+g.id)}</div>`).join('')}</div>
    <div class="foot2">${_t('Rozsah: všetky dostupné dni modelu')} (${daysOf(P.h.time,dayStart(S.now)).length} ${_t('dní). Prejdi myšou nad graf pre hodnoty vo všetkých grafoch naraz; kliknutím kurzor ukotvíš, tlačidlo Teraz ho presunie na aktuálny čas.')}</div>`;
-  FMODES.forEach(m=>{const b=document.querySelector(`[data-cm="${m.id}"]`);if(!b)return;const on=S.enabled.has(m.id);b.classList.toggle('on',on);b.innerHTML=m.icon(on?'#101F39':C.text);b.onclick=()=>{on?S.enabled.delete(m.id):S.enabled.add(m.id);renderCharts()}});
+  FMODES.forEach(m=>{const b=document.querySelector(`[data-cm="${m.id}"]`);if(!b)return;const on=S.enabled.has(m.id);b.classList.toggle('on',on);b.innerHTML=m.icon(on?'#101F39':C.text);b.onclick=()=>{on?S.enabled.delete(m.id):S.enabled.add(m.id);saveUi();renderCharts()}});
   document.querySelectorAll('[data-bd]').forEach(b=>b.onclick=async()=>{S.band=b.dataset.bd==='1';if(S.band){b.textContent=_t('Načítavam…');await loadEnsemble(P)}renderCharts()});
   $('chNow').onclick=()=>{const g=cursorGroup('charts');setCursor('charts',g.pin==null?S.now:null,'pin');$('chNow').classList.toggle('dim',g.pin==null)};
-  $('customBtn').onclick=customDialog;
+  $('customBtn').onclick=()=>customDialog();
   const start=dayStart(P.h.time.find(t=>t>=dayStart(S.now))),end=P.h.time[P.h.time.length-1]+3600;
   graphs.forEach(g=>{HELP['chart_'+g.id]=()=>[g.title,g.metrics.map(m=>hrow(typeof LM[m][4]==='string'?LM[m][4]:uvColor(5),LM[m][0]+' · '+LM[m][3],LTIP[m])).join('')+(g.metrics.includes('Rain')?hrow(C.blue,_t('Stĺpec dážď'))+hrow('#FFFFFF',_t('Stĺpec sneh'))+hrow('#BA68C8',_t('Dážď so snehom'),_t('Zmiešané zrážky.')):'')+
     htext(S.band?_t('Obálka je zapnutá. Čiara ukazuje stredný scenár, medián (P50): polovica výpočtov ensemble vychádza vyššie a polovica nižšie. Pásmo okolo čiary siaha od P10 po P90; čím je širšie, tým je predpoveď neistejšia. Pravdepodobnosť zrážok zostáva predpoveďou modelu.'):_t('Obálka je vypnutá. Čiara ukazuje predpoveď zvoleného modelu. Po zapnutí obálky uvidíš stredný scenár z mnohých výpočtov ensemble a to, aká istá predpoveď je.'))+
     htext(_t('Ovládanie: prejdi myšou nad graf pre odčítanie hodnôt, kliknutím kurzor ukotvíš. Ak je v grafe viac premenných, kliknutím na legendu ich skryješ alebo zobrazíš.'))];
     timeChart($('ch_'+g.id),{title:g.title,times:P.h.time,start,end,now:S.now,metrics:g.metrics.map(metricCfg),axes:AXES,isDay:i=>P.h.is_day[i]===1,windDir:g.metrics.some(m=>LM[m][2]==='wind')?P.h.wind_direction_10m:null,group:'charts',legendEl:$('lg_'+g.id),onPin:()=>$('chNow').classList.toggle('dim',cursorGroup('charts').pin==null)})})}
-function customDialog(){const list=()=>S.custom.map((g,k)=>`<div class="cg"><div class="cgTop"><b>${esc(g.title)}</b><label class="sw"><input type="checkbox" data-vis="${k}" ${g.visible!==false?'checked':''}><span></span></label></div><div class="mutedSmall">${g.metrics.map(m=>LM[m][0]).join(' · ')}</div><div><button class="link" data-ed="${k}">${_t('Upraviť')}</button><button class="link" data-del="${k}">${_t('Odstrániť')}</button></div></div>`).join('');
-  const save=()=>{}; // the app stores custom graphs in settings.json
-  const main=()=>{$('helpTitle').textContent=_t('Vlastné grafy');$('helpBody').innerHTML=htext(_t('Najviac 3 grafy, každý s 1 až 4 premennými. Prepínač určuje zobrazenie grafu.'))+list()+`<button class="pill" id="cgAdd" ${S.custom.length>=3?'disabled':''}>${nav('Plus',18)} ${_t('Pridať graf')}</button>`;
-    document.querySelectorAll('[data-vis]').forEach(c=>c.onchange=()=>{S.custom[+c.dataset.vis].visible=c.checked;save();renderCharts()});
-    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.custom.splice(+b.dataset.del,1);save();renderCharts();main()});
-    document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>edit(+b.dataset.ed));const add=$('cgAdd');if(add)add.onclick=()=>edit(-1)};
-  const edit=k=>{const g=k<0?{id:Date.now().toString(36),title:_t('Môj graf'),metrics:['Temp'],visible:true}:{...S.custom[k],metrics:[...S.custom[k].metrics]};
-    $('helpTitle').textContent=_t('Upraviť vlastný graf');$('helpBody').innerHTML=`<label class="fld"><span>${_t('Názov grafu')}</span><input id="cgName" maxlength="40" value="${esc(g.title)}"></label><div class="cgList">${Object.keys(LM).map(m=>`<label class="chk"><input type="checkbox" value="${m}" ${g.metrics.includes(m)?'checked':''}><i style="background:${typeof LM[m][4]==='string'?LM[m][4]:uvColor(5)}"></i>${LM[m][0]}</label>`).join('')}</div><div class="mutedSmall" id="cgMsg">${_t('Vyber 1 až 4 premenné.')}</div><div class="dlgBtns"><button class="link" id="cgCancel">${_t('Zrušiť')}</button><button class="pill" id="cgSave">${_t('Uložiť')}</button></div>`;
+// Custom charts (LongCustomGraphs.kt): up to three, each with 1–4 quantities; used by the Charts and Sea screens.
+function customDialog(o=null){o=o||{list:S.custom,cat:Object.fromEntries(Object.entries(LM).map(([k,v])=>[k,[v[0],typeof v[4]==='string'?v[4]:uvColor(5)]])),title:_t('Vlastné grafy'),intro:_t('Najviac 3 grafy, každý s 1 až 4 premennými. Prepínač určuje zobrazenie grafu.'),edit:_t('Upraviť vlastný graf'),def:_t('Môj graf'),first:'Temp',rerender:renderCharts};
+  const L=o.list,save=()=>{saveUi();o.rerender()};
+  const list=()=>L.map((g,k)=>`<div class="cg"><div class="cgTop"><b>${esc(g.title)}</b><label class="sw"><input type="checkbox" data-vis="${k}" ${g.visible!==false?'checked':''}><span></span></label></div><div class="mutedSmall">${g.metrics.map(m=>o.cat[m][0]).join(' · ')}</div><div><button class="link" data-ed="${k}">${_t('Upraviť')}</button><button class="link" data-del="${k}">${_t('Odstrániť')}</button></div></div>`).join('');
+  const main=()=>{$('helpTitle').textContent=o.title;$('helpBody').innerHTML=htext(o.intro)+list()+`<button class="pill" id="cgAdd" ${L.length>=3?'disabled':''}>${nav('Plus',18)} ${_t('Pridať graf')}</button>`;
+    document.querySelectorAll('#helpBody [data-vis]').forEach(c=>c.onchange=()=>{L[+c.dataset.vis].visible=c.checked;save()});
+    document.querySelectorAll('#helpBody [data-del]').forEach(b=>b.onclick=()=>{if(!confirm(_t('Odstrániť graf?')+' '+L[+b.dataset.del].title))return;L.splice(+b.dataset.del,1);save();main()});
+    document.querySelectorAll('#helpBody [data-ed]').forEach(b=>b.onclick=()=>edit(+b.dataset.ed));const add=$('cgAdd');if(add)add.onclick=()=>edit(-1)};
+  const edit=k=>{const g=k<0?{id:Date.now().toString(36),title:o.def,metrics:[o.first],visible:true}:{...L[k],metrics:[...L[k].metrics]};
+    $('helpTitle').textContent=o.edit;$('helpBody').innerHTML=`<label class="fld"><span>${_t('Názov grafu')}</span><input id="cgName" maxlength="40" value="${esc(g.title)}"></label><div class="cgList">${Object.keys(o.cat).map(m=>`<label class="chk"><input type="checkbox" value="${m}" ${g.metrics.includes(m)?'checked':''}><i style="background:${o.cat[m][1]}"></i>${o.cat[m][0]}</label>`).join('')}</div><div class="mutedSmall" id="cgMsg">${_t('Vyber 1 až 4 premenné.')}</div><div class="dlgBtns"><button class="link" id="cgCancel">${_t('Zrušiť')}</button><button class="pill" id="cgSave">${_t('Uložiť')}</button></div>`;
     $('cgCancel').onclick=main;$('cgSave').onclick=()=>{const ms=[...document.querySelectorAll('.cgList input:checked')].map(c=>c.value),t=$('cgName').value.trim();if(!t||ms.length<1||ms.length>4){$('cgMsg').style.color='#FFB74D';return}
-      g.title=t.slice(0,40);g.metrics=ms;if(k<0)S.custom.push(g);else S.custom[k]=g;save();renderCharts();main()}};
+      g.title=t.slice(0,40);g.metrics=Object.keys(o.cat).filter(m=>ms.includes(m));if(k<0)L.push(g);else L[k]=g;save();main()}};
   main();$('help').showModal()}
 
 // ---------- MAPS (LibreWXR only) ----------
@@ -346,27 +346,60 @@ function renderSky(){if(!S.skyDay)S.skyDay=dayStart(S.now);const d=S.skyDay,toda
     metrics:[{id:'s',label:_t('Slnko'),vals:sa,color:'#FFD166',axis:'alt',unit:'°',dec:0,kind:'area'},{id:'m',label:_t('Mesiac'),vals:ma,color:'#C8CED8',axis:'alt',unit:'°',dec:0,dash:true}],
     axes:{alt:{fixed:[-90,90],fmt:v=>num(v)+'°'}},isDay:i=>sa[i]>-.833})}
 
-// ---------- SEA (MarineScreen.kt, laid out like Predpoveď) ----------
-const SMODES=[{id:'Temperature',label:_t('Teplota mora'),key:'sea_surface_temperature',g:'SeaTemp',c:'#FFB74D',unit:'°C',dec:1},{id:'Waves',label:_t('Výška vĺn'),key:'wave_height',g:'Wave',c:C.blue,unit:'m',dec:1},{id:'Period',label:_t('Perióda vĺn'),key:'wave_period',g:'SeaPeriod',c:'#66D17A',unit:'s',dec:1},{id:'Level',label:_t('Hladina mora'),key:'sea_level_height_msl',g:'SeaLevel',c:'#BA9EDB',unit:'m',dec:2}].map(m=>({...m,icon:c=>glyph(m.g,c,22)}));
-Object.assign(HELP,{seaTemp:[_t('Teplota mora'),htext(_t('Modelová teplota povrchovej vrstvy mora.'))],seaWaves:[_t('Vlny'),htext(_t('Významná výška vĺn; šípka ukazuje, kam sa vlny šíria.'))]});
-function renderSea(){SMODES[0].unit=uT();if(!P.seaH){$('content').innerHTML=`<div class="empty">${_t('Pre lokalitu')} ${S.place.name} ${_t('nie sú morské údaje.')} ${APP.state.marine_enabled?_t('Vyber pobrežnú lokalitu.'):_t('Morské údaje zapneš v Nastaveniach.')}</div>`;return}
-  const M=P.seaH,days=daysOf(M.time,dayStart(S.now));if(!S.sday||!days.find(d=>d.start===S.sday))S.sday=days[0].start;const m=SMODES.find(x=>x.id===S.smode);
-  const all=M[m.key].filter(ok),lo=m.id==='Temperature'||m.id==='Level'?Math.min(...all):0,hi=Math.max(...all);
-  const card=d=>{const vs=d.idx.map(i=>M[m.key][i]),a=m.id==='Temperature'?mean(vs):m.id==='Level'?mx(vs):mx(vs),b=m.id==='Level'?mn(vs):m.id==='Temperature'?null:mn(vs);
-    const dirI=d.idx.reduce((x,i)=>M.wave_height[i]>M.wave_height[x]?i:x,d.idx[0]);const gr=m.id==='Waves'?arrow(M.wave_direction[dirI],C.blue,40):glyph(m.g,m.c,40);
-    const bottom=m.id==='Waves'?`${_t('smer')} ${cardinal(M.wave_direction[dirI])} · ${_t('perióda')} ${num(mx(d.idx.map(i=>M.wave_period[i])),1)} s`:m.id==='Level'?`${_t('min')} ${num(b,2)} m`:m.id==='Temperature'?`${num(mn(vs),1)} – ${num(mx(vs),1)} ${uT()}`:`${_t('min')} ${num(b,1)} s`;
-    return `<button class="card fcard${d.start===S.sday?' on':''}" data-sd="${d.start}"><div class="fcTitle"><span><b>${dayName(d.start+43200,S.now)}</b> <small>· ${dmy(d.start+43200)}</small></span>${d.idx.length<24?_t('<span class="inc" data-tip="Neúplné údaje">•</span>'):''}<svg width="20" height="20" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" stroke="${C.blue}" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
-     <div class="fcBody"><div class="fcText"><div class="fv" style="color:${m.c}"><b>${num(a,m.dec)}</b> ${m.unit}</div><div class="fscale"><i style="left:0;width:${Math.max(3,(a-lo)/((hi-lo)||1)*100)}%;background:${m.c}"></i></div><div class="fb">${bottom}</div></div><div class="fcG">${gr}</div></div></button>`};
-  $('content').innerHTML=`<div class="toolbar">${modeBtns(SMODES,m.id,'sm')}<h2>${m.label}</h2></div><div class="fcGrid"><div class="dayList">${days.map(card).join('')}</div><div class="card dayDetail" id="seaDetail"></div></div><div class="foot2">${_t('More: Open-Meteo Marine (Copernicus Marine, MeteoFrance). Modelové hodnoty, nie merania.')}</div>`;
-  document.querySelectorAll('[data-sm]').forEach(b=>b.onclick=()=>{S.smode=b.dataset.sm;renderSea()});document.querySelectorAll('[data-sd]').forEach(b=>b.onclick=()=>{S.sday=+b.dataset.sd;renderSea()});
-  const k=days.findIndex(d=>d.start===S.sday),d=days[k];
-  const ext=new Set();for(let i=1;i<M.time.length-1;i++){const v=M.sea_level_height_msl[i];if(v>M.sea_level_height_msl[i-1]&&v>=M.sea_level_height_msl[i+1])ext.add(i);if(v<M.sea_level_height_msl[i-1]&&v<=M.sea_level_height_msl[i+1])ext.add(-i)}
-  const rows=[{icon:c=>glyph('SeaTemp',c,22),label:_t('Teplota mora · ')+uT(),vals:M.sea_surface_temperature,color:()=>'#FFB74D',fmt:(i,ch)=>ok(M.sea_surface_temperature[i])?num(M.sea_surface_temperature[i],1)+(ch?' '+uT():''):null,minSpan:1},
-    {icon:c=>glyph('Wave',c,22),label:_t('Výška vĺn · m'),zero:true,vals:M.wave_height,color:()=>C.blue,fmt:(i,ch)=>ok(M.wave_height[i])?num(M.wave_height[i],1)+(ch?' m':''):null},
-    {icon:c=>arrow(225,c,22),label:_t('Smer vĺn · šípka ukazuje, kam sa vlny šíria'),kind:'dir',vals:M.wave_direction,color:()=>C.green,fmt:(i,ch)=>ok(M.wave_direction[i])?(ch?Math.round(M.wave_direction[i])+'° '+cardinal(M.wave_direction[i]):''):null},
-    {icon:c=>glyph('SeaPeriod',c,22),label:_t('Perióda vĺn · s'),zero:true,vals:M.wave_period,color:()=>'#66D17A',fmt:(i,ch)=>ok(M.wave_period[i])?num(M.wave_period[i],1)+(ch?' s':''):null},
-    {icon:c=>glyph('SeaLevel',c,22),label:_t('Hladina mora voči MSL · m; ▲ maximum, ▼ minimum modelu'),vals:M.sea_level_height_msl,color:()=>'#BA9EDB',fmt:(i,ch)=>ok(M.sea_level_height_msl[i])?(ch?num(M.sea_level_height_msl[i],2)+' m':ext.has(i)?'▲'+num(M.sea_level_height_msl[i],2):ext.has(-i)?'▼'+num(M.sea_level_height_msl[i],2):''):null,minSpan:.3}];
-  $('seaDetail').innerHTML=`<div class="ddHead"><button class="iconBtn" id="sdPrev" ${k?'':'disabled'}>${nav('Back',20)}</button><span><b>${dayName(d.start+43200,S.now)}</b> <small>· ${dmy(d.start+43200)}</small></span><button class="iconBtn flip" id="sdNext" ${k<days.length-1?'':'disabled'}>${nav('Back',20)}</button><span class="mutedSmall grow">${_t('Prejdi myšou nad graf pre hodnoty')}</span></div><div id="seaMg"></div>`;
-  $('sdPrev').onclick=()=>{S.sday=days[k-1].start;renderSea()};$('sdNext').onclick=()=>{S.sday=days[k+1].start;renderSea()};
-  meteogram($('seaMg'),{times:M.time,day:d,now:S.now,rows,isDay:i=>{const j=hourIndex(P.h.time,M.time[i]);return P.h.is_day[j]===1},rowH:62})}
+// ---------- SEA (MarineScreen.kt and MarineOverview.kt, Android 1.5.0) ----------
+// Charts like the Charts screen: one chart per selected quantity, up to three custom charts, the sea data switch and Now.
+const SEA_RISE='#4FC3F7',SEA_FALL='#FFA45B';
+const SM={Temperature:{key:'sea_surface_temperature',label:_t('Teplota mora'),color:'#FFB74D',g:'SeaTemp',tip:_t('Modelová teplota povrchovej vrstvy mora.')},
+  Level:{key:'sea_level_height_msl',label:_t('Hladina mora'),color:'#BA9EDB',g:'SeaLevel',tip:_t('Modelová hladina voči strednej hladine mora (MSL).')},
+  Waves:{key:'wave_height',label:_t('Výška vĺn'),color:SEA_RISE,g:'Wave',tip:_t('Významná výška vĺn; šípky ukazujú, kam sa vlny šíria.')},
+  Period:{key:'wave_period',label:_t('Perióda vĺn'),color:'#66D17A',g:'SeaPeriod',tip:_t('Časový interval medzi vlnami v sekundách.')}};
+const seaUnit=id=>id==='Temperature'?uT():id==='Period'?'s':'m';
+const SEA_BANDS={
+  Temperature:[[10,'#4FC3F7',_t('Studená'),_t('menej ako 10 °C')],[18,'#4D8D7C',_t('Chladná'),_t('10 – 18 °C')],[24,'#66D17A',_t('Príjemná'),_t('18 – 24 °C')],[28,'#FFB74D',_t('Teplá'),_t('24 – 28 °C')],[1e9,'#FF6B6B',_t('Veľmi teplá'),_t('28 °C a viac')]],
+  Waves:[[.5,'#66D17A',_t('Pokojné'),_t('menej ako 0,5 m')],[1.25,'#B5D46A',_t('Mierne'),_t('0,5 – 1,25 m')],[2.5,'#FFD166',_t('Rozbúrené'),_t('1,25 – 2,5 m')],[4,'#FB8C00',_t('Silne rozbúrené'),_t('2,5 – 4 m')],[1e9,'#E53935',_t('Vysoké'),_t('4 m a viac')]],
+  Period:[[6,'#8FD3F4',_t('Krátka'),_t('menej ako 6 s, vlny od miestneho vetra')],[10,'#4FC3F7',_t('Stredná'),_t('6 – 10 s, zmiešané vlnenie')],[1e9,'#7C6FCD',_t('Dlhá'),_t('10 s a viac, vlny z diaľky')]],
+  Level:[[0,SEA_RISE,_t('Stúpa'),_t('hladina v ďalšej hodine stúpne')],[0,'#BA9EDB',_t('Stabilná'),_t('zmena do 1 cm voči strednej hladine mora')],[0,SEA_FALL,_t('Klesá'),_t('hladina v ďalšej hodine klesne')]]};
+function seaBand(id,raw,next){if(!ok(raw))return null;if(id==='Level'){if(!ok(next))return null;return SEA_BANDS.Level[next-raw>.01?0:raw-next>.01?2:1]}return SEA_BANDS[id].find(b=>raw<b[0])}
+const travel=from=>ok(from)&&from>=0&&from<=360?(from+180)%360:NaN; // waves: the direction they travel to
+// sea level extremes (marineExtremes): a plateau within 1 cm counts as one point
+function seaExtremes(v){const out=[];let i=1;while(i<v.length-1){const c=v[i];if(!ok(c)){i++;continue}let e=i;while(e+1<v.length&&ok(v[e+1])&&Math.abs(v[e+1]-c)<=.01)e++;
+  const b=v[i-1],a=v[e+1];if(ok(b)&&ok(a)){const hi=c-b>.01&&c-a>.01,lo=b-c>.01&&a-c>.01;if(hi||lo)out.push([(i+e)>>1,hi])}i=e+1}return out}
+Object.assign(HELP,Object.fromEntries(Object.keys(SM).map(id=>['sea'+id,()=>[SM[id].label,htext(SM[id].tip)+SEA_BANDS[id].map(b=>hrow(b[1],b[2],b[3])).join('')+htext(_t('Hodnoty sú modelované, nie merané. Nie sú určené na navigáciu ani na rozhodnutia o bezpečnosti.'))]])));
+/** Sea tiles of the Now screen: only for a relevant sea point and while the current hour is in the data. */
+function seaTiles(){const M=P.seaH;if(!M||!P.seaRelevant)return[];const i=M.time.findLastIndex(t=>t<=S.now);if(i<0||S.now-M.time[i]>=3600)return[];
+  return Object.keys(SM).map(id=>{const m=SM[id],raw=M[m.key][i],next=M.time[i+1]-M.time[i]===3600?M[m.key][i+1]:NaN,band=seaBand(id,id==='Temperature'?P.seaC[i]:raw,id==='Temperature'?P.seaC[i+1]:next);
+    const col=!ok(raw)?C.grey:id==='Level'?(band?band[1]:m.color):band?band[1]:C.grey,b=travel(M.wave_direction[i]);
+    let subt;if(!ok(raw))subt=_t('Údaj nedostupný');else if(id==='Temperature'){const ds=M.time.map((t,k)=>dayStart(t)===dayStart(S.now)?M[m.key][k]:null).filter(ok);subt=ds.length?num(Math.min(...ds),1)+'–'+num(Math.max(...ds),1)+_t('° dnes'):''}
+    else if(id==='Level')subt=_t('MSL · ')+(!ok(next)?_t('Trend nedostupný'):next-raw>.01?_t('Stúpa'):raw-next>.01?_t('Klesá'):_t('Stabilná'));else if(id==='Waves')subt=ok(b)?_t('Smer na ')+cardinal(b)+' · '+Math.round(b)%360+'°':_t('Smer nedostupný');else subt=_t('Modelová hodina');
+    const g=id==='Temperature'?glyph('SeaTemp',col,44):id==='Level'?glyph(!ok(next)||!ok(raw)||Math.abs(next-raw)<=.01?'Wave':next>raw?'SeaLevel':'SeaLevelDown',col,44):id==='Waves'?(ok(b)?arrow(M.wave_direction[i],col,44):glyph('Wave',col,44)):glyph('SeaPeriod',col,44);
+    return tile({title:m.label,dot:col,tip:band?band[2]:_t('Údaj nedostupný'),help:'sea'+id,open:'sea:'+id,body:vu(num(raw,1),seaUnit(id))+sub(subt),g})})}
+function seaSave(){saveUi()}
+function renderSea(){const M=P.seaH,G=cursorGroup('sea'),on=!!APP.state.marine_enabled;
+  const btns=Object.keys(SM).map(id=>`<button class="mode${S.seaShow.has(id)?' on':''}" data-sm="${id}" data-tip="${esc(SM[id].label)}" aria-label="${esc(SM[id].label)}">${glyph(SM[id].g,S.seaShow.has(id)?'#101F39':C.text,22)}</button>`).join('');
+  let body='';
+  if(!on)body=`<div class="empty">${_t('Zapni morské údaje pre zvolenú lokalitu. Pri vypnutí sa Marine API nenačítava.')}</div>`;
+  else if(APP.payload&&APP.payload.marine_error&&!M)body=`<div class="empty">${_t('Načítanie zlyhalo: ')}${esc(APP.payload.marine_error)}</div>`;
+  else if(!M||!P.seaRelevant)body=`<div class="empty">${_t('Pre túto lokalitu nie sú dostupné použiteľné morské údaje do 30 km. Vyber pobrežnú alebo morskú lokalitu.')}</div>`;
+  const graphs=on&&M&&P.seaRelevant?[...Object.keys(SM).filter(id=>S.seaShow.has(id)).map(id=>({id,title:SM[id].label,metrics:[id]})),...S.seaCustom.filter(g=>g.visible!==false).map(g=>({id:'c'+g.id,title:g.title,metrics:g.metrics}))]:[];
+  if(on&&M&&P.seaRelevant&&!graphs.length)body=`<div class="empty small">${_t('Vyber aspoň jeden graf.')}</div>`;
+  $('content').innerHTML=`<div class="toolbar">${btns}<button class="pill" id="seaCustomBtn">${nav('Settings',18)} ${_t('Vlastné')} (${S.seaCustom.length}/3)</button><span class="grow"></span><span class="mutedSmall">${_t('Morské údaje')}</span>${segs([['0',_t('Vypnuté')],['1',_t('Zapnuté')]],on?'1':'0','sen')}${nowBtn('seaNow',G.pin==null)}</div>
+   ${body}<div class="chartGrid">${graphs.map(g=>`<div class="card chart"><div class="chHead"><b>${esc(g.title)}</b><div class="legend" id="lg_s${g.id}"></div></div><div class="chBox" id="ch_s${g.id}"></div>${info(g.metrics.map(m=>SM[m].tip).join(' '),'seaChart_'+g.id)}</div>`).join('')}</div>
+   <div class="foot2">${_t('More: Open-Meteo Marine (Copernicus Marine, MeteoFrance). Modelové hodnoty, nie merania; nie sú určené na navigáciu.')}${M&&ok(P.seaDist)?' '+_t('Morský bod modelu je vzdialený')+' '+num(P.seaDist,P.seaDist<10?1:0)+' km.':''}</div>`;
+  document.querySelectorAll('[data-sm]').forEach(b=>b.onclick=()=>{const id=b.dataset.sm;S.seaShow.has(id)?S.seaShow.delete(id):S.seaShow.add(id);seaSave();renderSea()});
+  document.querySelectorAll('[data-sen]').forEach(b=>b.onclick=()=>{const v=b.dataset.sen==='1';if(v===on)return;APP.state.marine_enabled=v;setSetting('marine_enabled',v?'true':'false');if(!v){P.seaH=null}renderSea()});
+  $('seaNow').onclick=()=>{setCursor('sea',G.pin==null?S.now:null,'pin');$('seaNow').classList.toggle('dim',G.pin==null)};
+  $('seaCustomBtn').onclick=()=>customDialog({list:S.seaCustom,cat:Object.fromEntries(Object.entries(SM).map(([k,v])=>[k,[v.label,v.color]])),title:_t('Vlastné morské grafy'),intro:_t('Najviac tri grafy, každý s jednou až štyrmi veličinami.'),edit:_t('Upraviť morský graf'),def:_t('Môj morský graf'),first:'Temperature',rerender:renderSea});
+  if(!graphs.length)return;
+  const start=dayStart(M.time.find(t=>t>=dayStart(S.now))??M.time[0]),end=M.time[M.time.length-1]+3600,ext=seaExtremes(M.sea_level_height_msl);
+  graphs.forEach(g=>{const hasLevel=g.metrics.includes('Level');
+    HELP['seaChart_'+g.id]=()=>[g.title,g.metrics.map(m=>hrow(SM[m].color,SM[m].label+' · '+seaUnit(m),SM[m].tip)).join('')+(hasLevel?`<div class="hrow"><svg width="12" height="12"><path d="M6 1l5 9H1z" fill="${SEA_RISE}"/></svg><div><b>${_t('Modelové maximum')}</b></div></div><div class="hrow"><svg width="12" height="12"><path d="M6 11L1 2h10z" fill="${SEA_FALL}"/></svg><div><b>${_t('Modelové minimum')}</b></div></div>`+htext(_t('Kliknutím na položku legendy ju v grafe skryješ alebo zobrazíš.')):'')+
+      htext(_t('Hodnoty sú modelované, nie merané. Nie sú určené na navigáciu ani na rozhodnutia o bezpečnosti.'))+htext(_t('Prejdi myšou nad graf pre hodnoty vo všetkých grafoch naraz; kliknutím kurzor ukotvíš, tlačidlo Teraz ho presunie na aktuálny čas.'))];
+    const metrics=g.metrics.map(id=>{const m=SM[id];return{id,label:m.label,vals:id==='Temperature'?M.sea_surface_temperature:M[m.key],color:m.color,axis:seaUnit(id),unit:seaUnit(id),dec:id==='Level'?2:1,
+      marks:id==='Level'?ext.filter(([,hi])=>!(hi?S.seaHide.has('max'):S.seaHide.has('min'))):null}});
+    const zeroAxes=Object.fromEntries([...new Set(metrics.map(m=>m.axis))].map(a=>[a,{zero:g.metrics.filter(id=>seaUnit(id)===a).every(id=>id==='Waves'||id==='Period')}]));
+    const el=$('ch_s'+g.id);
+    timeChart(el,{title:g.title,times:M.time,start,end,now:S.now,metrics,axes:zeroAxes,isDay:i=>{const j=hourIndex(P.h.time,M.time[i]);return P.h.is_day[j]===1},
+      windDir:g.metrics.includes('Waves')?M.wave_direction:null,dirColor:SEA_FALL,group:'sea',legendEl:$('lg_s'+g.id),onPin:()=>$('seaNow').classList.toggle('dim',cursorGroup('sea').pin==null)});
+    if(hasLevel){const lg=$('lg_s'+g.id);lg.insertAdjacentHTML('beforeend',[['max',SEA_RISE,'M5 1l4 7H1z',_t('Modelové maximum')],['min',SEA_FALL,'M5 8L1 1h8z',_t('Modelové minimum')]].map(([k,c,d,l])=>`<button class="lg${S.seaHide.has(k)?' off':''}" data-ex="${k}"><svg width="10" height="9"><path d="${d}" fill="${c}"/></svg><span style="color:${c}">${l}</span></button>`).join(''));
+      lg.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{const k=b.dataset.ex;S.seaHide.has(k)?S.seaHide.delete(k):S.seaHide.add(k);seaSave();renderSea()})}})}
 
