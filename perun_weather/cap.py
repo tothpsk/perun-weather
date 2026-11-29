@@ -969,8 +969,22 @@ def libre_alerts(lat, lon, budget: CapBudget):
 
 
 # ---------- all sources of a place ----------
+def alert_refs(a) -> list[str]:
+    """Stable references of a warning (AlertNames.kt alertRefs): every CAP key it was joined from, otherwise
+    its name, level and source entry."""
+    keys = set(a.get("joined") or set()) | ({a["key"]} if a["key"] else set())
+    if keys:
+        return sorted("|".join(k) for k in keys)
+    event = a["texts"][0]["event"] if a["texts"] else ""
+    return ["~" + event + "|" + a["level"] + "|" + (a["sources"][0]["sourceId"] if a["sources"] else "")]
+
+
 def _public(a):
-    return {"key": "|".join(a["key"]) if a["key"] else None, "refs": sorted("|".join(k) for k in (a.get("joined") or set())),
+    refs = alert_refs(a)
+    main = "|".join(a["key"]) if a["key"] else refs[0]
+    return {"key": "|".join(a["key"]) if a["key"] else None, "refs": [main] + [r for r in refs if r != main],
+            "supersedes": sorted("|".join(k) for k in a["supersedes"]),
+            "legacy": sorted(k[1] for k in (set(a.get("joined") or set()) | ({a["key"]} if a["key"] else set()))),
             "hazards": a["hazards"], "hazardBasis": a["hazardBasis"], "level": a["level"], "levelBasis": a["levelBasis"],
             "start": a["start"], "end": a["end"], "sent": a["sent"], "issuer": a["issuer"], "web": a["web"],
             "texts": a["texts"], "sources": a["sources"], "looseMatch": a["looseMatch"]}

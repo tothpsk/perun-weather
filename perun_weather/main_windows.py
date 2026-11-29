@@ -7,14 +7,14 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QDesktopServices
+from PySide6.QtCore import QByteArray, QObject, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow
+from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QSystemTrayIcon
 
-from . import alerts, cap
+from . import alerts, cap, notify
 from . import api
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
 from . import __version__
@@ -137,6 +137,10 @@ class Bridge(QObject):
     def sources(self, index, value):
         self.app.handle_action({"action": "sources", "index": index, "value": value})
 
+    @Slot()
+    def notify_test(self):
+        self.app.handle_action({"action": "notify_test"})
+
     @Slot(str, str)
     def setting(self, key, value):
         self.app.handle_action(
@@ -149,6 +153,7 @@ class App(QObject):
 
     search_results_ready = Signal(str)
     refresh_finished = Signal(object, object, int)
+    notifications_ready = Signal(object, object)
     model_fallback = Signal(str, str, int)
 
     def __init__(self):
@@ -187,6 +192,50 @@ class App(QObject):
         self.search_results_ready.connect(self._render_search_results)
         self.refresh_finished.connect(self._finish_refresh)
         self.model_fallback.connect(self._fallback_to_best_match)
+        self.notifications_ready.connect(self._send_notifications)
+        self.tray = None
+        self.last_notified_place = ""
+
+    def _check_notifications(self, payload):
+        """Announce new warnings (notify.py) from the refresh thread; they are shown on the Qt thread."""
+        try:
+            show, gone = notify.check_places(self.settings, payload, "en" if self.settings.lang == "en" else "sk")
+        except Exception as exc:  # noqa: BLE001 - notifications never break a refresh
+            print(f"[Perun Weather] notifications: {exc}")
+            return
+        if show:
+            self.notifications_ready.emit(show, gone)
+
+    def _ensure_tray(self):
+        """Windows shows notifications through the icon in the notification area."""
+        if self.tray is None and QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray = QSystemTrayIcon(self.window.windowIcon() if not self.window.windowIcon().isNull() else self.qt_app.windowIcon(), self.window)
+            self.tray.setToolTip("Perun Weather")
+            self.tray.messageClicked.connect(self._open_notified_alerts)
+            self.tray.activated.connect(lambda *_: (self.window.showNormal(), self.window.activateWindow()))
+            self.tray.show()
+        return self.tray
+
+    def _send_notifications(self, show, gone):
+        tray = self._ensure_tray()
+        if tray is None:
+            return
+        for m in show:
+            pix = QPixmap()
+            pix.loadFromData(QByteArray(notify.hazard_svg(m["hazard"], m["level"], 96)), "SVG")
+            icon = QIcon(pix) if not pix.isNull() else QSystemTrayIcon.MessageIcon.Information
+            self.last_notified_place = m.get("place", "")
+            tray.showMessage(m["title"], m["body"], icon, 15000)
+
+    def _open_notified_alerts(self):
+        self.window.showNormal()
+        self.window.activateWindow()
+        key = self.last_notified_place
+        for i, loc in enumerate(self.settings.locations):
+            if key and notify.place_key(loc) == key and i != self.settings.selected:
+                self.handle_action({"action": "select", "index": i})
+                break
+        self.call_js("AL.sel=null;go('alerts')")
 
     def start(self):
         self.window.show()
@@ -298,6 +347,9 @@ class App(QObject):
 
             if action == "refresh":
                 refresh_needed = True
+
+            elif action == "notify_test":
+                self._send_notifications([notify.test_message("en" if self.settings.lang == "en" else "sk")], [])
 
             elif action == "select":
                 self.settings.selected = int(message["index"])
@@ -445,6 +497,13 @@ class App(QObject):
                     refresh_needed = True
                 elif key == "radar_enabled":
                     self.settings.radar_enabled = value == "true"
+                elif key == "notifications":
+                    try:
+                        raw = json.loads(value or "{}")
+                    except ValueError:
+                        raw = None
+                    if isinstance(raw, dict):
+                        self.settings.notifications = notify.settings_of(raw)
                 elif key == "ui":
                     try:
                         ui = json.loads(value or "{}")
@@ -544,6 +603,8 @@ class App(QObject):
             "gas_unit": self.settings.gas_unit,
             "envelope_lower": self.settings.envelope_lower,
             "envelope_upper": self.settings.envelope_upper,
+            "notifications": notify.settings_of(self.settings.notifications),
+            "location_keys": [notify.place_key(loc) for loc in self.settings.locations],
         }
 
         self.call_js(
@@ -646,6 +707,7 @@ class App(QObject):
 
             save_cache(location, payload)
             self.refresh_finished.emit(payload, None, generation)
+            self._check_notifications(payload)
 
         except api.NoModelData:
             if model != "best_match":

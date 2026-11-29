@@ -15,7 +15,7 @@ gi.require_version("WebKit", "6.0")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
-from . import api, cap
+from . import api, cap, notify
 from . import alerts
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, save, load_cache, save_cache
 from . import __version__
@@ -84,6 +84,51 @@ class App(Adw.Application):
         self.timer_id = None
         self.refresh_generation = 0
         self.refresh_pending = False
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        # A click on an alert notification opens the Alerts screen of its place.
+        action = Gio.SimpleAction.new("open-alerts", GLib.VariantType.new("s"))
+        action.connect("activate", self._on_open_alerts)
+        self.add_action(action)
+
+    def _on_open_alerts(self, _action, param):
+        key = param.get_string() if param else ""
+        self.activate()
+        for i, loc in enumerate(self.settings.locations):
+            if key and notify.place_key(loc) == key and i != self.settings.selected:
+                self.settings.selected = i
+                save(self.settings)
+                self.push_locations()
+                self.redraw_from_cache()
+                self.refresh()
+                break
+        self.call_js("AL.sel=null;go('alerts')")
+
+    def _check_notifications(self, payload):
+        """Announce new warnings (notify.py) from the refresh thread; the notifications are sent on the main loop."""
+        try:
+            show, gone = notify.check_places(self.settings, payload, "en" if self.settings.lang == "en" else "sk")
+        except Exception as exc:  # noqa: BLE001 - notifications never break a refresh
+            print(f"[Perun Weather] notifications: {exc}")
+            return
+        if show or gone:
+            GLib.idle_add(self._send_notifications, show, gone)
+
+    def _send_notifications(self, show, gone):
+        for i in gone:
+            self.withdraw_notification(i)
+        for m in show:
+            n = Gio.Notification.new(m["title"])
+            n.set_body(m["body"])
+            try:
+                n.set_icon(Gio.BytesIcon.new(GLib.Bytes.new(notify.hazard_svg(m["hazard"], m["level"]))))
+            except Exception:  # noqa: BLE001 - the app icon is used instead
+                pass
+            n.set_priority(Gio.NotificationPriority.HIGH if m["level"] in ("orange", "red") else Gio.NotificationPriority.NORMAL)
+            n.set_default_action_and_target("app.open-alerts", GLib.Variant.new_string(m.get("place", "")))
+            self.send_notification(m["id"], n)
+        return False
 
     def do_activate(self):
         if self.props.active_window:
@@ -278,6 +323,9 @@ class App(Adw.Application):
             if action == "refresh":
                 refresh_needed = True
 
+            elif action == "notify_test":
+                self._send_notifications([notify.test_message("en" if self.settings.lang == "en" else "sk")], [])
+
             elif action == "select":
                 self.settings.selected = int(message["index"])
                 self.settings.selected = max(0, min(self.settings.selected, len(self.settings.locations) - 1))
@@ -388,6 +436,13 @@ class App(Adw.Application):
                     refresh_needed = True
                 elif key == "radar_enabled":
                     self.settings.radar_enabled = value == "true"
+                elif key == "notifications":
+                    try:
+                        raw = json.loads(value or "{}")
+                    except ValueError:
+                        raw = None
+                    if isinstance(raw, dict):
+                        self.settings.notifications = notify.settings_of(raw)
                 elif key == "ui":
                     try:
                         ui = json.loads(value or "{}")
@@ -472,6 +527,8 @@ class App(Adw.Application):
             "gas_unit": self.settings.gas_unit,
             "envelope_lower": self.settings.envelope_lower,
             "envelope_upper": self.settings.envelope_upper,
+            "notifications": notify.settings_of(self.settings.notifications),
+            "location_keys": [notify.place_key(loc) for loc in self.settings.locations],
         }
         self.call_js("setAppState(" + json.dumps(payload, ensure_ascii=False) + ")")
 
@@ -554,6 +611,7 @@ class App(Adw.Application):
             payload["official"] = official
             save_cache(location, payload)
             GLib.idle_add(self._finish_refresh, payload, None, generation)
+            self._check_notifications(payload)
 
         except api.NoModelData:
             if model != "best_match":

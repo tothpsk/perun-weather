@@ -10,7 +10,7 @@ function native(a,p={}){const b=window.qtBridge;
   if(b){switch(a){case'refresh':return b.refresh();case'select':return b.select(Number(p.index));case'delete':return b.delete(Number(p.index));
     case'reorder':return b.reorder(typeof p.order==='string'?p.order:JSON.stringify(p.order||[]));case'add':return b.add(String(p.query||''));
     case'add_confirm':return b.add_confirm(typeof p.location==='string'?p.location:JSON.stringify(p.location||{}));
-    case'setting':return b.setting(String(p.key||''),String(p.value??''));case'open_url':return b.open_url(String(p.url||''));case'sources':return b.sources(Number(p.index),String(p.value||'{}'));case'backup_export':return b.backup_export();case'backup_open':return b.backup_open();case'backup_apply':return b.backup_apply(String(p.mode||''));default:return console.warn('Unknown native action:',a)}}
+    case'setting':return b.setting(String(p.key||''),String(p.value??''));case'open_url':return b.open_url(String(p.url||''));case'sources':return b.sources(Number(p.index),String(p.value||'{}'));case'backup_export':return b.backup_export();case'backup_open':return b.backup_open();case'backup_apply':return b.backup_apply(String(p.mode||''));case'notify_test':return b.notify_test();default:return console.warn('Unknown native action:',a)}}
   const q=new URLSearchParams(p).toString();window.location.href='perunweather://'+a+(q?'?'+q:'')}
 const setSetting=(k,v)=>native('setting',{key:k,value:String(v)});
 
@@ -103,10 +103,35 @@ const refLabel=m=>m<=0?_t('Nikdy'):m<60?m+' min':m/60+' h';
 const chips=(attr,opts,cur)=>`<div class="seg">${opts.map(([v,l])=>`<button class="${String(v)===String(cur)?'on':''}" data-${attr}="${v}">${l}</button>`).join('')}</div>`;
 const setInfo=(key,title,text)=>{HELP[key]=[title,htext(text)];return info(text,key)};
 const sgroup=(label,body,inf='')=>`<div class="sgroup"><div class="sgHead"><span>${label}</span>${inf}</div>${body}</div>`;
+// ---------- notifications (Android Notifications.kt; on the desktop they come while the app runs) ----------
+const NT_DEF={enabled:false,alerts:true,alertLevel:'yellow',alertScope:'active',alertLocations:[]};
+const ntGet=()=>({...NT_DEF,...(APP.state.notifications||{})});
+function ntSet(ch){const n={...ntGet(),...ch};APP.state.notifications=n;setSetting('notifications',JSON.stringify(n));renderSettings()}
+function ntSummary(){const n=ntGet();if(!n.enabled)return _t('Vypnuté');if(!n.alerts)return _t('Zapnuté · nič nie je vybrané');
+  return _t('Výstrahy')+' · '+({yellow:_t('Žltá a vyššie'),orange:_t('Oranžová a vyššie'),red:_t('Iba červená')}[n.alertLevel])}
+function ntPage(head){const n=ntGet(),s=APP.state,keys=s.location_keys||[];
+  const tg=(k,label,help,on)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" class="toggle" data-nt="${k}"${on?' checked':''}></label>`;
+  const places=n.alertScope==='custom'?`<div class="ntPlaces">${(s.locations||[]).map((l,i)=>`<label class="ntPlace"><input type="checkbox" data-ntloc="${esc(keys[i]||'')}"${n.alertLocations.includes(keys[i])?' checked':''}> ${esc(l.name)}</label>`).join('')}</div>`:'';
+  const bg=s.refresh_minutes>0?_t('Výstrahy sa vyhodnocujú pri každom obnovení, teraz každých ')+refLabel(s.refresh_minutes)+_t(', kým je aplikácia spustená.')
+    :_t('Obnovovanie je vypnuté, výstrahy sa vyhodnotia len pri spustení aplikácie, výbere lokality a ručnom obnovení.');
+  return head+`<div class="card">${tg('enabled',_t('Notifikácie'),_t('Upozornenia systému na nové výstrahy.'),n.enabled)}
+    <div class="ts ntNote">${bg}</div>
+    ${n.enabled?`${tg('alerts',_t('Výstrahy'),_t('Oznámi novú výstrahu raz, aj keď prišla z viacerých zdrojov. Aktualizáciu oznámi len pri vyššom stupni.'),n.alerts)}
+    ${n.alerts?sgroup(_t('Minimálna úroveň'),chips('ntlv',[['yellow',_t('Žltá a vyššie')],['orange',_t('Oranžová a vyššie')],['red',_t('Iba červená')]],n.alertLevel))
+      +sgroup(_t('Lokality'),chips('ntsc',[['active',_t('Aktívna')],['all',_t('Všetky uložené')],['custom',_t('Vlastný výber')]],n.alertScope)+places,
+        setInfo('setNtScope',_t('Lokality'),_t('Výstrahy aktívnej lokality sa berú z práve načítanej predpovede. Ostatné lokality sa pri obnovení načítajú navyše, najviac raz za 15 minút.'))):''}
+    <div class="aboutBtns"><button class="pill" id="ntTest">${_t('Odoslať skúšobné upozornenie')}</button></div>`:''}</div>`}
+function hookNotifications(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(f);
+  q('[data-nt]',c=>c.onchange=()=>ntSet({[c.dataset.nt]:c.checked}));
+  q('[data-ntlv]',b=>b.onclick=()=>ntSet({alertLevel:b.dataset.ntlv}));
+  q('[data-ntsc]',b=>b.onclick=()=>ntSet({alertScope:b.dataset.ntsc}));
+  q('[data-ntloc]',c=>c.onchange=()=>{const set=new Set(ntGet().alertLocations);c.checked?set.add(c.dataset.ntloc):set.delete(c.dataset.ntloc);ntSet({alertLocations:[...set]})});
+  const t=$('ntTest');if(t)t.onclick=()=>native('notify_test')}
 function setPages(){const s=APP.state,uiS=s.ui||{};
   const tilesOn=tileDefaults().filter(tileOn).length;
   return[
   ['refresh',_t('Obnovovanie'),'SetBackground',(s.refresh_minutes>0?refLabel(s.refresh_minutes):_t('Nikdy'))+_t(' · kým je aplikácia otvorená')],
+  ['notifications',_t('Notifikácie'),'SetNotifications',ntSummary()],
   ['language',_t('Jazyk'),'SetLanguage',LANG==='en'?'English':'Slovenčina'],
   ['units',_t('Jednotky a kvalita ovzdušia'),'SetUnits',`${uT()} · ${uW()} · ${uP()} · ${_t('AQI detailu: ')}${s.aqi_scale==='us'?'US AQI':'EU AQI'}`],
   ['tiles',_t('Dlaždice'),'SetOverview',tilesOn+_t(' z ')+tileDefaults().length+_t(' zapnutých')],
@@ -124,6 +149,7 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head=`<h2
   const sw=(k,label,help)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" class="toggle" data-set="${k}"${s[k]?' checked':''}></label>`;
   if(id==='refresh')return head+`<div class="card">${sgroup(_t('Interval obnovovania'),chips('refm',REFRESH.map(m=>[m,refLabel(m)]),s.refresh_minutes>0?s.refresh_minutes:0),setInfo('setRefresh',_t('Interval obnovovania'),_t('Údaje sa obnovujú, kým je aplikácia otvorená. Pri spustení a pri výbere lokality sa načítajú vždy. Na rozdiel od Androidu nebeží obnovovanie na pozadí po zatvorení okna.')))}
     ${sgroup(_t('Stav'),`<div class="ts">${esc(APP.status||_t('Zatiaľ žiadna aktualizácia.'))}</div><button class="pill" id="setRefreshNow">${_t('Obnoviť teraz')}</button>`)}</div>`;
+  if(id==='notifications')return ntPage(head);
   if(id==='language')return head+`<div class="card">${sgroup(_t('Jazyk rozhrania'),chips('lang',[['sk','Slovenčina'],['en','English']],LANG),setInfo('setLang',_t('Jazyk'),_t('Po zmene sa okno znovu načíta. Texty výstrah sa neprekladajú; zobrazia sa v jazyku vydavateľa.')))}</div>`;
   if(id==='units')return head+`<div class="card">${sgroup(_t('Teplota'),chips('unit_temp',[['c','°C'],['f','°F']],s.unit_temp||'c'))}${sgroup(_t('Vietor'),chips('unit_wind',[['kmh','km/h'],['ms','m/s'],['mph','mph'],['kn','kn']],s.unit_wind||'kmh'))}
     ${sgroup(_t('Tlak'),chips('unit_pressure',[['hpa','hPa'],['mmhg','mmHg'],['inhg','inHg']],s.unit_pressure||'hpa'))}${sgroup(_t('Zrážky'),chips('unit_precip',[['mm',_t('mm / cm snehu')],['in',_t('palce')]],s.unit_precip||'mm'),setInfo('setUnits',_t('Jednotky'),_t('Hranice farieb a výstrah ostávajú rovnaké, mení sa len zobrazenie hodnôt.')))}
@@ -141,7 +167,7 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head=`<h2
     ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}
     ${sw('marine_enabled',_t('Morské údaje'),_t('Teplota mora, vlny a hladina pre pobrežné lokality.'))}</div>`;
   if(id==='backup')return head+`<div class="card"><div class="ts">${_t('Export uloží lokality a ich poradie, jednotky, zobrazenie a poradie dlaždíc, nastavenia grafov a vlastné grafy, morský panel a kvalitu ovzdušia do jedného súboru JSON v rovnakom formáte ako Android aplikácia. API kľúče sa neexportujú.')}</div>
-    <div class="ts">${_t('Zo zálohy z Androidu sa prevezmú nastavenia, ktoré majú zmysel na počítači. Ostatné (notifikácie, widgety, obnovovanie na pozadí, zdroje lokalít) sa uchovajú a pri ďalšom exporte sa zapíšu späť, takže súbor môže putovať medzi telefónom a počítačom bez straty.')}</div>
+    <div class="ts">${_t('Zo zálohy z Androidu sa prevezmú nastavenia, ktoré majú zmysel na počítači. Ostatné (pravidlá a prehľady notifikácií, widgety, obnovovanie na pozadí) sa uchovajú a pri ďalšom exporte sa zapíšu späť, takže súbor môže putovať medzi telefónom a počítačom bez straty.')}</div>
     <div class="aboutBtns"><button class="pill on" id="bkExport">${_t('Exportovať konfiguráciu')}</button><button class="pill" id="bkOpen">${_t('Obnoviť zo súboru…')}</button></div>
     <div class="ts bkMsg" id="bkMsg">${esc(APP.backupMsg||'')}</div></div>`;
   return head+`<div class="card"><div class="ts">${_t('Osobná aplikácia na počasie, výstrahy, kvalitu ovzdušia a peľ. Predpoveď je modelová a nenahrádza oficiálne výstrahy.')}</div>
@@ -149,7 +175,7 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head=`<h2
     <div><span>${_t('Zdrojový kód')}</span><a href="https://github.com/tothpsk/perun-weather">github.com/tothpsk/perun-weather</a></div></div>
     <div class="aboutBtns"><button class="pill" data-about="changelog">${_t('História zmien')}</button><button class="pill" data-about="lic">${_t('Licencie a zdroje dát')}</button><button class="pill" data-about="mit">${_t('Licencia MIT')}</button></div></div>`}
 function setUi(k,v){const u={...(APP.state.ui||{})};if(v==null)delete u[k];else u[k]=v;APP.state.ui=u;setSetting('ui',JSON.stringify(u))}
-function hookSettings(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(f),s=APP.state;
+function hookSettings(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(f),s=APP.state;hookNotifications();
   q('[data-about]',b=>b.onclick=()=>openAbout(b.dataset.about));
   q('[data-refm]',b=>b.onclick=()=>{s.refresh_minutes=+b.dataset.refm;s.auto=s.refresh_minutes>0;setSetting('refresh_minutes',b.dataset.refm);renderSettings()});
   const rn=$('setRefreshNow');if(rn)rn.onclick=()=>native('refresh');

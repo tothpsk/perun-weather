@@ -319,3 +319,4 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .pill[disabled]{opacity:.45;cursor:default}
 .chip{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--edge);color:var(--muted);font-size:13px}
 .chip.on{background:#4FC3F733;border-color:var(--blue);color:var(--text)}
+.ntNote{margin:4px 0 8px}.ntPlaces{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px}.ntPlace{display:flex;align-items:center;gap:6px;font-size:14px}
