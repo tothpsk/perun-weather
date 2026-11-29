@@ -9,7 +9,7 @@ const NaNv=v=>v==null||!Number.isFinite(v);
 const ok=v=>v!=null&&Number.isFinite(v);
 
 // ---------- numbers ----------
-const num=(v,d=0)=>{if(!ok(v))return'—';let s=Math.abs(v).toFixed(d);if(+s===0)return(0).toFixed(d).replace('.',DEC);return(v<0?'−':'')+s.replace('.',DEC)};
+const num=(v,d=0)=>{if(!ok(v))return'—';let s=Math.abs(v).toFixed(d);if(+s===0)return(0).toFixed(d).replace('.',DEC);return(v<0?'-':'')+s.replace('.',DEC)};
 // ---------- units (WeatherUnits.kt): data stay in °C, km/h, hPa, mm and cm; convert only for display ----------
 const UNITS={temp:'c',wind:'kmh',pres:'hpa',prec:'mm'};
 const W_DIV={kmh:1,ms:3.6,mph:1.609344,kn:1.852},W_SYM={kmh:'km/h',ms:'m/s',mph:'mph',kn:'kn'};

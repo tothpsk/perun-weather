@@ -17,7 +17,7 @@ function shell(){$('brand').innerHTML=LOGO(46);
   $('railMain').innerHTML=NAVS.map(([id,l,ic])=>`<button class="railBtn" data-v="${id}">${nav(ic)}<span>${l}</span></button>`).join('');
   $('railFoot').innerHTML=`<button class="railBtn" data-v="settings">${nav('Settings')}<span>${_t('Nastavenia')}</span></button>`;
   document.querySelectorAll('.railBtn').forEach(b=>b.onclick=()=>go(b.dataset.v));
-  $('helpClose').onclick=()=>$('help').close();$('help').addEventListener('click',e=>{if(e.target===$('help'))$('help').close()});
+  $('helpClose').onclick=()=>$('help').close();$('help').addEventListener('click',e=>{const d=$('help');if(e.target!==d||!e.clientX&&!e.clientY)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});
 }
 const lvN=l=>({red:3,orange:2,yellow:1}[l]||0);
 let mapInit=false;
@@ -53,7 +53,7 @@ Object.assign(HELP,{
  storms:[_t('Búrky v okolí'),htext(_t('Búrkové bunky z radaru LibreWXR a blesky do 100 km. Farba bunky zodpovedá najvyššej odrazivosti (farby radarovej mapy). Prerušovaná čiara ukazuje smer pohybu na pol hodiny, odhad príchodu platí pri nezmenenom pohybe. Bodkovaný kruh má polomer 8 km.'))+hrow('#FFE14D',_t('Blesk'),_t('za posledných 30 minút'))],
  summary:[_t('Súhrn dňa'),htext(_t('Najnižšia a najvyššia teplota, úhrn zrážok (alebo snehu), najsilnejší vietor a najvyšší UV index dnešného dňa. Vietor je farebný od 50 km/h, UV podľa stupnice WHO.'))],
  outlook:()=>{const m=OUTLOOK.find(o=>o.id===S.outlook);return[_t('Výhľad na 5 dní · ')+m.label,htext(m.info)+htext(_t('Graf pod dňami ukazuje hodinový priebeh. Prejdi myšou nad graf pre hodnoty; kliknutím kurzor ukotvíš.'))]},
- feels:[_t('Pocitová teplota'),htext(_t('Teplota, ktorú vnímame so zohľadnením vetra, vlhkosti a slnečného žiarenia. Farba bodky podľa teplotnej stupnice.'))],
+ feels:()=>feelsHelp(),
  next24:[_t('Najbližších 24 hodín'),htext(_t('Hodinová predpoveď: symbol počasia, teplota, zrážky a vietor. Dáždnik ukazuje pravdepodobnosť zrážok; šípka ukazuje, kam vietor fúka.'))],
 });
 
@@ -72,27 +72,37 @@ const OUTLOOK=[
  {id:'Cloud',label:_t('Oblačnosť'),dot:'#AEB4C0',info:_t('Priemerná hodinová oblačnosť dňa v percentách.')},
  {id:'Uv',label:'UV',dot:'#FFD166',info:_t('Najvyššia hodinová hodnota UV indexu dňa. Farba a stupeň podľa stupnice WHO.')},
  {id:'Air',label:_t('Kvalita ovzdušia'),dot:'#E8EAF0',info:_t('Najvyšší európsky AQI dňa, nie americký index.')}];
+// Feels-like help as in Android (FeelsHelp): current value on the temperature colour scale and the bands.
+const FEELS_B=[[-Infinity,-10,-15,'Mrazivo'],[-10,0,-5,'Veľmi chladno'],[0,10,5,'Chladno'],[10,18,14,'Sviežo'],[18,26,22,'Príjemne'],[26,32,29,'Teplo'],[32,Infinity,36,'Horúco']];
+const feelsBand=c=>ok(c)?FEELS_B.find(b=>c>=b[0]&&c<b[1]):null;
+const feelsSummary=c=>{const b=feelsBand(c);return b?deg(c)+' · '+_t(b[3]):_t('Údaj nedostupný')};
+function feelsHelp(){const i=hourIndex(P.h.time,S.now),fe=V('apparent_temperature',i),t=V('temperature_2m',i),b=feelsBand(fe),lo=-30,hi=45;
+  let body=htext(_t('Pocitová teplota zohľadňuje vietor, vlhkosť a slnečné žiarenie. Môže sa výrazne líšiť od teploty vzduchu.'));
+  if(b){const f=Math.max(0,Math.min(1,(fe-lo)/(hi-lo)))*100,grad=Array.from({length:31},(_,k)=>tempDotColor(lo+(hi-lo)*k/30)).join(',');
+    body+=`<div class="fNow" style="color:${tempDotColor(fe)}">${_t('Teraz: %1$s · %2$s').replace('%1$s',deg(fe)).replace('%2$s',_t(b[3]))}</div>`+(ok(t)?htext(_t('Teplota vzduchu: %1$s').replace('%1$s',deg(t))):'')+
+    `<div class="fScale"><div class="fBar" style="background:linear-gradient(90deg,${grad})"></div><div class="fMark" style="left:clamp(5px,${f}%,calc(100% - 5px))"></div></div><div class="fEnds"><span>${deg(lo)}</span><span>${deg(hi)}</span></div>`}
+  body+=htext(_t('Pásma sú orientačné a platia pre pocitovú teplotu.'))+FEELS_B.map(x=>hrow(tempDotColor(x[2]),_t(x[3]),x[0]===-Infinity?_t('pod %1$s').replace('%1$s',deg(x[1])):x[1]===Infinity?_t('%1$s a viac').replace('%1$s',deg(x[0])):_t('%1$s až %2$s').replace('%1$s',deg(x[0])).replace('%2$s',deg(x[1])))).join('');
+  return [_t('Pocitová teplota'),body]}
 function renderNow(){const h=P.h,i=hourIndex(h.time,S.now),day=daysOf(h.time,dayStart(S.now))[0],di=day.idx,isDay=h.is_day[i]===1;
   const t=V('temperature_2m',i),fe=V('apparent_temperature',i),code=V('weather_code',i);
   // hero
-  const hero=`<div class="hero"><div class="heroL"><div class="bigT">${deg(t)}</div><div class="cond">${CODE(code)}</div><div class="feels">${idot(tempDotColor(fe),_t('Pocitová teplota ')+deg(fe),'feels')}<span style="color:${tempDotColor(fe)}">${_t('Pocitovo')} ${deg(fe)}</span></div></div><div class="heroR">${sym(code,150,isDay,true)}</div></div>`;
+  const hero=`<div class="hero"><div class="heroL"><div class="bigT">${deg(t)}</div><div class="cond">${CODE(code)}</div><div class="feels">${idot(tempDotColor(fe),feelsSummary(fe),'feels')}<span style="color:${tempDotColor(fe)}">${_t('Pocitovo')} ${deg(fe)}</span></div></div><div class="heroR">${sym(code,150,isDay,true)}</div></div>`;
   // alerts
   const al=sortAlerts(P.alerts||[],S.now).sort((a,b)=>LEVEL_RANK[b.lv]-LEVEL_RANK[a.lv]),groups=groupAlerts(al);const chip=a=>{const [bg,bd]=ALERT_S[a.lv],c=lvInk(a.lv),when=a.start>S.now?_t('od ')+(dayStart(a.start)===dayStart(S.now)?'':dayName(a.start,S.now).toLowerCase()+' ')+hhmm(a.start):_t('do ')+(dayStart(a.end)===dayStart(S.now)?'':dmy(a.end)+' ')+hhmm(a.end);
     return `<button class="achip" style="background:${bg};border-color:${bd}" data-tip="${esc(a.text||a.hzs.map(hzName).join(' · '))}" onclick="AL.sel='${esc(a.refs[0])}';go('alerts')"><span class="aicons">${hzIcons(a.hzs,c,22)}</span><span><b>${esc(a.name)}${a.items.length>1?' ×'+a.items.length:''}</b><small style="color:${c}">${ALERT_N[a.lv]}${a.local?_t(' · odhad'):''} · ${when}</small></span></button>`};
   const alerts=`<div class="card alertsCard"><div class="cardHead">${idot(al.length?ALERT_C[al[0].lv]:'#66D17A',al.length?al.length+' '+(al.length===1?_t('výstraha'):al.length<5?_t('výstrahy'):_t('výstrah')):_t('Bez výstrah'),'alerts')}<span>${_t('Výstrahy')}</span>${al.length?`<button class="link" onclick="AL.sel=null;go('alerts')">${_t('Všetky výstrahy')}</button>`:''}</div>${al.length?`<div class="chips">${groups.map(chip).join('')}</div>`:(alertSet(curSources().alertSource).length?_t('<div class="ts">Pre túto lokalitu nie sú aktívne výstrahy.</div>'):`<div class="ts">${_t('Nie je zapnutý žiadny zdroj výstrah. Zapni ho cez ceruzku.')}</div>`)}</div>`;
   // day summary with white icons (SummaryGlyph)
   const tmin=mn(vals('temperature_2m',di)),tmax=mx(vals('temperature_2m',di)),liq=sum(vals('rain',di))+sum(vals('showers',di)),snow=sum(vals('snowfall',di)),wmax=mx(vals('wind_speed_10m',di)),gmax=mx(vals('wind_gusts_10m',di)),uvmax=mx(vals('uv_index',di));
-  const summary=`<div class="card summary"><div class="cardHead">${info(_t('Súhrn dňa'),'summary')}<span>${_t('Súhrn dňa')}</span></div><div class="sumRow">
-    <div>${glyph('Temp','#fff',22)}<b>${deg(tmin)}/${deg(tmax)}</b></div><i></i>
-    <div>${glyph(snow>0&&liq<=0?'Snow':'Rain','#fff',22)}<b>${snow>0&&liq<=0?fS(snow)+' '+uS():fR(liq)+' '+uR()}</b></div><i></i>
-    <div>${glyph('Wind','#fff',22)}<b style="color:${windAlert(gmax)||'#fff'}">${fW(wmax)} ${uW()}</b></div><i></i>
-    <div>${glyph('Uv','#fff',22)}<b style="color:${uvColor(uvmax)}">${num(uvmax)}</b></div></div></div>`;
-  // next 24 hours
-  const hrs=[];for(let k=1;k<=24;k++)if(i+k<h.time.length)hrs.push(i+k);
-  const next=`<div class="card"><div class="cardHead">${info(_t('Najbližších 24 hodín'),'next24')}<span>${_t('Najbližších 24 hodín')}</span></div><div class="hours">${hrs.map(j=>{const pr=V('precipitation',j),pp=V('precipitation_probability',j),pc=precipType(V('rain',j),V('showers',j),V('snowfall',j));
-    return `<div class="hr"><span class="hrT">${two(hourOf(h.time[j]))}</span>${sym(V('weather_code',j),30,V('is_day',j)===1)}<b style="color:${tempDotColor(V('temperature_2m',j))}">${deg(V('temperature_2m',j))}</b>
-     <span class="hrP" style="color:${pr>0?(pc||C.blue):'#8C9BB2'}">${pr>0?fR(pr):'–'}</span><span class="hrU">${glyph('Umbrella',probColor(pp),12)}${ok(pp)?Math.round(pp):'–'}</span>${arrow(V('wind_direction_10m',j),fw(V('wind_speed_10m',j)),16)}<span class="hrW">${fW(V('wind_speed_10m',j))}</span></div>`}).join('')}</div></div>`;
-  const outlook=`<div class="card outlook"><div class="cardHead">${idot(OUTLOOK.find(o=>o.id===S.outlook).dot,OUTLOOK.find(o=>o.id===S.outlook).label,'outlook')}<span>${_t('Výhľad na 5 dní')}</span></div>${segs(OUTLOOK.map(o=>[o.id,o.label]),S.outlook,'ol')}<div class="dayCards" id="olCards"></div><div class="olChart" id="olChart"></div></div>`;
+  const wi=di.reduce((b,j)=>(V('wind_speed_10m',j)||0)>(V('wind_speed_10m',b)||0)?j:b,di[0]),wdir=V('wind_direction_10m',wi),hus=vals('relative_humidity_2m',di).filter(ok),hum=hus.length?sum(hus)/hus.length:null;
+  let aqd=null;if(P.air){const d0=dayStart(S.now),a=P.air.time.map((tt,k)=>tt>=d0&&tt<d0+86400?P.air.european_aqi[k]:null).filter(ok);aqd=a.length?mx(a):null}
+  const sumIt=(g,v)=>`<div>${g}<b>${v}</b></div>`;
+  const summary=`<div class="card summary"><div class="cardHead"><span>${_t('Súhrn dňa')}</span></div><div class="sumRow">${[
+    sumIt(glyph('Temp','#fff',22),deg(tmin)+'/'+deg(tmax)),
+    sumIt(glyph(snow>0&&liq<=0?'Snow':'Rain','#fff',22),snow>0&&liq<=0?fS(snow)+' '+uS():fR(liq)+' '+uR()),
+    sumIt(glyph('Wind','#fff',22),fW(wmax)+' '+uW()+(ok(wdir)?` <span class="sumDir" data-tip="${esc(_t('Smer vetra')+' '+cardinal(wdir))}">${arrow(wdir,'#fff',18)}${cardinal(wdir)}</span>`:'')),
+    sumIt(glyph('Humidity','#fff',22),ok(hum)?Math.round(hum)+' %':'–'),
+    sumIt(glyph('Uv','#fff',22),num(uvmax)),
+    ...(P.air?[sumIt(glyph('AqIndex','#fff',22),ok(aqd)?'AQI '+Math.round(aqd):'–')]:[])].join('<i></i>')}</div></div>`;
   // tiles (right column)
   const pr=V('precipitation',i),pp=V('precipitation_probability',i),ptc=precipType(V('rain',i),V('showers',i),V('snowfall',i)),w=V('wind_speed_10m',i),g=V('wind_gusts_10m',i),wd=V('wind_direction_10m',i),b=bft(w);
   const cl=V('cloud_cover',i),clDay=median(di.filter(j=>V('is_day',j)===1).map(j=>V('cloud_cover',j))),uv=V('uv_index',i),hu=V('relative_humidity_2m',i),dew=V('dew_point_2m',i),hb=humidityBand(hu,dew);
@@ -113,10 +123,9 @@ function renderNow(){const h=P.h,i=hourIndex(h.time,S.now),day=daysOf(h.time,day
     const pl=POLLEN.map(pp=>[pp,P.air[pp[0]]?P.air[pp[0]][ai]:null]).filter(([,v])=>ok(v)&&v>0).sort((a,b)=>b[1]-a[1]).slice(0,2),top=pl[0]?pollenLevel(pl[0][0],pl[0][1]):0;
     T.push(['pollen',tile({title:_t('Peľ aktuálne'),dot:POLLEN_C[Math.max(0,top)],tip:pl.length?POLLEN_N[top]+_t(' úroveň'):_t('Bez peľu'),help:'pollen',open:'air:Pollen',body:pl.length?pl.map(([pp,v])=>`<div class="ts" style="color:${POLLEN_C[pollenLevel(pp,v)]}"><b>${pp[1]}</b> ${num(v)} ${_t('zŕn/m³')}</div>`).join(''):vu('0',_t('zŕn/m³'))+sub(_t('Žiadny peľ v dostupných údajoch')),g:`<svg width="40" height="40" viewBox="2.1 2.1 19.8 19.8"><circle cx="12" cy="12" r="3" fill="${POLLEN_C[Math.max(0,top)]}"/>${[0,1,2,3,4,5].map(k=>`<circle cx="${12+7.5*Math.cos(k*Math.PI/3)}" cy="${12+7.5*Math.sin(k*Math.PI/3)}" r="2.4" fill="${POLLEN_C[Math.max(0,top)]}" opacity=".75"/>`).join('')}</svg>`})])}
   T.push(...seaTiles());
-  const TL=tileLayout(T);if(TL.length%2){TL[TL.length-1]=TL[TL.length-1].replace('class="tile','class="tile w2')}
-  $('content').innerHTML=`<div class="nowGrid"><div class="nowL">${hero}${alerts}${summary}${next}${outlook}</div><div class="nowR"><div class="tiles">${TL.join('')}${nowcastTile(i)}${stormTile()}</div></div></div>`;
-  document.querySelectorAll('[data-ol]').forEach(b=>b.onclick=()=>{S.outlook=b.dataset.ol;renderNow()});
-  hookOpen();drawOutlook()}
+  const TL=tileLayout(T);
+  $('content').innerHTML=`<div class="nowGrid"><div class="nowL">${hero}${alerts}${summary}${nowcastTile(i)}${stormTile()}</div><div class="nowR"><div class="tiles">${TL.join('')}</div></div></div>`;
+  hookOpen()}
 const riseArrow=up=>`<svg width="12" height="15" aria-hidden="true"><path d="M6 ${up?1:14}V${up?14:1}M6 ${up?1:14}l-3.5 ${up?3.5:-3.5}M6 ${up?1:14}l3.5 ${up?3.5:-3.5}" stroke="${up?'#66D17A':'#FF8F6B'}" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>`;
 const moonPhaseName=il=>{const p=il.phase;return p<.03||p>.97?_t('Nov'):p<.22?_t('Dorastajúci kosák'):p<.28?_t('Prvá štvrť'):p<.47?_t('Dorastajúci mesiac'):p<.53?_t('Spln'):p<.72?_t('Cúvajúci mesiac'):p<.78?_t('Posledná štvrť'):_t('Ubúdajúci kosák')};
 function skyDay(d){const f=t=>AS.sunAlt(t,P.lat,P.lon),m=t=>AS.moonAlt(t,P.lat,P.lon);const s=AS.cross(f,d,d+86400,-.833),mo=AS.cross(m,d,d+86400,.133),[noon,nalt]=AS.peak(f,d+6*3600,d+18*3600);

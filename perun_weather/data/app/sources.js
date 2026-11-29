@@ -57,9 +57,9 @@ function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;cons
     const q=(s,f)=>$('helpBody').querySelectorAll(s).forEach(f);
     if($('srcBack'))$('srcBack').onclick=()=>{ed.section=null;render()};
     q('[data-sec]',b=>b.onclick=()=>{ed.section=b.dataset.sec;render()});
-    q('[data-wm]',r=>r.onchange=()=>{ed.note=null;ed.weatherModel=r.dataset.wm;checkModel(pl,ed.weatherModel,false,render)});
-    q('[data-em]',r=>r.onchange=()=>{ed.note=null;ed.ensembleModel=r.dataset.em;checkModel(pl,ed.ensembleModel,true,render)});
-    q('[data-nm]',r=>r.onchange=()=>{ed.nowcastSource=r.dataset.nm;render()});
+    q('[data-wm]',r=>r.onchange=()=>{ed.note=null;ed.weatherModel=r.dataset.wm;ed.section=null;render();checkModel(pl,ed.weatherModel,false,render)});
+    q('[data-em]',r=>r.onchange=()=>{ed.note=null;ed.ensembleModel=r.dataset.em;ed.section=null;render();checkModel(pl,ed.ensembleModel,true,render)});
+    q('[data-nm]',r=>r.onchange=()=>{ed.nowcastSource=r.dataset.nm;ed.section=null;render()});
     q('[data-am]',c=>c.onchange=()=>{const s=new Set(alertSet(ed.alertSource));c.checked?s.add(c.dataset.am):s.delete(c.dataset.am);ed.alertSource=alertValue([...s]);render()});
     $('srcCancel').onclick=()=>dlg.close();
     $('srcSave').onclick=()=>{const v={version:1,weatherModel:ed.weatherModel,ensembleModel:ed.ensembleModel,alertSource:alertValue(alertSet(ed.alertSource)),nowcastSource:ed.nowcastSource};

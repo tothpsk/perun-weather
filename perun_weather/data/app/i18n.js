@@ -4,6 +4,20 @@
 const LANG=new URLSearchParams(location.search).get('lang')==='en'?'en':'sk';
 document.documentElement.lang=LANG;
 const EN={
+"Pocitová teplota zohľadňuje vietor, vlhkosť a slnečné žiarenie. Môže sa výrazne líšiť od teploty vzduchu.":"The feels-like temperature takes wind, humidity and sunshine into account. It can differ markedly from the air temperature.",
+"Teraz: %1$s · %2$s":"Now: %1$s · %2$s",
+"Teplota vzduchu: %1$s":"Air temperature: %1$s",
+"Pásma sú orientačné a platia pre pocitovú teplotu.":"The bands are a guide and apply to the feels-like temperature.",
+"Mrazivo":"Freezing",
+"Veľmi chladno":"Very cold",
+"Chladno":"Cold",
+"Sviežo":"Cool",
+"Príjemne":"Pleasant",
+"Teplo":"Warm",
+"Horúco":"Hot",
+"pod %1$s":"below %1$s",
+"%1$s až %2$s":"%1$s to %2$s",
+"%1$s a viac":"%1$s and above",
 "Aplikácia beží aj so zatvoreným oknom.":"The app keeps running with the window closed.",
 "Po zatvorení okna sa aplikácia ukončí; beh na pozadí zapneš v Nastavenia → Obnovovanie.":"Closing the window quits the app; turn on running in the background in Settings → Refresh.",
 "· aj na pozadí":"· also in the background",

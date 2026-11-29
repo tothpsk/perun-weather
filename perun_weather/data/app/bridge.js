@@ -66,7 +66,7 @@ function loadPayload(d){APP.payload=d;const p=adapt(d);
 window.renderForecast=function(d){if(!d)return;
   if(!loadPayload(d)){$('content').innerHTML=_t('<div class="empty">Pre túto lokalitu nie sú dostupné údaje predpovede.</div>');return}
   renderPlaces();go(S.view);ncRefresh(P.lat,P.lon,updateNowcast)};
-window.setRefreshing=function(on){const b=$('refreshBtn');if(b)b.classList.toggle('spin',!!on)};
+window.setRefreshing=function(on){const b=$('refreshBtn');if(b)b.classList.toggle('busy',!!on)};
 window.showToast=function(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(window._toast);window._toast=setTimeout(()=>t.classList.remove('show'),4000)};
 window.showError=window.showToast;
 window.setStatus=function(m){APP.status=String(m||'').replace(/^Last updated: ([\d:]+)/,_t('Aktualizované $1')).replace(/next auto-refresh: ([\d:]+)/,_t('ďalšie obnovenie $1')).replace('auto-refresh disabled',_t('automatické obnovenie vypnuté'));updateFoot()};

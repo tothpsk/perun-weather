@@ -121,4 +121,4 @@ def current_temperature(payload: dict | None, unit: str) -> str:
     if best is None or best >= len(temps) or temps[best] is None:
         return ""
     v = temps[best] * 1.8 + 32 if unit == "f" else temps[best]
-    return f"{round(v):d}°".replace("-", "−")
+    return f"{round(v):d}°"
