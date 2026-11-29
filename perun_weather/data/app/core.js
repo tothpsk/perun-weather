@@ -178,17 +178,27 @@ async function loadEnsemble(p){const src=curSources(),model=resolveEnsemble(src.
   p.ensM=time?{time,v}:null;p.ensFailed=failed;return p.ensM?ensBands(p):null}
 
 // ---------- astronomy (Sun and Moon positions; algorithms after SunCalc, V. Agafonkin, BSD-2) ----------
-const AS=(()=>{const rad=Math.PI/180,e=rad*23.4397,toDays=ms=>ms/864e5-.5+2440588-2451545;
-  const ra=(l,b)=>Math.atan2(Math.sin(l)*Math.cos(e)-Math.tan(b)*Math.sin(e),Math.cos(l)),dec=(l,b)=>Math.asin(Math.sin(b)*Math.cos(e)+Math.cos(b)*Math.sin(e)*Math.sin(l));
-  const alt=(H,phi,d)=>Math.asin(Math.sin(phi)*Math.sin(d)+Math.cos(phi)*Math.cos(d)*Math.cos(H)),sid=(d,lw)=>rad*(280.16+360.9856235*d)-lw;
-  const sunC=d=>{const M=rad*(357.5291+.98560028*d),L=M+rad*(1.9148*Math.sin(M)+.02*Math.sin(2*M)+.0003*Math.sin(3*M))+rad*102.9372+Math.PI;return{dec:dec(L,0),ra:ra(L,0)}};
-  const moonC=d=>{const L=rad*(218.316+13.176396*d),M=rad*(134.963+13.064993*d),F=rad*(93.272+13.22935*d),l=L+rad*6.289*Math.sin(M),b=rad*5.128*Math.sin(F);return{ra:ra(l,b),dec:dec(l,b),dist:385001-20905*Math.cos(M)}};
-  const sunAlt=(t,lat,lon)=>{const d=toDays(t*1000),c=sunC(d);return alt(sid(d,-lon*rad)-c.ra,lat*rad,c.dec)/rad};
-  const moonAlt=(t,lat,lon)=>{const d=toDays(t*1000),c=moonC(d);return alt(sid(d,-lon*rad)-c.ra,lat*rad,c.dec)/rad};
-  const illum=t=>{const d=toDays(t*1000),s=sunC(d),m=moonC(d),sd=149598000,phi=Math.acos(Math.sin(s.dec)*Math.sin(m.dec)+Math.cos(s.dec)*Math.cos(m.dec)*Math.cos(s.ra-m.ra)),
-    inc=Math.atan2(sd*Math.sin(phi),m.dist-sd*Math.cos(phi)),ang=Math.atan2(Math.cos(s.dec)*Math.sin(s.ra-m.ra),Math.sin(s.dec)*Math.cos(m.dec)-Math.cos(s.dec)*Math.sin(m.dec)*Math.cos(s.ra-m.ra));
-    return{frac:(1+Math.cos(inc))/2,phase:.5+.5*inc*(ang<0?-1:1)/Math.PI}};
-  // Crossings of a threshold within [a,b) in 5 min steps, linear interpolation.
-  const cross=(f,a,b,h)=>{const up=[],dn=[];let p=f(a)-h;for(let t=a+300;t<=b;t+=300){const v=f(t)-h;if(p<0&&v>=0)up.push(t-300+300*(-p)/(v-p));if(p>=0&&v<0)dn.push(t-300+300*p/(p-v));p=v}return{up:up[0]||null,dn:dn[0]||null}};
-  const peak=(f,a,b)=>{let bt=a,bv=-99;for(let t=a;t<=b;t+=120){const v=f(t);if(v>bv){bv=v;bt=t}}return[bt,bv]};
-  return{sunAlt,moonAlt,illum,cross,peak}})();
+// Sun and Moon as in Android (SunMoonMath.kt, SunMoonScreen.kt): low-precision geometric positions,
+// sunrise and sunset at -0.833° in 5 min steps, moonrise and moonset in 10 min steps, phase from the elongation.
+const AS=(()=>{const R=Math.PI/180,nm=v=>((v%360)+360)%360,sin=Math.sin,cos=Math.cos;
+  const altitude=(ra,dec,jd,lat,lon)=>{const t=(jd-2451545)/36525,sid=nm(280.46061837+360.98564736629*(jd-2451545)+.000387933*t*t-t*t*t/38710000+lon),h=nm(sid-ra),hr=(h>180?h-360:h)*R;
+    return Math.asin(Math.max(-1,Math.min(1,sin(lat*R)*sin(dec*R)+cos(lat*R)*cos(dec*R)*cos(hr))))/R};
+  const pos=(time,lat,lon)=>{const jd=time/86400+2440587.5,t=(jd-2451545)/36525,eps=23.439281*R,mean=nm(357.52911+35999.05029*t)*R;
+    const sl=nm(280.46646+36000.76983*t+(1.914602-.004817*t)*sin(mean)+.019993*sin(2*mean))*R,sra=nm(Math.atan2(cos(eps)*sin(sl),cos(sl))/R),sdec=Math.asin(sin(eps)*sin(sl))/R;
+    const lp=nm(218.3164477+481267.88123421*t),d=nm(297.8501921+445267.1114034*t)*R,m=nm(357.5291092+35999.0502909*t)*R,p=nm(134.9633964+477198.8675055*t)*R,f=nm(93.2720950+483202.0175233*t)*R;
+    const ml=lp+6.289*sin(p)-1.274*sin(2*d-p)+.658*sin(2*d)-.186*sin(m)-.059*sin(2*p-2*d)-.057*sin(p-2*d+m)+.053*sin(p+2*d)+.046*sin(2*d-m)+.041*sin(p-m)-.035*sin(d)-.031*sin(p+m);
+    const mb=(5.128*sin(f)+.281*sin(p+f)-.278*sin(f-p)-.173*sin(2*d-f)+.055*sin(2*d+f-p)+.046*sin(2*d-f-p)+.033*sin(f+2*p))*R,lr=nm(ml)*R;
+    const mra=nm(Math.atan2(sin(lr)*cos(eps)-Math.tan(mb)*sin(eps),cos(lr))/R),mdec=Math.asin(sin(mb)*cos(eps)+cos(mb)*sin(eps)*sin(lr))/R,el=nm(ml-nm(280.4665+36000.7698*t));
+    return{sun:altitude(sra,sdec,jd,lat,lon),moon:altitude(mra,mdec,jd,lat,lon),illum:(1-cos(el*R))/2*100,phase:Math.floor(el/45+.5)%8}};
+  const sunAlt=(t,lat,lon)=>pos(t,lat,lon).sun,moonAlt=(t,lat,lon)=>pos(t,lat,lon).moon;
+  // skySunDay: crossings of -0.833° with linear interpolation; seconds of daylight, 86400 polar day, 0 polar night, -1 unknown.
+  const sunDay=(d0,d1,lat,lon)=>{let pt=d0,pv=sunAlt(d0,lat,lon)+.833,up=pv>=0,dn=pv<0,rise=null,set=null;
+    for(let t=d0+300;t<=d1;t+=300){const v=sunAlt(t,lat,lon)+.833;if(v>=0)up=true;else dn=true;const c=()=>pt+Math.trunc(-pv/(v-pv)*(t-pt));
+      if(pv<0&&v>=0&&rise==null)rise=c();if(pv>=0&&v<0&&set==null)set=c();pv=v;pt=t}
+    return{up:rise,dn:set,len:rise!=null&&set!=null&&set>rise?set-rise:!dn?86400:!up?0:-1}};
+  // moonEvents: the first step at or above the horizon after one below, and the reverse; no interpolation.
+  const moonEvents=(d0,d1,lat,lon)=>{let pv=moonAlt(d0,lat,lon),rise=null,set=null;for(let t=d0+600;t<d1;t+=600){const v=moonAlt(t,lat,lon);if(pv<0&&v>=0&&rise==null)rise=t;if(pv>=0&&v<0&&set==null)set=t;pv=v}return{up:rise,dn:set}};
+  const moonUp=(d0,d1,lat,lon)=>{let pt=d0,pv=moonAlt(d0,lat,lon),tot=0;for(let t=d0+600;t<=d1;t+=600){const v=moonAlt(t,lat,lon),st=t-pt;tot+=pv>=0&&v>=0?st:pv<0&&v<0?0:pv>=0?pv/(pv-v)*st:v/(v-pv)*st;pv=v;pt=t}return Math.round(tot)};
+  // Phase of a day from its local noon; waxing when the illumination grows over the 24 h around noon.
+  const moonDay=(noon,lat,lon)=>{const p=pos(noon,lat,lon),ch=pos(noon+43200,lat,lon).illum-pos(noon-43200,lat,lon).illum;return{frac:Math.max(0,Math.min(100,Math.round(p.illum)))/100,idx:p.phase,waxing:ch>=0}};
+  return{pos,sunAlt,moonAlt,sunDay,moonEvents,moonUp,moonDay}})();

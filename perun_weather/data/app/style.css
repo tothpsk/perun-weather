@@ -225,9 +225,9 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 /* SKY */
 .skyNav{display:flex;gap:12px;align-items:center}
 .dateNav{flex:1;display:flex;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--edge);border-radius:999px;padding:4px 10px;font-size:17px}
-.skyCards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.skRow{display:flex;align-items:center;gap:14px;font-size:19px;padding:4px 0}
-.skRow>svg:first-child{width:24px}
+.skyCards{display:flex;flex-direction:column;gap:12px}
+.skRow{display:flex;align-items:center;font-size:17px;padding:3px 0}
+.skIn{display:inline-flex;align-items:center;gap:10px}.skIc{width:26px;height:24px;display:flex;align-items:center;justify-content:center;flex:none}
 /* MAPS */
 .mapGrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
 .mapCard{padding:8px}
@@ -334,3 +334,7 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .place .del{position:static;flex:none;margin-left:-4px}
 .chNote{color:#FFB74D;font-size:12px;margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
 .chBox,#mg{contain:paint;transform:translateZ(0)}
+.skyGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,260px);gap:14px;align-items:start}.skyMain{display:flex;flex-direction:column;gap:12px;min-width:0}
+.skHead{margin-left:0}.skyCards .card{padding:12px 14px}
+.dateBtn{flex:1;font-size:16px;font-weight:600;padding:6px 10px;border-radius:999px;color:var(--text)}.dateBtn:hover{background:#ffffff10}
+#skDate{flex:1;background:#141821;color:var(--text);border:1px solid var(--blue);border-radius:10px;padding:5px 10px;font:inherit;color-scheme:dark}
