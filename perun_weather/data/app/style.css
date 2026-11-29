@@ -241,3 +241,19 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .toggle{appearance:none;width:42px;height:24px;border-radius:12px;background:#4B586C;position:relative;cursor:pointer;flex:none;transition:.15s}
 .toggle::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#E8EAF0;transition:.15s}
 .toggle:checked{background:#2E7FB8}.toggle:checked::after{left:21px}
+/* about */
+.help.wide{width:min(760px,94vw)}
+.aboutRows{display:grid;gap:6px;margin:10px 0 12px}
+.aboutRows>div{display:flex;gap:12px;font-size:13px}.aboutRows span{color:var(--muted);min-width:130px}
+.aboutBtns{display:flex;flex-wrap:wrap;gap:8px}
+#helpBody a,.aboutRows a{color:var(--blue);text-decoration:none}#helpBody a:hover,.aboutRows a:hover{text-decoration:underline}
+.changelog .changelog-entry{border-left:3px solid var(--blue);padding-left:12px;margin-bottom:14px}
+.changelog .ver{font-weight:700;color:var(--blue);font-size:13px}
+.changelog ul{margin:5px 0 0;padding-left:16px;font-size:12.5px;line-height:1.45}
+.changelog .tag{font-size:10px;text-transform:uppercase;letter-spacing:.04em;padding:2px 6px;border-radius:4px;margin-left:5px;font-weight:600}
+.changelog .tag.added{background:rgba(67,160,71,.18);color:#81c784}
+.changelog .tag.fixed{background:rgba(251,140,0,.18);color:#ffb74d}
+.changelog .tag.changed{background:rgba(79,195,247,.18);color:#81d4fa}
+.changelog details summary{cursor:pointer;color:var(--blue);font-size:13px;font-weight:600;margin:8px 0 14px}
+.lic{margin:0 0 12px;font-size:13px;line-height:1.45}.lic b{display:block;margin-bottom:2px}
+pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit;margin:0}

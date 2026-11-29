@@ -17,6 +17,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 from . import api
 from . import alerts
 from .config import UNIT_CHOICES, Location, load, save, load_cache, save_cache
+from . import __version__
 from .normalize import prepare
 
 ASSETS = Path(__file__).parent / "data"
@@ -130,10 +131,28 @@ class App(Adw.Application):
         if self.ready and self.web:
             self.web.evaluate_javascript(script, -1, None, None, None, None, None)
 
+    def open_external(self, uri):
+        """Open an http(s) link in the default browser (via the portal inside Flatpak)."""
+        if not re.match(r"^https?://", uri or "", re.I):
+            return
+        try:
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+        except GLib.Error as error:
+            print(f"[LINK] cannot open {uri}: {error}")
+
     def on_decide_policy(self, webview, decision, decision_type):
+        if decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION:
+            self.open_external(decision.get_navigation_action().get_request().get_uri())
+            decision.ignore()
+            return True
         if decision_type != WebKit.PolicyDecisionType.NAVIGATION_ACTION:
             return False
         uri = decision.get_navigation_action().get_request().get_uri()
+        if re.match(r"^https?://", uri, re.I):
+            # The interface is a local page; a web link must never replace it.
+            self.open_external(uri)
+            decision.ignore()
+            return True
         if not uri.startswith("perunweather://"):
             return False
 
@@ -173,6 +192,10 @@ class App(Adw.Application):
         try:
             action = message.get("action")
             refresh_needed = False
+
+            if action == "open_url":
+                self.open_external(message.get("url", ""))
+                return
 
             if action == "refresh":
                 refresh_needed = True
@@ -343,6 +366,7 @@ class App(Adw.Application):
             "unit_pressure": self.settings.unit_pressure,
             "unit_precip": self.settings.unit_precip,
             "ui": self.settings.ui,
+            "version": __version__,
         }
         self.call_js("setAppState(" + json.dumps(payload, ensure_ascii=False) + ")")
 

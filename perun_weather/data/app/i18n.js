@@ -4,6 +4,14 @@
 const LANG=new URLSearchParams(location.search).get('lang')==='en'?'en':'sk';
 document.documentElement.lang=LANG;
 const EN={
+"Osobná aplikácia na počasie, výstrahy, kvalitu ovzdušia a peľ. Predpoveď je modelová a nenahrádza oficiálne výstrahy.": "A personal app for weather, alerts, air quality and pollen. The forecast comes from models and does not replace official warnings.",
+"Verzia": "Version",
+"Autor": "Author",
+"Zdrojový kód": "Source code",
+"História zmien": "Changelog",
+"Licencie a zdroje dát": "Licences and data sources",
+"Licencia MIT": "MIT License",
+"Údaje tretích strán zostávajú v podmienkach ich poskytovateľov.": "Data from third-party providers remain under the terms of those providers.",
 "Odstrániť graf?": "Remove chart?",
 "Modelová hladina voči strednej hladine mora (MSL).": "Modelled sea level relative to mean sea level (MSL).",
 "Významná výška vĺn; šípky ukazujú, kam sa vlny šíria.": "Significant wave height; the arrows show where the waves travel to.",
@@ -481,7 +489,6 @@ const EN={
 "palce (in)": "inches (in)",
 "Hranice farieb a výstrah ostávajú rovnaké, mení sa len zobrazenie hodnôt.": "Colour and alert thresholds stay the same; only the displayed values change.",
 "O aplikácii": "About",
-"Perun Weather 6 (vývojová verzia z vetvy v6). Jazyk a nápoveda pribudnú v ďalších krokoch.": "Perun Weather 6 (development version from the v6 branch). Help and the changelog will follow in later steps.",
 "Počasie: Open-Meteo (CC BY 4.0) · Ovzdušie: CAMS/Copernicus · Výstrahy: MeteoAlarm · Radar: LibreWXR · Mapy: © OpenStreetMap": "Weather: Open-Meteo (CC BY 4.0) · Air: CAMS/Copernicus · Alerts: MeteoAlarm · Radar: LibreWXR · Maps: © OpenStreetMap",
 "Lokality": "Locations",
 "Pridať lokalitu": "Add location",
@@ -494,7 +501,6 @@ const EN={
 "Jazyk": "Language",
 "Jazyk rozhrania. Po zmene sa okno znovu načíta.": "Interface language. The window reloads after a change.",
 "Jednotky": "Units",
-"Perun Weather 6 (vývojová verzia z vetvy v6). Nápoveda a zoznam zmien pribudnú v ďalších krokoch.": "Perun Weather 6 (development version from the v6 branch). Help and the changelog will follow in later steps.",
 "Pre lokalitu": "The location"
 };
 const MISSING=new Set();

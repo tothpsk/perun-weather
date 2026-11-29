@@ -12,7 +12,7 @@ function native(a,p={}){const b=window.qtBridge;
   if(b){switch(a){case'refresh':return b.refresh();case'select':return b.select(Number(p.index));case'delete':return b.delete(Number(p.index));
     case'reorder':return b.reorder(typeof p.order==='string'?p.order:JSON.stringify(p.order||[]));case'add':return b.add(String(p.query||''));
     case'add_confirm':return b.add_confirm(typeof p.location==='string'?p.location:JSON.stringify(p.location||{}));
-    case'setting':return b.setting(String(p.key||''),String(p.value??''));default:return console.warn('Unknown native action:',a)}}
+    case'setting':return b.setting(String(p.key||''),String(p.value??''));case'open_url':return b.open_url(String(p.url||''));default:return console.warn('Unknown native action:',a)}}
   const q=new URLSearchParams(p).toString();window.location.href='perunweather://'+a+(q?'?'+q:'')}
 const setSetting=(k,v)=>native('setting',{key:k,value:String(v)});
 
@@ -114,12 +114,27 @@ function renderSettings(){const s=APP.state,eu=s.icon_models_available!==false;l
     ${sel('unit_pressure',_t('Tlak vzduchu'),_t('Tlak prepočítaný na hladinu mora.'),[['hpa','hPa'],['mmhg','mmHg'],['inhg','inHg']])}
     ${sel('unit_precip',_t('Zrážky'),_t('Úhrn zrážok (mm alebo palce) a sneh (cm alebo palce).'),[['mm',_t('mm a cm')],['in',_t('palce (in)')]])}
     <div class="ts">${_t('Hranice farieb a výstrah ostávajú rovnaké, mení sa len zobrazenie hodnôt.')}</div></div>
-    <div class="card"><div class="cardHead"><span>${_t('O aplikácii')}</span></div><div class="ts">${_t('Perun Weather 6 (vývojová verzia z vetvy v6). Nápoveda a zoznam zmien pribudnú v ďalších krokoch.')}</div>
-    <div class="ts">${_t('Počasie: Open-Meteo (CC BY 4.0) · Ovzdušie: CAMS/Copernicus · Výstrahy: MeteoAlarm · Radar: LibreWXR · Mapy: © OpenStreetMap')}</div></div></div>`;
+    <div class="card"><div class="cardHead"><span>${_t('O aplikácii')}</span></div>
+    <div class="ts">${_t('Osobná aplikácia na počasie, výstrahy, kvalitu ovzdušia a peľ. Predpoveď je modelová a nenahrádza oficiálne výstrahy.')}</div>
+    <div class="aboutRows"><div><span>${_t('Verzia')}</span><b>${esc(s.version||'–')}</b></div><div><span>${_t('Autor')}</span><b>Peter Tóth</b></div>
+    <div><span>${_t('Zdrojový kód')}</span><a href="https://github.com/tothpsk/perun-weather">github.com/tothpsk/perun-weather</a></div></div>
+    <div class="aboutBtns"><button class="pill" data-about="changelog">${_t('História zmien')}</button><button class="pill" data-about="lic">${_t('Licencie a zdroje dát')}</button><button class="pill" data-about="mit">${_t('Licencia MIT')}</button></div></div></div>`;
+  document.querySelectorAll('[data-about]').forEach(b=>b.onclick=()=>openAbout(b.dataset.about));
   $('modelSel').onchange=e=>setSetting('model',e.target.value);
   $('langSel').onchange=e=>setSetting('lang',e.target.value);
   document.querySelectorAll('[data-unit]').forEach(x=>x.onchange=()=>{APP.state[x.dataset.unit]=x.value;applyUnits();if(APP.payload)loadPayload(APP.payload);renderPlaces();setSetting(x.dataset.unit,x.value)});
   document.querySelectorAll('[data-set]').forEach(c=>c.onchange=()=>{APP.state[c.dataset.set]=c.checked;setSetting(c.dataset.set,c.checked?'true':'false');if(c.dataset.set==='radar_enabled'&&P)ncRefresh(P.lat,P.lon,updateNowcast,true)})}
+
+// ---------- about: changelog, licences ----------
+function openAbout(k){const A=ABOUT[LANG]||ABOUT.sk;let t,b;
+  if(k==='changelog'){t=_t('História zmien');b=`<div class="changelog">${A.changelog}</div>`}
+  else if(k==='mit'){t=_t('Licencia MIT');b=`<pre class="mit">${esc(MIT_TEXT)}</pre>`}
+  else{t=_t('Licencie a zdroje dát');b=A.lic.map(([n,d,u])=>`<div class="lic"><b>${u?`<a href="${u}">${esc(n)}</a>`:esc(n)}</b><div>${esc(d)}</div></div>`).join('')+`<div class="mutedSmall">${_t('Údaje tretích strán zostávajú v podmienkach ich poskytovateľov.')}</div>`}
+  $('helpTitle').textContent=t;$('helpBody').innerHTML=b;$('help').classList.toggle('wide',k!=='mit');$('help').showModal()}
+$('help').addEventListener('close',()=>$('help').classList.remove('wide'));
+// External links open in the system browser, never inside the app window.
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;const u=a.getAttribute('href');
+  if(/^https?:\/\//i.test(u)){e.preventDefault();native('open_url',{url:u})}},true);
 
 // ---------- start ----------
 initQtBridge();

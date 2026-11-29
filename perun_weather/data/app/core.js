@@ -142,7 +142,7 @@ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g
 const hrow=(c,t,s='')=>`<div class="hrow"><i style="background:${c}"></i><div><b>${t}</b>${s?`<span>${s}</span>`:''}</div></div>`;
 const htext=s=>`<p class="htext">${s}</p>`;
 const HELP={}; // filled in screens.js
-function openHelp(key){const h=HELP[key];if(!h)return;const [title,body]=typeof h==='function'?h():h;$('helpTitle').textContent=title;$('helpBody').innerHTML=body;$('help').showModal()}
+function openHelp(key){const h=HELP[key];if(!h)return;const [title,body]=typeof h==='function'?h():h;$('helpTitle').textContent=title;$('helpBody').innerHTML=body;$('help').classList.remove('wide');$('help').showModal()}
 
 // ---------- data ----------
 const KEYS='temperature_2m,apparent_temperature,precipitation,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,uv_index,relative_humidity_2m,dew_point_2m,visibility,pressure_msl,snowfall,rain,showers,weather_code,is_day';

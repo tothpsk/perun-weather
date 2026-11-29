@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 from . import alerts
 from . import api
 from .config import UNIT_CHOICES, Location, load, load_cache, save, save_cache
+from . import __version__
 from .normalize import prepare
 
 
@@ -112,6 +113,10 @@ class Bridge(QObject):
         self.app.handle_action(
             {"action": "add_confirm", "location": location_json}
         )
+
+    @Slot(str)
+    def open_url(self, url):
+        self.app.handle_action({"action": "open_url", "url": url})
 
     @Slot(str, str)
     def setting(self, key, value):
@@ -223,6 +228,12 @@ class App(QObject):
         try:
             action = message.get("action")
             refresh_needed = False
+
+            if action == "open_url":
+                url = str(message.get("url", ""))
+                if re.match(r"^https?://", url, re.I):
+                    QDesktopServices.openUrl(QUrl(url))
+                return
 
             if action == "refresh":
                 refresh_needed = True
@@ -444,6 +455,7 @@ class App(QObject):
             "unit_pressure": self.settings.unit_pressure,
             "unit_precip": self.settings.unit_precip,
             "ui": self.settings.ui,
+            "version": __version__,
         }
 
         self.call_js(
