@@ -62,9 +62,9 @@ function probColor(p){if(!ok(p))return C.grey;const v=Math.round(35+.65*p),ch=(a
 const POLLEN=[['alder_pollen',_t('Jelša'),50,200,'PlantAlder'],['birch_pollen',_t('Breza'),50,400,'PlantBirch'],['grass_pollen',_t('Tráva'),20,50,'PlantGrass'],['mugwort_pollen',_t('Palina'),20,50,'PlantMugwort'],['olive_pollen',_t('Oliva'),50,200,'PlantOlive'],['ragweed_pollen',_t('Ambrózia'),10,50,'PlantRagweed']];
 const POLLEN_C=['#66D17A','#FFB74D','#FF6B6B'],POLLEN_N=[_t('Nízka'),_t('Zvýšená'),_t('Vysoká')];
 const pollenLevel=(p,v)=>!ok(v)?-1:v>=p[3]?2:v>=p[2]?1:0;
-const ALERT_C={yellow:'#FDD835',orange:'#FB8C00',red:'#E53935'};
-const ALERT_N={yellow:_t('Žltá'),orange:_t('Oranžová'),red:_t('Červená')};
-const ALERT_S={yellow:['#302C25','#806C42'],orange:['#33271C','#A0622A'],red:['#341F22','#A8393D']};
+const ALERT_C={neutral:'#5B6577',yellow:'#FDD835',orange:'#FB8C00',red:'#E53935'};
+const ALERT_N={neutral:_t('Neutrálna'),yellow:_t('Žltá'),orange:_t('Oranžová'),red:_t('Červená')};
+const ALERT_S={neutral:['#2A3446','#4B586C'],yellow:['#302C25','#806C42'],orange:['#33271C','#A0622A'],red:['#341F22','#A8393D']};
 const CARD=LANG==='en'?['N','NE','E','SE','S','SW','W','NW']:['S','SV','V','JV','J','JZ','Z','SZ'];
 const cardinal=d=>!ok(d)?'—':CARD[Math.round(((d%360)+360)%360/45)%8];
 const CODE=c=>c<0||!ok(c)?_t('Stav nie je dostupný'):c==0?_t('Jasno'):c<=2?_t('Polojasno'):c==3?_t('Zamračené'):c==45||c==48?_t('Hmla'):c>=95?_t('Búrka'):[71,73,75,77,85,86].includes(c)?_t('Sneženie'):c>=80?_t('Prehánky'):c>=61?_t('Dážď'):c>=51?_t('Mrholenie'):_t('Stav nie je dostupný');
@@ -176,15 +176,6 @@ async function loadEnsemble(p){const src=curSources(),model=resolveEnsemble(src.
       if(mem.length>=2){v[k]=mem;time=time||h.time}}catch(e){failed.push(k)}};
   const queue=[...keys];await Promise.all([0,1,2].map(async()=>{while(queue.length)await one(queue.shift())}));
   p.ensM=time?{time,v}:null;p.ensFailed=failed;return p.ensM?ensBands(p):null}
-// Local estimates from the forecast (AlertModel.kt): thunderstorm, gusts, precipitation, heat, cold.
-function localAlerts(p,now){const h=p.h,out=[],i0=h.time.findIndex(t=>t>=now-3600);if(i0<0)return out;
-  const win=(n,test,mk)=>{for(let i=i0;i<Math.min(h.time.length,i0+n);i++)if(test(i)){let j=i;while(j+1<h.time.length&&j+1<i0+n&&test(j+1))j++;out.push({...mk(i,j),start:h.time[i],end:h.time[j]+3600,official:false});return}};
-  win(6,i=>[95,96,99].includes(h.weather_code[i]),()=>({hz:'Storm',lv:'red',name:_t('Búrky'),text:_t('Model predpovedá búrku.')}));
-  win(12,i=>h.wind_gusts_10m[i]>=60,(i,j)=>({hz:'Wind',lv:'orange',name:_t('Vietor'),text:_t('Nárazy vetra do ')+fW(Math.max(...h.wind_gusts_10m.slice(i,j+1)))+' '+uW()+'.'}));
-  win(6,i=>h.precipitation[i]>=10,()=>({hz:'Rain',lv:'orange',name:_t('Dážď'),text:_t('Hodinový úhrn zrážok od ')+fR(10,0)+' '+uR()+'.'}));
-  win(24,i=>h.temperature_2m[i]>=35,()=>({hz:'Heat',lv:'yellow',name:_t('Vysoké teploty'),text:_t('Teplota od ')+num(cT(35))+' '+uT()+'.'}));
-  win(24,i=>h.temperature_2m[i]<=-15,()=>({hz:'Cold',lv:'yellow',name:_t('Nízke teploty'),text:_t('Teplota do ')+num(cT(-15))+' '+uT()+'.'}));
-  return out}
 
 // ---------- astronomy (Sun and Moon positions; algorithms after SunCalc, V. Agafonkin, BSD-2) ----------
 const AS=(()=>{const rad=Math.PI/180,e=rad*23.4397,toDays=ms=>ms/864e5-.5+2440588-2451545;

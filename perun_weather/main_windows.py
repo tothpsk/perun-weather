@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 import re
 import threading
 from datetime import datetime
@@ -13,7 +14,7 @@ from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow
 
-from . import alerts
+from . import alerts, cap
 from . import api
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
 from . import __version__
@@ -626,25 +627,22 @@ class App(QObject):
                     marine_error = str(exc)
                     print(f"Optional marine forecast unavailable: {exc}")
 
-            air = api.fetch_air_quality(location, hours)
-            if (location.country_code or "").upper() in alerts.METEOALARM_CC:
-                official_alerts = alerts.fetch_official_alerts(
-                    location.country_code, location.region
-                )
-            else:
-                official_alerts = alerts.fetch_kde_alerts(
-                    location.latitude, location.longitude
-                )
-
+            # Official warnings of the place from its own sources (Android 1.5.0), read alongside the air quality.
+            alert_source = location_sources(self.settings, location)["alertSource"]
+            with ThreadPoolExecutor(1) as pool:
+                alerts_job = pool.submit(cap.fetch_unified, location, alert_source)
+                air = api.fetch_air_quality(location, hours)
+                official = alerts_job.result()
             payload = prepare(
                 location,
                 weather,
                 air,
                 units,
-                official_alerts=official_alerts,
+                official_alerts=[],
             )
             payload["marine"] = marine
             payload["marine_error"] = marine_error
+            payload["official"] = official
 
             save_cache(location, payload)
             self.refresh_finished.emit(payload, None, generation)

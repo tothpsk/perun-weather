@@ -36,9 +36,12 @@ function adapt(d){const off=Number(d.utc_offset_seconds)||0,p={name:d.name,lat:+
     p.seaC=M.sea_surface_temperature.slice();M.sea_surface_temperature=M.sea_surface_temperature.map(cT);
     const R=Math.PI/180,la=+m.latitude,lo=+m.longitude;p.seaDist=ok(la)&&ok(lo)?12742*Math.asin(Math.sqrt(Math.min(1,Math.sin((la-p.lat)*R/2)**2+Math.cos(p.lat*R)*Math.cos(la*R)*Math.sin((lo-p.lon)*R/2)**2))):NaN;
     p.seaRelevant=(!ok(p.seaDist)||p.seaDist<=30)&&['wave_height','sea_surface_temperature'].some(k=>M[k].some(ok))}
-  p.official=(d.alerts||[]).filter(a=>a.source&&a.source!=='Local estimate'&&a.level!=='neutral').map(a=>({hz:alertHazard((a.event||'')+' '+(a.title||'')),lv:ALERT_C[a.level]?a.level:'yellow',
-    name:alertName(a.event||a.title,alertHazard((a.event||'')+' '+(a.title||'')),a.source),text:a.title&&a.title!==a.event?a.title:'',src:a.issuer||a.source,area:a.source,start:isoEpoch(a.start,off),end:isoEpoch(a.end,off),official:true}))
-    .filter(a=>Number.isFinite(a.start)&&Number.isFinite(a.end));
+  // Official warnings of the place from its sources (cap.py); a cache from before 6.0 keeps the old MeteoAlarm list.
+  const O=d.official;p.alertInfo=O&&Array.isArray(O.alerts)?{reports:O.reports||[],meteo:!!O.meteoalarm,fetched:O.fetched}:null;
+  p.official=p.alertInfo?O.alerts.map(officialAlert):(d.alerts||[]).filter(a=>a.source&&a.source!=='Local estimate'&&a.level!=='neutral').map(a=>{const hz=alertHazard((a.event||'')+' '+(a.title||''));
+    return {hz,hzs:[hz],lv:ALERT_C[a.level]?a.level:'yellow',name:hzName(hz),text:a.title||'',issuer:a.issuer||a.source,web:'',texts:[{language:'en',event:a.event||'',headline:a.title||'',description:'',instruction:'',area:''}],
+      sources:[{source:a.source}],sent:isoEpoch(a.start,off),refs:['~'+(a.event||'')+'|'+a.level+'|'+a.start],start:isoEpoch(a.start,off),end:isoEpoch(a.end,off),official:true,local:false}});
+  p.official=p.official.filter(a=>Number.isFinite(a.start)&&Number.isFinite(a.end));
   return p}
 
 // ---------- screen choices kept in settings.json (key "ui") ----------

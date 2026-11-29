@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 import re
 import threading
 from datetime import datetime
@@ -14,7 +15,7 @@ gi.require_version("WebKit", "6.0")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
-from . import api
+from . import api, cap
 from . import alerts
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, save, load_cache, save_cache
 from . import __version__
@@ -541,18 +542,16 @@ class App(Adw.Application):
                     marine_error = str(exc)
                     print(f"Optional marine forecast unavailable: {exc}")
 
-            air = api.fetch_air_quality(location, hours)
-            if (location.country_code or "").upper() in alerts.METEOALARM_CC:
-                official_alerts = alerts.fetch_official_alerts(
-                    location.country_code, location.region
-                )
-            else:
-                official_alerts = alerts.fetch_kde_alerts(
-                    location.latitude, location.longitude
-                )
-            payload = prepare(location, weather, air, units, official_alerts=official_alerts)
+            # Official warnings of the place from its own sources (Android 1.5.0), read alongside the air quality.
+            alert_source = location_sources(self.settings, location)["alertSource"]
+            with ThreadPoolExecutor(1) as pool:
+                alerts_job = pool.submit(cap.fetch_unified, location, alert_source)
+                air = api.fetch_air_quality(location, hours)
+                official = alerts_job.result()
+            payload = prepare(location, weather, air, units, official_alerts=[])
             payload["marine"] = marine
             payload["marine_error"] = marine_error
+            payload["official"] = official
             save_cache(location, payload)
             GLib.idle_add(self._finish_refresh, payload, None, generation)
 

@@ -24,6 +24,7 @@ app_datas = [
     ('perun_weather/data/*.css', 'perun_weather/data'),
     ('perun_weather/data/*.txt', 'perun_weather/data'),
     ('perun_weather/data/app/*', 'perun_weather/data/app'),
+    ('perun_weather/data/meteoalarm/*.json', 'perun_weather/data/meteoalarm'),
 ]
 
 # Qt WebEngine carries Chromium resources, helper executables, ICU data,
