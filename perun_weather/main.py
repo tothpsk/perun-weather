@@ -112,12 +112,18 @@ class App(Adw.Application):
 
         window.set_content(box)
         window.present()
-        self.web.load_uri(Gio.File.new_for_path(str(ui_entry())).get_uri())
+        self.load_ui()
+
+    def load_ui(self):
+        lang = "en" if self.settings.lang == "en" else "sk"
+        self.ready = False
+        self.web.load_uri(Gio.File.new_for_path(str(ui_entry())).get_uri() + "?lang=" + lang)
 
     def on_loaded(self, web, event):
         if event == WebKit.LoadEvent.FINISHED:
             self.ready = True
             self.push_locations()
+            self.redraw_from_cache()
             self.refresh()
 
     def call_js(self, script):
@@ -251,7 +257,12 @@ class App(Adw.Application):
                     self.settings.smoothing = int(value)
                     self.redraw_from_cache()
                 elif key == "lang":
+                    changed = self.settings.lang != value
                     self.settings.lang = value
+                    if changed and ui_entry().parent.name == "app":
+                        save(self.settings)
+                        self.load_ui()
+                        return
                 elif key == "aqi_scale":
                     self.settings.aqi_scale = "us" if value == "us" else "eu"
                 elif key == "marine_enabled":

@@ -2,13 +2,14 @@
 // formatting, tooltips and help, data loading (Open-Meteo live, bundled snapshot as fallback).
 'use strict';
 const $=id=>document.getElementById(id);
+const DEC=LANG==='en'?'.':',';
 const C={bg:'#323E4F',panel:'#202833',edge:'#4B586C',text:'#E8EAF0',muted:'#BBC4D2',blue:'#4FC3F7',grey:'#5B6577',badge:'#111A24',
   alt:'#2A3543',line:'#18212C',green:'#88DCA1',gold:'#FFD166'};
 const NaNv=v=>v==null||!Number.isFinite(v);
 const ok=v=>v!=null&&Number.isFinite(v);
 
 // ---------- numbers ----------
-const num=(v,d=0)=>{if(!ok(v))return'—';let s=Math.abs(v).toFixed(d);if(+s===0)return(0).toFixed(d).replace('.',',');return(v<0?'−':'')+s.replace('.',',')};
+const num=(v,d=0)=>{if(!ok(v))return'—';let s=Math.abs(v).toFixed(d);if(+s===0)return(0).toFixed(d).replace('.',DEC);return(v<0?'−':'')+s.replace('.',DEC)};
 // ---------- units (WeatherUnits.kt): data stay in °C, km/h, hPa, mm and cm; convert only for display ----------
 const UNITS={temp:'c',wind:'kmh',pres:'hpa',prec:'mm'};
 const W_DIV={kmh:1,ms:3.6,mph:1.609344,kn:1.852},W_SYM={kmh:'km/h',ms:'m/s',mph:'mph',kn:'kn'};
@@ -29,8 +30,8 @@ function tempDotColor(t){if(!ok(t))return C.grey;const s=[[-40,110,30,160],[-25,
   const f=(c-lo[0])/((hi[0]-lo[0])||1);return rgb(lo[1]+(hi[1]-lo[1])*f,lo[2]+(hi[2]-lo[2])*f,lo[3]+(hi[3]-lo[3])*f)}
 const UVB=[[11,'#998CFF'],[10,'#B54CFF'],[9,'#FF0099'],[8,'#D8001D'],[7,'#E82C0E'],[6,'#F85900'],[5,'#F88700'],[4,'#F8B600'],[3,'#F7E400'],[2,'#A0CE00'],[0,'#4EB400']];
 const uvColor=v=>!ok(v)||v<0?C.grey:UVB.find(b=>v>=b[0])[1];
-const uvLabel=v=>!ok(v)?'Údaj nedostupný':v<3?'Nízka':v<6?'Mierna':v<8?'Vysoká':v<11?'Veľmi vysoká':'Extrémna';
-const AQIB=[[20,'#50F0E6','Dobrá'],[40,'#50CCAA','Prijateľná'],[60,'#F0E641','Mierna'],[80,'#FF5050','Zlá'],[100,'#960032','Veľmi zlá'],[1e9,'#7D2181','Extrémne zlá']];
+const uvLabel=v=>!ok(v)?_t('Údaj nedostupný'):v<3?_t('Nízka'):v<6?_t('Mierna'):v<8?_t('Vysoká'):v<11?_t('Veľmi vysoká'):_t('Extrémna');
+const AQIB=[[20,'#50F0E6',_t('Dobrá')],[40,'#50CCAA',_t('Prijateľná')],[60,'#F0E641',_t('Mierna')],[80,'#FF5050',_t('Zlá')],[100,'#960032',_t('Veľmi zlá')],[1e9,'#7D2181',_t('Extrémne zlá')]];
 const aqiBand=v=>!ok(v)||v<0?null:AQIB.find(b=>v<=b[0]);
 // Air quality screen uses its own six colours (AirQualityScreen.kt) with the European AQI bands.
 const AQC=['#50D7B7','#9CCC65','#FFCA28','#FF8A65','#EF5350','#AB47BC'];
@@ -39,25 +40,26 @@ const aqColor=v=>{const l=aqLevel(v);return l<0?'#8294AD':AQC[l]};
 const windAlert=k=>!ok(k)||k<50?null:k<62?'#FDD835':k<89?'#FB8C00':'#E53935';
 const BFT_L=[0,1.1,5.8,12.2,19.8,28.8,38.9,50,61.9,74.9,88.2,102.6,117.7];
 const BFT_C=['#6270B7','#39619F','#4994A9','#4D8D7C','#53A553','#359E35','#A69D50','#A0645C','#AF5088','#754A92','#45698D','#5B9098','#7D44A5'];
-const BFT_N=['Bezvetrie','Vánok','Slabý vietor','Mierny vietor','Dosť čerstvý vietor','Čerstvý vietor','Silný vietor','Prudký vietor','Búrlivý vietor','Víchrica','Silná víchrica','Mohutná víchrica','Orkán'];
+const BFT_N=[_t('Bezvetrie'),_t('Vánok'),_t('Slabý vietor'),_t('Mierny vietor'),_t('Dosť čerstvý vietor'),_t('Čerstvý vietor'),_t('Silný vietor'),_t('Prudký vietor'),_t('Búrlivý vietor'),_t('Víchrica'),_t('Silná víchrica'),_t('Mohutná víchrica'),_t('Orkán')];
 const bft=k=>{if(!ok(k)||k<0)return-1;let i=0;for(let j=0;j<BFT_L.length;j++)if(k>=BFT_L[j])i=j;return i};
 const fw=k=>{const i=bft(k);return i<0?C.muted:BFT_C[i]};
-function humidityBand(h,dew){if(!ok(h))return null;if(h<30)return{c:'#E6C27A',n:'Suchý vzduch'};if(!ok(dew))return null;if(dew>=21)return{c:'#FF6B6B',n:'Dusno'};if(dew>=16)return{c:'#FFB74D',n:'Vlhká'};return{c:'#66D17A',n:'Príjemná'}}
-function pressureBand(d){if(!ok(d))return{c:C.grey,n:'Údaj nedostupný'};if(d>=3)return{c:'#1E6FD9',n:'Rýchlo stúpa'};if(d>=1)return{c:'#4FC3F7',n:'Stúpa'};if(d<=-3)return{c:'#FF6B6B',n:'Rýchlo klesá'};if(d<=-1)return{c:'#FFB74D',n:'Klesá'};return{c:'#66D17A',n:'Stabilný'}}
-function visibilityBand(m){if(!ok(m))return null;const k=m/1000;if(k>=10)return{c:'#66D17A',n:'Dobrá'};if(k>=4)return{c:'#FFD166',n:'Znížená'};if(k>=1)return{c:'#FB8C00',n:'Zlá'};return{c:'#E53935',n:'Hmla'}}
-const cloudName=x=>!ok(x)?'Údaj nedostupný':x<12.5?'Jasno':x<37.5?'Prevažne jasno':x<62.5?'Polooblačno':x<87.5?'Prevažne oblačno':'Zamračené';
+function humidityBand(h,dew){if(!ok(h))return null;if(h<30)return{c:'#E6C27A',n:_t('Suchý vzduch')};if(!ok(dew))return null;if(dew>=21)return{c:'#FF6B6B',n:_t('Dusno')};if(dew>=16)return{c:'#FFB74D',n:_t('Vlhká')};return{c:'#66D17A',n:_t('Príjemná')}}
+function pressureBand(d){if(!ok(d))return{c:C.grey,n:_t('Údaj nedostupný')};if(d>=3)return{c:'#1E6FD9',n:_t('Rýchlo stúpa')};if(d>=1)return{c:'#4FC3F7',n:_t('Stúpa')};if(d<=-3)return{c:'#FF6B6B',n:_t('Rýchlo klesá')};if(d<=-1)return{c:'#FFB74D',n:_t('Klesá')};return{c:'#66D17A',n:_t('Stabilný')}}
+function visibilityBand(m){if(!ok(m))return null;const k=m/1000;if(k>=10)return{c:'#66D17A',n:_t('Dobrá')};if(k>=4)return{c:'#FFD166',n:_t('Znížená')};if(k>=1)return{c:'#FB8C00',n:_t('Zlá')};return{c:'#E53935',n:_t('Hmla')}}
+const cloudName=x=>!ok(x)?_t('Údaj nedostupný'):x<12.5?_t('Jasno'):x<37.5?_t('Prevažne jasno'):x<62.5?_t('Polooblačno'):x<87.5?_t('Prevažne oblačno'):_t('Zamračené');
 const cloudGrey=x=>{if(!ok(x))return C.grey;const g=Math.max(0,Math.min(243,Math.round(190-x*.9)));return rgb(g,g,g)};
 function precipType(r,s,sn){const wet=r>0||s>0;return wet&&sn>0?'#B388FF':sn>0?'#E8EAF0':r>0?C.blue:s>0?'#2196C9':null}
-const precipName=(r,s,sn)=>{const wet=r>0||s>0;return wet&&sn>0?'Dážď so snehom':sn>0?'Sneh':r>0?'Dážď':s>0?'Prehánky':'Bez zrážok'};
+const precipName=(r,s,sn)=>{const wet=r>0||s>0;return wet&&sn>0?_t('Dážď so snehom'):sn>0?_t('Sneh'):r>0?_t('Dážď'):s>0?_t('Prehánky'):_t('Bez zrážok')};
 function probColor(p){if(!ok(p))return C.grey;const v=Math.round(35+.65*p),ch=(a,b)=>Math.round(a+(b-a)*v/100);return rgb(ch(48,79),ch(56,195),ch(69,247))}
-const POLLEN=[['alder_pollen','Jelša',50,200,'PlantAlder'],['birch_pollen','Breza',50,400,'PlantBirch'],['grass_pollen','Tráva',20,50,'PlantGrass'],['mugwort_pollen','Palina',20,50,'PlantMugwort'],['olive_pollen','Oliva',50,200,'PlantOlive'],['ragweed_pollen','Ambrózia',10,50,'PlantRagweed']];
-const POLLEN_C=['#66D17A','#FFB74D','#FF6B6B'],POLLEN_N=['Nízka','Zvýšená','Vysoká'];
+const POLLEN=[['alder_pollen',_t('Jelša'),50,200,'PlantAlder'],['birch_pollen',_t('Breza'),50,400,'PlantBirch'],['grass_pollen',_t('Tráva'),20,50,'PlantGrass'],['mugwort_pollen',_t('Palina'),20,50,'PlantMugwort'],['olive_pollen',_t('Oliva'),50,200,'PlantOlive'],['ragweed_pollen',_t('Ambrózia'),10,50,'PlantRagweed']];
+const POLLEN_C=['#66D17A','#FFB74D','#FF6B6B'],POLLEN_N=[_t('Nízka'),_t('Zvýšená'),_t('Vysoká')];
 const pollenLevel=(p,v)=>!ok(v)?-1:v>=p[3]?2:v>=p[2]?1:0;
 const ALERT_C={yellow:'#FDD835',orange:'#FB8C00',red:'#E53935'};
-const ALERT_N={yellow:'Žltá',orange:'Oranžová',red:'Červená'};
+const ALERT_N={yellow:_t('Žltá'),orange:_t('Oranžová'),red:_t('Červená')};
 const ALERT_S={yellow:['#302C25','#806C42'],orange:['#33271C','#A0622A'],red:['#341F22','#A8393D']};
-const cardinal=d=>!ok(d)?'—':['S','SV','V','JV','J','JZ','Z','SZ'][Math.round(((d%360)+360)%360/45)%8];
-const CODE=c=>c<0||!ok(c)?'Stav nie je dostupný':c==0?'Jasno':c<=2?'Polojasno':c==3?'Zamračené':c==45||c==48?'Hmla':c>=95?'Búrka':[71,73,75,77,85,86].includes(c)?'Sneženie':c>=80?'Prehánky':c>=61?'Dážď':c>=51?'Mrholenie':'Stav nie je dostupný';
+const CARD=LANG==='en'?['N','NE','E','SE','S','SW','W','NW']:['S','SV','V','JV','J','JZ','Z','SZ'];
+const cardinal=d=>!ok(d)?'—':CARD[Math.round(((d%360)+360)%360/45)%8];
+const CODE=c=>c<0||!ok(c)?_t('Stav nie je dostupný'):c==0?_t('Jasno'):c<=2?_t('Polojasno'):c==3?_t('Zamračené'):c==45||c==48?_t('Hmla'):c>=95?_t('Búrka'):[71,73,75,77,85,86].includes(c)?_t('Sneženie'):c>=80?_t('Prehánky'):c>=61?_t('Dážď'):c>=51?_t('Mrholenie'):_t('Stav nie je dostupný');
 
 // ---------- glyphs (PerunGlyphs.kt drawn as SVG) ----------
 function glyph(name,color,size=24,o={}){const g=GL[name];if(!g)return'';const [k,layers]=g;const line=1.75*k;
@@ -116,13 +118,14 @@ const lt=t=>new Date((t+OFF)*1000);
 const two=n=>String(n).padStart(2,'0');
 const hhmm=t=>{const d=lt(t);return two(d.getUTCHours())+':'+two(d.getUTCMinutes())};
 const hourOf=t=>lt(t).getUTCHours();
-const WD=['nedeľa','pondelok','utorok','streda','štvrtok','piatok','sobota'],WS=['ne','po','ut','st','št','pi','so'];
-const MO=['januára','februára','marca','apríla','mája','júna','júla','augusta','septembra','októbra','novembra','decembra'];
+const WD=[_t('nedeľa'),_t('pondelok'),_t('utorok'),_t('streda'),_t('štvrtok'),_t('piatok'),_t('sobota')],WS=[_t('ne'),_t('po'),_t('ut'),_t('st'),_t('št'),_t('pi'),_t('so')];
+const MO=[_t('januára'),_t('februára'),_t('marca'),_t('apríla'),_t('mája'),_t('júna'),_t('júla'),_t('augusta'),_t('septembra'),_t('októbra'),_t('novembra'),_t('decembra')];
 const dKey=t=>{const d=lt(t);return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate()};
-const dmy=t=>{const d=lt(t);return d.getUTCDate()+'. '+(d.getUTCMonth()+1)+'.'};
+const MS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dmy=t=>{const d=lt(t);return LANG==='en'?d.getUTCDate()+' '+MS[d.getUTCMonth()]:d.getUTCDate()+'. '+(d.getUTCMonth()+1)+'.'};
 const dayStart=t=>{const d=lt(t);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())/1000-OFF};
-function dayName(t,now){const a=dayStart(t),b=dayStart(now);if(a===b)return'Dnes';if(Math.round((a-b)/86400)===1)return'Zajtra';const w=WD[lt(t).getUTCDay()];return w[0].toUpperCase()+w.slice(1)}
-const longDate=t=>{const d=lt(t);return WD[d.getUTCDay()]+' '+d.getUTCDate()+'. '+MO[d.getUTCMonth()]};
+function dayName(t,now){const a=dayStart(t),b=dayStart(now);if(a===b)return _t('Dnes');if(Math.round((a-b)/86400)===1)return _t('Zajtra');const w=WD[lt(t).getUTCDay()];return w[0].toUpperCase()+w.slice(1)}
+const longDate=t=>{const d=lt(t);return WD[d.getUTCDay()]+' '+d.getUTCDate()+(LANG==='en'?' ':'. ')+MO[d.getUTCMonth()]};
 
 // ---------- tooltips (hover) and help (click) – desktop form of tap / long press ----------
 const tipEl=()=>$('tip');
@@ -133,8 +136,8 @@ const hideTip=()=>{tipEl().hidden=true};
 document.addEventListener('mouseover',e=>{const d=e.target.closest('[data-tip]');if(d){clearTimeout(tipTimer);showTip(d,d.dataset.tip)}});
 document.addEventListener('mouseout',e=>{const d=e.target.closest('[data-tip]');if(d&&!d.contains(e.relatedTarget))tipTimer=setTimeout(hideTip,80)});
 document.addEventListener('click',e=>{const d=e.target.closest('[data-help]');if(d){e.stopPropagation();hideTip();openHelp(d.dataset.help)}});
-const idot=(color,tip,help,ring=false)=>`<button class="idot" data-tip="${esc(tip)}" data-help="${help}" aria-label="Informácie: ${esc(tip)}"><i style="${ring?`border:1.6px solid ${color}`:`background:${color}`}"></i></button>`;
-const info=(tip,help)=>`<button class="iinfo" data-tip="${esc(tip)}" data-help="${help}" aria-label="Informácie">ⓘ</button>`;
+const idot=(color,tip,help,ring=false)=>`<button class="idot" data-tip="${esc(tip)}" data-help="${help}" aria-label="${_t('Informácie')}: ${esc(tip)}"><i style="${ring?`border:1.6px solid ${color}`:`background:${color}`}"></i></button>`;
+const info=(tip,help)=>`<button class="iinfo" data-tip="${esc(tip)}" data-help="${help}" aria-label="${_t('Informácie')}">ⓘ</button>`;
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const hrow=(c,t,s='')=>`<div class="hrow"><i style="background:${c}"></i><div><b>${t}</b>${s?`<span>${s}</span>`:''}</div></div>`;
 const htext=s=>`<p class="htext">${s}</p>`;
@@ -155,11 +158,11 @@ async function loadEnsemble(p){if(p.ens!==undefined)return p.ens;const q=`latitu
 // Local estimates from the forecast (AlertModel.kt): thunderstorm, gusts, precipitation, heat, cold.
 function localAlerts(p,now){const h=p.h,out=[],i0=h.time.findIndex(t=>t>=now-3600);if(i0<0)return out;
   const win=(n,test,mk)=>{for(let i=i0;i<Math.min(h.time.length,i0+n);i++)if(test(i)){let j=i;while(j+1<h.time.length&&j+1<i0+n&&test(j+1))j++;out.push({...mk(i,j),start:h.time[i],end:h.time[j]+3600,official:false});return}};
-  win(6,i=>[95,96,99].includes(h.weather_code[i]),()=>({hz:'Storm',lv:'red',name:'Búrky',text:'Model predpovedá búrku.'}));
-  win(12,i=>h.wind_gusts_10m[i]>=60,(i,j)=>({hz:'Wind',lv:'orange',name:'Vietor',text:'Nárazy vetra do '+fW(Math.max(...h.wind_gusts_10m.slice(i,j+1)))+' '+uW()+'.'}));
-  win(6,i=>h.precipitation[i]>=10,()=>({hz:'Rain',lv:'orange',name:'Dážď',text:'Hodinový úhrn zrážok od '+fR(10,0)+' '+uR()+'.'}));
-  win(24,i=>h.temperature_2m[i]>=35,()=>({hz:'Heat',lv:'yellow',name:'Vysoké teploty',text:'Teplota od '+num(cT(35))+' '+uT()+'.'}));
-  win(24,i=>h.temperature_2m[i]<=-15,()=>({hz:'Cold',lv:'yellow',name:'Nízke teploty',text:'Teplota do '+num(cT(-15))+' '+uT()+'.'}));
+  win(6,i=>[95,96,99].includes(h.weather_code[i]),()=>({hz:'Storm',lv:'red',name:_t('Búrky'),text:_t('Model predpovedá búrku.')}));
+  win(12,i=>h.wind_gusts_10m[i]>=60,(i,j)=>({hz:'Wind',lv:'orange',name:_t('Vietor'),text:_t('Nárazy vetra do ')+fW(Math.max(...h.wind_gusts_10m.slice(i,j+1)))+' '+uW()+'.'}));
+  win(6,i=>h.precipitation[i]>=10,()=>({hz:'Rain',lv:'orange',name:_t('Dážď'),text:_t('Hodinový úhrn zrážok od ')+fR(10,0)+' '+uR()+'.'}));
+  win(24,i=>h.temperature_2m[i]>=35,()=>({hz:'Heat',lv:'yellow',name:_t('Vysoké teploty'),text:_t('Teplota od ')+num(cT(35))+' '+uT()+'.'}));
+  win(24,i=>h.temperature_2m[i]<=-15,()=>({hz:'Cold',lv:'yellow',name:_t('Nízke teploty'),text:_t('Teplota do ')+num(cT(-15))+' '+uT()+'.'}));
   return out}
 
 // ---------- astronomy (Sun and Moon positions; algorithms after SunCalc, V. Agafonkin, BSD-2) ----------

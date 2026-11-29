@@ -2,7 +2,7 @@
 // data adapter, locations panel and settings.
 'use strict';
 const APP={state:{locations:[],selected:0,auto:true,model:'best_match',marine_enabled:false,radar_enabled:true,icon_models_available:true},payload:null,status:'',key:''};
-const MODELS=[["best_match", "Best match (auto-blend)", ""], ["ecmwf_ifs_hres", "ECMWF IFS HRES (9 km, global)", "Global"], ["ecmwf_ifs", "ECMWF IFS 0.25° (global, 3-6h native)", "Global"], ["ecmwf_aifs", "ECMWF AIFS (AI model, global, 6h native)", "Global"], ["gfs", "GFS (NOAA, global)", "Global"], ["aigfs", "NCEP AIGFS (AI model, global)", "Global"], ["jma_gsm", "JMA GSM (global)", "Global"], ["icon_seamless", "ICON Seamless (DWD, Global + EU + D2)", "Global"], ["icon_global", "ICON Global (DWD, global)", "Global"], ["gem_global", "GEM Global (Canada, global)", "Global"], ["arpege_world", "ARPEGE World (Météo-France, global)", "Global"], ["ukmo_global", "UK Met Office Global (10 km, global)", "Global"], ["cma_grapes", "CMA GRAPES (global)", "Global"], ["icon_eu", "ICON EU (DWD, 7 km, Europe)", "Europe"], ["icon_d2", "ICON D2 (DWD, 2 km, Europe)", "Europe"], ["arpege_europe", "ARPEGE Europe (Météo-France, Europe)", "Europe"], ["knmi_arome_europe", "HARMONIE AROME Europe (KNMI, Europe)", "Europe"], ["harmonie", "DMI Seamless (HARMONIE → ECMWF, Europe)", "Europe"], ["chmi_aladin_seamless", "CHMI ALADIN Seamless (ALADIN → ECMWF, Central Europe)", "Europe"], ["chmi_aladin_ce_2km", "CHMI ALADIN Central Europe (2 km)", "Europe"], ["chmi_aladin_cz_1km", "CHMI ALADIN CZ (1 km, Czechia)", "Europe"]];
+const MODELS=[["best_match", "Best match (auto-blend)", ""], ["ecmwf_ifs_hres", "ECMWF IFS HRES (9 km, global)", "Global"], ["ecmwf_ifs", "ECMWF IFS 0.25° (global, 3-6h native)", "Global"], ["ecmwf_aifs", "ECMWF AIFS (AI model, global, 6h native)", "Global"], ["gfs", "GFS (NOAA, global)", "Global"], ["aigfs", "NCEP AIGFS (AI model, global)", "Global"], ["jma_gsm", "JMA GSM (global)", "Global"], ["icon_seamless", "ICON Seamless (DWD, Global + EU + D2)", "Global"], ["icon_global", "ICON Global (DWD, global)", "Global"], ["gem_global", "GEM Global (Canada, global)", "Global"], ["arpege_world", _t("ARPEGE World (Météo-France, global)"), "Global"], ["ukmo_global", "UK Met Office Global (10 km, global)", "Global"], ["cma_grapes", "CMA GRAPES (global)", "Global"], ["icon_eu", "ICON EU (DWD, 7 km, Europe)", "Europe"], ["icon_d2", "ICON D2 (DWD, 2 km, Europe)", "Europe"], ["arpege_europe", _t("ARPEGE Europe (Météo-France, Europe)"), "Europe"], ["knmi_arome_europe", "HARMONIE AROME Europe (KNMI, Europe)", "Europe"], ["harmonie", "DMI Seamless (HARMONIE → ECMWF, Europe)", "Europe"], ["chmi_aladin_seamless", "CHMI ALADIN Seamless (ALADIN → ECMWF, Central Europe)", "Europe"], ["chmi_aladin_ce_2km", "CHMI ALADIN Central Europe (2 km)", "Europe"], ["chmi_aladin_cz_1km", "CHMI ALADIN CZ (1 km, Czechia)", "Europe"]];
 const EU_ONLY=['icon_d2','icon_eu','arpege_europe','knmi_arome_europe','chmi_aladin_ce_2km','chmi_aladin_cz_1km'];
 
 // ---------- native bridge ----------
@@ -46,16 +46,16 @@ function loadPayload(d){APP.payload=d;const p=adapt(d);
   P=p;OFF=p.off;S.place={name:p.name,lat:p.lat,lon:p.lon};const real=Date.now()/1000,t=P.h.time;S.now=Math.max(t[0],Math.min(t[t.length-1],real));
   P.alerts=[...P.official,...localAlerts(P,S.now)].filter(a=>a.end>S.now).sort((a,b)=>lvN(b.lv)-lvN(a.lv)||a.start-b.start);return true}
 window.renderForecast=function(d){if(!d)return;
-  if(!loadPayload(d)){$('content').innerHTML='<div class="empty">Pre túto lokalitu nie sú dostupné údaje predpovede.</div>';return}
+  if(!loadPayload(d)){$('content').innerHTML=_t('<div class="empty">Pre túto lokalitu nie sú dostupné údaje predpovede.</div>');return}
   renderPlaces();go(S.view);ncRefresh(P.lat,P.lon,updateNowcast)};
 window.setRefreshing=function(on){const b=$('refreshBtn');if(b)b.classList.toggle('spin',!!on)};
 window.showToast=function(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(window._toast);window._toast=setTimeout(()=>t.classList.remove('show'),4000)};
 window.showError=window.showToast;
-window.setStatus=function(m){APP.status=String(m||'').replace(/^Last updated: ([\d:]+)/,'Aktualizované $1').replace(/next auto-refresh: ([\d:]+)/,'ďalšie obnovenie $1').replace('auto-refresh disabled','automatické obnovenie vypnuté');updateFoot()};
+window.setStatus=function(m){APP.status=String(m||'').replace(/^Last updated: ([\d:]+)/,_t('Aktualizované $1')).replace(/next auto-refresh: ([\d:]+)/,_t('ďalšie obnovenie $1')).replace('auto-refresh disabled',_t('automatické obnovenie vypnuté'));updateFoot()};
 window.renderSearchResults=function(list){const box=$('addResults');if(!box)return;APP.results=list||[];
-  box.innerHTML=APP.results.length?APP.results.map((r,i)=>`<button class="res" data-i="${i}"><b>${esc(r.name)}</b><small>${esc([r.region,r.country].filter(Boolean).join(', '))} · ${num(r.latitude,3)}, ${num(r.longitude,3)}</small></button>`).join(''):'<div class="mutedSmall">Nič sa nenašlo. Skús iný názov alebo súradnice, napríklad 48.15, 17.11.</div>';
+  box.innerHTML=APP.results.length?APP.results.map((r,i)=>`<button class="res" data-i="${i}"><b>${esc(r.name)}</b><small>${esc([r.region,r.country].filter(Boolean).join(', '))} · ${num(r.latitude,3)}, ${num(r.longitude,3)}</small></button>`).join(''):_t('<div class="mutedSmall">Nič sa nenašlo. Skús iný názov alebo súradnice, napríklad 48.15, 17.11.</div>');
   box.querySelectorAll('.res').forEach(b=>b.onclick=()=>{native('add_confirm',{location:JSON.stringify(APP.results[+b.dataset.i])});$('addDlg').close()})};
-function updateFoot(){const m=MODELS.find(x=>x[0]===APP.state.model);$('modelNote').textContent='Model: '+(m?m[1].replace(/ \(.*\)$/,''):APP.state.model);$('srcNote').textContent=APP.status}
+function updateFoot(){const m=MODELS.find(x=>x[0]===APP.state.model);$('modelNote').textContent=_t('Model: ')+(m?m[1].replace(/ \(.*\)$/,''):APP.state.model);$('srcNote').textContent=APP.status}
 
 // ---------- nowcast tiles refresh without re-rendering the whole screen ----------
 function updateNowcast(){if(S.view!=='now'||!P)return;const a=$('ncTile'),b=$('stTile'),i=hourIndex(P.h.time,S.now);
@@ -67,43 +67,47 @@ let dragFrom=null;
 function renderPlaces(){const L=APP.state.locations||[],sel=APP.state.selected;
   $('placeList').innerHTML=L.length?L.map((p,k)=>{let t='',s='',a='';
     if(k===sel&&P&&P.h){const i=hourIndex(P.h.time,S.now);t=deg(P.h.temperature_2m[i]);s=sym(P.h.weather_code[i],26,P.h.is_day[i]===1);const lv=(P.alerts||[]).filter(x=>x.start<=S.now+86400)[0]?.lv;if(lv)a=`<i class="adot" style="background:${ALERT_C[lv]}"></i>`}
-    return `<div class="place${k===sel?' on':''}" draggable="true" data-k="${k}" role="button" tabindex="0"><b>${esc(p.name)}</b><span class="t">${s}${t}</span><small>${a}${esc(p.country||'')}</small>${L.length>1?`<button class="del" data-del="${k}" data-tip="Odstrániť lokalitu" aria-label="Odstrániť ${esc(p.name)}">×</button>`:''}</div>`}).join(''):'<div class="mutedSmall pad">Zatiaľ nemáš žiadnu lokalitu. Pridaj ju tlačidlom +.</div>';
+    return `<div class="place${k===sel?' on':''}" draggable="true" data-k="${k}" role="button" tabindex="0"><b>${esc(p.name)}</b><span class="t">${s}${t}</span><small>${a}${esc(p.country||'')}</small>${L.length>1?`<button class="del" data-del="${k}" data-tip="${_t('Odstrániť lokalitu')}" aria-label="${_t('Odstrániť')} ${esc(p.name)}">×</button>`:''}</div>`}).join(''):_t('<div class="mutedSmall pad">Zatiaľ nemáš žiadnu lokalitu. Pridaj ju tlačidlom +.</div>');
   document.querySelectorAll('.place').forEach(el=>{const k=+el.dataset.k;
-    el.onclick=e=>{if(e.target.closest('.del'))return;if(k!==APP.state.selected){APP.state.selected=k;renderPlaces();$('content').innerHTML='<div class="empty">Načítavam údaje…</div>';native('select',{index:k})}};
+    el.onclick=e=>{if(e.target.closest('.del'))return;if(k!==APP.state.selected){APP.state.selected=k;renderPlaces();$('content').innerHTML=_t('<div class="empty">Načítavam údaje…</div>');native('select',{index:k})}};
     el.onkeydown=e=>{if(e.key==='Enter')el.click()};
     el.ondragstart=e=>{dragFrom=k;e.dataTransfer.effectAllowed='move';el.classList.add('drag')};el.ondragend=()=>el.classList.remove('drag');
     el.ondragover=e=>{e.preventDefault();el.classList.add('over')};el.ondragleave=()=>el.classList.remove('over');
     el.ondrop=e=>{e.preventDefault();el.classList.remove('over');if(dragFrom==null||dragFrom===k)return;const o=[...L.keys()];o.splice(k,0,o.splice(dragFrom,1)[0]);dragFrom=null;native('reorder',{order:JSON.stringify(o)})}});
-  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del;if(confirm('Odstrániť lokalitu '+L[k].name+'?'))native('delete',{index:k})})}
-function openAdd(){$('addQuery').value='';$('addResults').innerHTML='<div class="mutedSmall">Zadaj názov obce alebo súradnice.</div>';$('addDlg').showModal();$('addQuery').focus()}
-function searchPlace(){const q=$('addQuery').value.trim();if(!q)return;$('addResults').innerHTML='<div class="mutedSmall">Hľadám…</div>';native('add',{query:q})}
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del;if(confirm(_t('Odstrániť lokalitu ')+L[k].name+'?'))native('delete',{index:k})})}
+function openAdd(){$('addQuery').value='';$('addResults').innerHTML=_t('<div class="mutedSmall">Zadaj názov obce alebo súradnice.</div>');$('addDlg').showModal();$('addQuery').focus()}
+function searchPlace(){const q=$('addQuery').value.trim();if(!q)return;$('addResults').innerHTML=_t('<div class="mutedSmall">Hľadám…</div>');native('add',{query:q})}
 
 // ---------- settings ----------
 function renderSettings(){const s=APP.state,eu=s.icon_models_available!==false;let grp=null,opts='';
-  MODELS.forEach(([v,l,g])=>{if(g!==grp){if(grp)opts+='</optgroup>';if(g)opts+=`<optgroup label="${g==='Global'?'Globálne':'Európa'}">`;grp=g}
-    const off=EU_ONLY.includes(v)&&!eu;opts+=`<option value="${v}"${v===s.model?' selected':''}${off?' disabled':''}>${esc(l)}${off?' – len pre Európu':''}</option>`});opts+='</optgroup>';
+  MODELS.forEach(([v,l,g])=>{if(g!==grp){if(grp)opts+='</optgroup>';if(g)opts+=`<optgroup label="${g==='Global'?_t('Globálne'):_t('Európa')}">`;grp=g}
+    const off=EU_ONLY.includes(v)&&!eu;opts+=`<option value="${v}"${v===s.model?' selected':''}${off?' disabled':''}>${esc(l)}${off?_t(' – len pre Európu'):''}</option>`});opts+='</optgroup>';
   const sw=(k,label,help)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" class="toggle" data-set="${k}"${s[k]?' checked':''}></label>`;
   const sel=(k,label,help,opts)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><select data-unit="${k}">${opts.map(([v,l])=>`<option value="${v}"${(s[k]||opts[0][0])===v?' selected':''}>${l}</option>`).join('')}</select></label>`;
-  $('content').innerHTML=`<div class="settings"><div class="card"><div class="cardHead"><span>Predpoveď</span></div>
-    <label class="setRow"><span><b>Model predpovede</b><small>Best match vyberie najvhodnejší model pre lokalitu. Ak model nemá dáta, aplikácia sa vráti k Best match.</small></span><select id="modelSel">${opts}</select></label>
-    ${sw('auto','Automatické obnovenie','Údaje sa obnovia samy každých 6 hodín.')}
-    ${sw('radar_enabled','Nowcast a búrky z radaru','Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.')}
-    ${sw('marine_enabled','Morské údaje','Teplota mora, vlny a hladina pre pobrežné lokality.')}</div>
-    <div class="card"><div class="cardHead"><span>Jednotky</span></div>
-    ${sel('unit_temp','Teplota','Teplota vzduchu, pocitová teplota, rosný bod a teplota mora.',[['c','°C – stupne Celzia'],['f','°F – stupne Fahrenheita']])}
-    ${sel('unit_wind','Rýchlosť vetra','Vietor, nárazy a pohyb búrok.',[['kmh','km/h'],['ms','m/s'],['mph','mph'],['kn','kn – uzly']])}
-    ${sel('unit_pressure','Tlak vzduchu','Tlak prepočítaný na hladinu mora.',[['hpa','hPa'],['mmhg','mmHg'],['inhg','inHg']])}
-    ${sel('unit_precip','Zrážky','Úhrn zrážok (mm alebo palce) a sneh (cm alebo palce).',[['mm','mm a cm'],['in','palce (in)']])}
-    <div class="ts">Hranice farieb a výstrah ostávajú rovnaké, mení sa len zobrazenie hodnôt.</div></div>
-    <div class="card"><div class="cardHead"><span>O aplikácii</span></div><div class="ts">Perun Weather 6 (vývojová verzia z vetvy v6). Jazyk a nápoveda pribudnú v ďalších krokoch.</div>
-    <div class="ts">Počasie: Open-Meteo (CC BY 4.0) · Ovzdušie: CAMS/Copernicus · Výstrahy: MeteoAlarm · Radar: LibreWXR · Mapy: © OpenStreetMap</div></div></div>`;
+  $('content').innerHTML=`<div class="settings"><div class="card"><div class="cardHead"><span>${_t('Predpoveď')}</span></div>
+    <label class="setRow"><span><b>${_t('Model predpovede')}</b><small>${_t('Best match vyberie najvhodnejší model pre lokalitu. Ak model nemá dáta, aplikácia sa vráti k Best match.')}</small></span><select id="modelSel">${opts}</select></label>
+    ${sw('auto',_t('Automatické obnovenie'),_t('Údaje sa obnovia samy každých 6 hodín.'))}
+    ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}
+    ${sw('marine_enabled',_t('Morské údaje'),_t('Teplota mora, vlny a hladina pre pobrežné lokality.'))}</div>
+    <div class="card"><div class="cardHead"><span>${_t('Jazyk')}</span></div>
+    <label class="setRow"><span><b>${_t('Jazyk')}</b><small>${_t('Jazyk rozhrania. Po zmene sa okno znovu načíta.')}</small></span><select id="langSel"><option value="sk"${LANG==='sk'?' selected':''}>Slovenčina</option><option value="en"${LANG==='en'?' selected':''}>English</option></select></label></div>
+    <div class="card"><div class="cardHead"><span>${_t('Jednotky')}</span></div>
+    ${sel('unit_temp',_t('Teplota'),_t('Teplota vzduchu, pocitová teplota, rosný bod a teplota mora.'),[['c',_t('°C – stupne Celzia')],['f',_t('°F – stupne Fahrenheita')]])}
+    ${sel('unit_wind',_t('Rýchlosť vetra'),_t('Vietor, nárazy a pohyb búrok.'),[['kmh','km/h'],['ms','m/s'],['mph','mph'],['kn',_t('kn – uzly')]])}
+    ${sel('unit_pressure',_t('Tlak vzduchu'),_t('Tlak prepočítaný na hladinu mora.'),[['hpa','hPa'],['mmhg','mmHg'],['inhg','inHg']])}
+    ${sel('unit_precip',_t('Zrážky'),_t('Úhrn zrážok (mm alebo palce) a sneh (cm alebo palce).'),[['mm',_t('mm a cm')],['in',_t('palce (in)')]])}
+    <div class="ts">${_t('Hranice farieb a výstrah ostávajú rovnaké, mení sa len zobrazenie hodnôt.')}</div></div>
+    <div class="card"><div class="cardHead"><span>${_t('O aplikácii')}</span></div><div class="ts">${_t('Perun Weather 6 (vývojová verzia z vetvy v6). Nápoveda a zoznam zmien pribudnú v ďalších krokoch.')}</div>
+    <div class="ts">${_t('Počasie: Open-Meteo (CC BY 4.0) · Ovzdušie: CAMS/Copernicus · Výstrahy: MeteoAlarm · Radar: LibreWXR · Mapy: © OpenStreetMap')}</div></div></div>`;
   $('modelSel').onchange=e=>setSetting('model',e.target.value);
+  $('langSel').onchange=e=>setSetting('lang',e.target.value);
   document.querySelectorAll('[data-unit]').forEach(x=>x.onchange=()=>{APP.state[x.dataset.unit]=x.value;applyUnits();if(APP.payload)loadPayload(APP.payload);renderPlaces();setSetting(x.dataset.unit,x.value)});
   document.querySelectorAll('[data-set]').forEach(c=>c.onchange=()=>{APP.state[c.dataset.set]=c.checked;setSetting(c.dataset.set,c.checked?'true':'false');if(c.dataset.set==='radar_enabled'&&P)ncRefresh(P.lat,P.lon,updateNowcast,true)})}
 
 // ---------- start ----------
 initQtBridge();
+translateStatic();
 shell();updateFoot();
 $('addBtn').onclick=openAdd;$('addGo').onclick=searchPlace;$('addQuery').onkeydown=e=>{if(e.key==='Enter')searchPlace()};
 $('addClose').onclick=()=>$('addDlg').close();$('refreshBtn').onclick=()=>native('refresh');
-$('content').innerHTML='<div class="empty">Načítavam údaje…</div>';
+$('content').innerHTML=_t('<div class="empty">Načítavam údaje…</div>');

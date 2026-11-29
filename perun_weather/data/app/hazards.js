@@ -14,5 +14,9 @@ const MA_SK={'wind':'Vietor','snow-ice':'Sneh a poľadovica','snow/ice':'Sneh a 
   'rain':'Dážď','flooding':'Povodne','flood':'Povodne','rain-flood':'Dážď a povodne','rain flood':'Dážď a povodne','marine-hazard':'Morské javy','marine hazard':'Morské javy','drought':'Sucho'};
 const HZ_SK={Wind:'Vietor',Snow:'Sneh',Ice:'Poľadovica',Storm:'Búrky',Fog:'Hmla',Heat:'Vysoké teploty',Cold:'Nízke teploty',Coastal:'Pobrežné javy',Fire:'Požiare',Avalanche:'Lavíny',Rain:'Dážď',Flood:'Povodne',RainFlood:'Dážď a povodne',
   Marine:'Morské javy',Drought:'Sucho',Hail:'Krupobitie',Dust:'Prach',Cyclone:'Cyklón',Tornado:'Tornádo',Earthquake:'Zemetrasenie',Tsunami:'Cunami',Landslide:'Zosuv',Volcano:'Sopka',Air:'Kvalita ovzdušia',Generic:'Výstraha'};
-function alertName(event,hz,source){const e=String(event||'').trim(),k=e.toLowerCase().replace(/\s+warning$/,'').replace(/^(yellow|orange|red|moderate|severe|extreme)\s+/,'');
+const HZ_EN={Wind:'Wind',Snow:'Snow',Ice:'Ice',Storm:'Thunderstorms',Fog:'Fog',Heat:'High temperatures',Cold:'Low temperatures',Coastal:'Coastal event',Fire:'Forest fire',Avalanche:'Avalanches',Rain:'Rain',Flood:'Flooding',RainFlood:'Rain and flooding',
+  Marine:'Marine hazard',Drought:'Drought',Hail:'Hail',Dust:'Dust',Cyclone:'Cyclone',Tornado:'Tornado',Earthquake:'Earthquake',Tsunami:'Tsunami',Landslide:'Landslide',Volcano:'Volcano',Air:'Air quality',Generic:'Alert'};
+const MA_EN={'snow-ice':'Snow and ice','snow/ice':'Snow and ice'};
+function alertName(event,hz,source){if(typeof LANG!=='undefined'&&LANG==='en'){const e=String(event||'').trim(),k=e.toLowerCase().replace(/\s+warning$/,'').replace(/^(yellow|orange|red|moderate|severe|extreme)\s+/,'');
+    if(source==='MeteoAlarm')return MA_EN[k]||HZ_EN[hz]||e;return e||HZ_EN[hz]}const e=String(event||'').trim(),k=e.toLowerCase().replace(/\s+warning$/,'').replace(/^(yellow|orange|red|moderate|severe|extreme)\s+/,'');
   if(source==='MeteoAlarm')return MA_SK[k]||HZ_SK[hz]||e;return e||HZ_SK[hz]}

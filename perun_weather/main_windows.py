@@ -166,8 +166,14 @@ class App(QObject):
 
     def start(self):
         self.window.show()
-        self.web.load(QUrl.fromLocalFile(str(ui_entry())))
+        self.load_ui()
         return self.qt_app.exec()
+
+    def load_ui(self):
+        url = QUrl.fromLocalFile(str(ui_entry()))
+        url.setQuery("lang=" + ("en" if self.settings.lang == "en" else "sk"))
+        self.ready = False
+        self.web.load(url)
 
     def on_loaded(self, ok):
         if not ok:
@@ -176,6 +182,7 @@ class App(QObject):
 
         self.ready = True
         self.push_locations()
+        self.redraw_from_cache()
         self.refresh()
 
     def call_js(self, script):
@@ -335,7 +342,12 @@ class App(QObject):
                     self.redraw_from_cache()
 
                 elif key == "lang":
+                    changed = self.settings.lang != value
                     self.settings.lang = value
+                    if changed and ui_entry().parent.name == "app":
+                        save(self.settings)
+                        self.load_ui()
+                        return
 
                 elif key == "aqi_scale":
                     self.settings.aqi_scale = "us" if value == "us" else "eu"

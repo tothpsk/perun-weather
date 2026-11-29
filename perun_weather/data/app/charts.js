@@ -56,15 +56,15 @@ function timeChart(el,cfg){
     let d0=dayStart(start);const perDay=x(start+86400)-x(start);
     for(let d=d0;d<end;d+=86400){const a=Math.max(left,x(d)),b=Math.min(right,x(d+86400));if(b<=a)continue;if(x(d)>=left)o+=`<line x1="${x(d)}" x2="${x(d)}" y1="${top}" y2="${bottom}" stroke="${C.edge}" stroke-opacity=".6" stroke-width=".7"/>`;
       if(cfg.hourLabels){[6,12,18].forEach(hh=>{const xx=x(d+hh*3600);if(xx>left+8&&xx<right-8)o+=tx(two(hh),xx,bottom+13,'#8C9BB2','text-anchor="middle" font-size="9"')})}
-      else{const nm=dayName(d+43200,cfg.now),wd=WS[lt(d+43200).getUTCDay()],full=(nm==='Dnes'||nm==='Zajtra'?nm:wd)+' · '+dmy(d+43200),mid=wd+' '+lt(d+43200).getUTCDate()+'.',s=textW(full)+6<perDay?full:textW(mid)+4<perDay?mid:lt(d+43200).getUTCDate()+'.';
-        if(x(d+43200)>=left&&x(d+43200)<=right)o+=tx(s,(a+b)/2,bottom+14,wd==='so'||wd==='ne'?'#E8EAF0':C.muted,'text-anchor="middle"')}}
+      else{const nm=dayName(d+43200,cfg.now),wd=WS[lt(d+43200).getUTCDay()],full=(nm===_t('Dnes')||nm===_t('Zajtra')?nm:wd)+' · '+dmy(d+43200),mid=wd+' '+lt(d+43200).getUTCDate()+'.',s=textW(full)+6<perDay?full:textW(mid)+4<perDay?mid:lt(d+43200).getUTCDate()+'.';
+        if(x(d+43200)>=left&&x(d+43200)<=right)o+=tx(s,(a+b)/2,bottom+14,wd===_t('so')||wd===_t('ne')?'#E8EAF0':C.muted,'text-anchor="middle"')}}
     if(cfg.windDir){idx.forEach(i=>{if(hourOf(cfg.times[i])%12!==0)return;const dir=cfg.windDir[i];if(!ok(dir))return;const xx=x(cfg.times[i]);if(xx<left||xx>right)return;const a=(dir+180)*Math.PI/180,vx=Math.sin(a),vy=-Math.cos(a),cx=xx,cy=top-7,tx_=cx+vx*5,ty_=cy+vy*5,sx=-vy*2,sy=vx*2;
       o+=`<path d="M${cx-vx*5} ${cy-vy*5}L${tx_} ${ty_}M${tx_} ${ty_}L${tx_-vx*3+sx} ${ty_-vy*3+sy}M${tx_} ${ty_}L${tx_-vx*3-sx} ${ty_-vy*3-sy}" stroke="#66D17A" stroke-width="1" fill="none"/>`})}
     if(cfg.extra)o+=cfg.extra({x,y:v=>y(shown[0],v),top,bottom,left,right});
     // now marker (white) and the cursor layer
     const marker=(t,c,s,by)=>{const xx=x(t);if(xx<left-1||xx>right+1)return'';const w=textW(s,9.5)+6,bx=Math.max(left-3,Math.min(right-w+3,xx-w/2));
       return `<line x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}" stroke="${c}"/><rect x="${bx}" y="${by}" width="${w}" height="15" rx="3" fill="${C.badge}"/><text x="${bx+3}" y="${by+11}" fill="${c}" font-size="9.5">${s}</text><line x1="${xx}" x2="${xx}" y1="${by+15}" y2="${top}" stroke="${c}" stroke-width=".7"/>`};
-    if(cfg.now&&cfg.now>=start&&cfg.now<=end)o+=marker(cfg.now,C.text,'Teraz '+hhmm(cfg.now),0);
+    if(cfg.now&&cfg.now>=start&&cfg.now<=end)o+=marker(cfg.now,C.text,_t('Teraz ')+hhmm(cfg.now),0);
     o+=`<g class="cur"></g><rect class="hit" x="${left}" y="${top}" width="${wd}" height="${bottom-top}" fill="transparent"/></svg>`;
     el.innerHTML=o;const svg=el.querySelector('svg'),cur=svg.querySelector('.cur'),hit=svg.querySelector('.hit');
     const draw=t=>{if(t==null){cur.innerHTML='';return}let bi=-1,bd=1e12;idx.forEach(i=>{const d=Math.abs(cfg.times[i]-t);if(d<bd){bd=d;bi=i}});if(bi<0||bd>step*1.5){cur.innerHTML='';return}
@@ -88,7 +88,7 @@ function timeChart(el,cfg){
 function meteogram(el,cfg){let sel=null;
   function render(){const W=Math.max(420,el.clientWidth),rh=cfg.rowH||44,rows=cfg.rows,left=40,right=W-12,wd=right-left,top=cfg.symbols?68:44,bottom=top+rows.length*rh,H=bottom+26;
     const {start,end,idx}=cfg.day,times=cfg.times,x=t=>left+(t-start)/(end-start)*wd;const now=cfg.now;
-    let o=`<svg width="${W}" height="${H}" class="mg" role="img" aria-label="${esc(cfg.title||'Hodinový prehľad')}">`;
+    let o=`<svg width="${W}" height="${H}" class="mg" role="img" aria-label="${esc(cfg.title||_t('Hodinový prehľad'))}">`;
     if(cfg.symbols){idx.forEach(i=>{o+=`<rect x="${x(times[i])}" y="40" width="${x(Math.min(times[i]+3600,end))-x(times[i])+.3}" height="28" fill="${cfg.isDay(i)?'#25303C':'#202833'}"/>`});
       idx.forEach(i=>{if(hourOf(times[i])%3===1)o+=at(sym(cfg.symbols[i],24,cfg.isDay(i)),x(times[i])+(x(times[i]+3600)-x(times[i]))/2-12,42)})}
     rows.forEach((r,ri)=>{const y0=top+ri*rh,y1=y0+rh;o+=`<rect x="0" y="${y0}" width="${W}" height="${rh}" fill="${ri%2?C.alt:C.panel}"/>`;
@@ -111,7 +111,7 @@ function meteogram(el,cfg){let sel=null;
     o+=`<rect x="0" y="${bottom}" width="${W}" height="1" fill="${C.line}"/>`;
     for(let k=0;k<=4;k++){const xx=x(start+k*6*3600);o+=tx(k===4?'24:00':two(k*6)+':00',Math.min(right-28,Math.max(left,xx-14)),bottom+16,C.muted)}
     const marker=(t,c,s,by)=>{const xx=x(t),w=textW(s,9.5)+6,bx=Math.max(left,Math.min(right-w,xx-w/2));return `<line x1="${xx}" x2="${xx}" y1="${by+15}" y2="${bottom}" stroke="${c}"/><rect x="${bx}" y="${by}" width="${w}" height="15" rx="3" fill="${C.badge}"/><text x="${bx+3}" y="${by+11}" fill="${c}" font-size="9.5">${s}</text>`};
-    if(now>=start&&now<end)o+=marker(now,'#FFFFFF','Teraz '+hhmm(now),2);
+    if(now>=start&&now<end)o+=marker(now,'#FFFFFF',_t('Teraz ')+hhmm(now),2);
     if(sel!=null)o+=marker(sel,C.blue,hhmm(sel),20);
     o+=`<rect class="hit" x="${left}" y="40" width="${wd}" height="${bottom-40}" fill="transparent"/></svg>`;el.innerHTML=o;
     const svg=el.querySelector('svg'),hit=svg.querySelector('.hit');
