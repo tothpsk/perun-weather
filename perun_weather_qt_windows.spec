@@ -52,6 +52,7 @@ hidden_imports = pyside6_hiddenimports + [
     'perun_weather.notify',
     'perun_weather.places',
     'perun_weather.tray_svg',
+    'perun_weather.qt_scheme',
     'perun_weather.config',
     'perun_weather.normalize',
     'perun_weather.main_windows',

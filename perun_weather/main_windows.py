@@ -15,7 +15,7 @@ from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
-from . import autostart, cap, notify, places, rules
+from . import autostart, cap, notify, places, qt_scheme, rules
 from . import api
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
 from . import __version__
@@ -25,6 +25,9 @@ from .normalize import prepare
 
 
 ASSETS = Path(__file__).parent / "data"
+
+# Must happen before the QApplication exists.
+qt_scheme.register_scheme()
 
 
 def ui_entry() -> Path:
@@ -166,6 +169,8 @@ class App(QObject):
         self.window.setWindowTitle("Perun Weather")
         self.window.resize(1800, 940)
 
+        # Serve the front end ourselves, see qt_scheme.py.
+        self.asset_handler = qt_scheme.install(ASSETS)
         self.web = QWebEngineView()
         # PERUN WINDOWS REMOTE MAP RESOURCES V1
         self.web.settings().setAttribute(
@@ -385,7 +390,7 @@ class App(QObject):
     def load_ui(self):
         if self.tray is not None:
             self.apply_background()
-        url = QUrl.fromLocalFile(str(ui_entry()))
+        url = qt_scheme.url_for(ui_entry().relative_to(ASSETS).as_posix())
         url.setQuery("lang=" + ("en" if self.settings.lang == "en" else "sk"))
         self.ready = False
         self.web.load(url)
