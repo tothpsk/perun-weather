@@ -1,5 +1,5 @@
 Name:           perun-weather
-Version:        6.0.0
+Version:        6.0.1
 Release:        1%{?dist}
 Summary:        Weather, made visible - interactive charts powered by Open-Meteo
 
@@ -60,7 +60,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.tothpsk.Per
 %{_datadir}/icons/hicolor/symbolic/apps/io.github.tothpsk.PerunWeather-symbolic.svg
 
 %changelog
-* Mon Nov 30 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 6.0.0-1
+* Mon Nov 30 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 6.0.1-1
 - New interface based on the Perun Weather Android app 1.5.0
 - Per-place models, ensemble, nowcast and alert sources; Android backup format
 - Notifications: alerts, custom rules, daily summaries and a panel value with symbol, unit and wind arrow
