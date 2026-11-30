@@ -17,7 +17,6 @@ gi.require_version("WebKit", "6.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
 from . import api, autostart, cap, notify, places, rules
-from . import alerts
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, save, load_cache, save_cache
 from . import __version__
 from . import backup
@@ -28,10 +27,7 @@ ASSETS = Path(__file__).parent / "data"
 
 
 def ui_entry() -> Path:
-    """Front end of version 6; PERUN_UI=legacy opens the old chart.html for comparison."""
-    import os
-    if os.environ.get("PERUN_UI", "").lower() == "legacy":
-        return ASSETS / "chart.html"
+    """The front end of the app (data/app, version 6)."""
     return ASSETS / "app" / "index.html"
 EUROPE_BOUNDS = {"min_lat": 34.0, "max_lat": 72.5, "min_lon": -25.5, "max_lon": 45.5}
 EUROPE_ONLY_MODELS = {"icon_d2", "icon_eu", "arpege_europe", "knmi_arome_europe", "chmi_aladin_ce_2km", "chmi_aladin_cz_1km"}
@@ -691,7 +687,7 @@ class App(Adw.Application):
         generation = self.refresh_generation
         location = self.settings.locations[self.settings.selected]
         # Version 6: data are always fetched in metric units; the front end converts them.
-        units = "metric" if ui_entry().parent.name == "app" else self.settings.units
+        units = "metric"
         hours = self.settings.hours
         model = location_sources(self.settings, location)["weatherModel"]
         marine_enabled = self.settings.marine_enabled

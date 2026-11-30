@@ -1,0 +1,35 @@
+# Flatpak build of Perun Weather (GTK 4, libadwaita, WebKitGTK 6 and PyGObject come with the GNOME runtime).
+# Local build:  flatpak-builder --user --install --force-clean build packaging/flatpak/io.github.tothpsk.PerunWeather.yml
+app-id: io.github.tothpsk.PerunWeather
+runtime: org.gnome.Platform
+runtime-version: '49'
+sdk: org.gnome.Sdk
+command: perun-weather
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # icon in the panel (StatusNotifierItem) on KDE and on GNOME with the AppIndicator extension
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --own-name=org.kde.*
+modules:
+  - name: perun-weather
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/share/perun-weather
+      - cp -r perun_weather /app/share/perun-weather/
+      - install -Dm755 packaging/flatpak/perun-weather.sh /app/bin/perun-weather
+      - install -Dm644 data/io.github.tothpsk.PerunWeather.desktop /app/share/applications/io.github.tothpsk.PerunWeather.desktop
+      - install -Dm644 data/io.github.tothpsk.PerunWeather.svg /app/share/icons/hicolor/scalable/apps/io.github.tothpsk.PerunWeather.svg
+      - install -Dm644 data/io.github.tothpsk.PerunWeather-symbolic.svg /app/share/icons/hicolor/symbolic/apps/io.github.tothpsk.PerunWeather-symbolic.svg
+      - install -Dm644 packaging/flatpak/io.github.tothpsk.PerunWeather.metainfo.xml /app/share/metainfo/io.github.tothpsk.PerunWeather.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - .flatpak-builder
+          - flatpak_app
+          - repo

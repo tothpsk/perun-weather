@@ -15,7 +15,7 @@ from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
-from . import alerts, autostart, cap, notify, places, rules
+from . import autostart, cap, notify, places, rules
 from . import api
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
 from . import __version__
@@ -28,10 +28,7 @@ ASSETS = Path(__file__).parent / "data"
 
 
 def ui_entry() -> Path:
-    """Front end of version 6; PERUN_UI=legacy opens the old chart.html for comparison."""
-    import os
-    if os.environ.get("PERUN_UI", "").lower() == "legacy":
-        return ASSETS / "chart.html"
+    """The front end of the app (data/app, version 6)."""
     return ASSETS / "app" / "index.html"
 EUROPE_BOUNDS = {
     "min_lat": 34.0,
@@ -83,7 +80,7 @@ def _parse_coordinates(query: str):
 
 
 class Bridge(QObject):
-    """Methods available to chart.html through Qt QWebChannel."""
+    """Methods available to the front end through Qt QWebChannel."""
 
     def __init__(self, app):
         super().__init__()
@@ -395,7 +392,7 @@ class App(QObject):
 
     def on_loaded(self, ok):
         if not ok:
-            print("Unable to load chart.html")
+            print("Unable to load the front end")
             return
 
         self.ready = True
@@ -785,7 +782,7 @@ class App(QObject):
 
         location = self.settings.locations[self.settings.selected]
         # Version 6: data are always fetched in metric units; the front end converts them.
-        units = "metric" if ui_entry().parent.name == "app" else self.settings.units
+        units = "metric"
         hours = self.settings.hours
         model = location_sources(self.settings, location)["weatherModel"]
         marine_enabled = self.settings.marine_enabled

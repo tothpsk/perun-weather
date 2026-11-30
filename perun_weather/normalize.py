@@ -39,7 +39,7 @@ def _merge_official_alerts(times: list[str], official_alerts: list[dict] | None)
     """Convert official (MeteoAlarm/WMO SWIC) alerts into the same shape
     _build_alerts() produces: {"level", "icon", "title", "start", "end"},
     where start/end are entries from the `times` array (ISO strings) -
-    exactly what the alerts Gantt chart in chart.html already consumes.
+    exactly what the alerts Gantt chart of the front end consumes.
     """
     if not official_alerts or not times:
         return []

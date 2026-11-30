@@ -1,3 +1,14 @@
+perun-weather (6.0.0-1) unstable; urgency=medium
+
+  * New upstream release 6.0.0.
+  * New interface based on the Perun Weather Android app 1.5.0.
+  * Per-place models, ensemble, nowcast and alert sources; Android backup format.
+  * Notifications: alerts, custom rules, daily summaries and a panel value.
+  * Running in the background with a panel icon and start after login.
+  * Remove the old interface and the bundled Plotly library.
+
+ -- Peter Tóth <tothpsk@users.noreply.github.com>  Mon, 30 Nov 2026 20:00:00 +0100
+
 perun-weather (5.2.0-1) unstable; urgency=medium
 
   * New upstream release 5.2.0.

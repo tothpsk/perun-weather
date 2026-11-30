@@ -19,7 +19,6 @@ block_cipher = None
 
 # Application HTML and JavaScript files.
 app_datas = [
-    ('perun_weather/data/*.html', 'perun_weather/data'),
     ('perun_weather/data/*.js', 'perun_weather/data'),
     ('perun_weather/data/*.css', 'perun_weather/data'),
     ('perun_weather/data/*.txt', 'perun_weather/data'),
@@ -49,7 +48,10 @@ pyside6_hiddenimports = collect_submodules('PySide6.QtWebEngineCore') + [
 # The explicit imports below protect optional/indirect modules from being missed.
 hidden_imports = pyside6_hiddenimports + [
     'perun_weather.api',
-    'perun_weather.alerts',
+    'perun_weather.rules',
+    'perun_weather.notify',
+    'perun_weather.places',
+    'perun_weather.tray_svg',
     'perun_weather.config',
     'perun_weather.normalize',
     'perun_weather.main_windows',
