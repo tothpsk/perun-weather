@@ -152,7 +152,8 @@ document.addEventListener('click',e=>{const d=e.target.closest('[data-help]');if
 // Re-renders a screen without moving it: the scroll positions of the main area survive the new HTML.
 const keepScroll=f=>{const els=[...document.querySelectorAll('.main,.dayList')],t=els.map(e=>e.scrollTop);f();const n=[...document.querySelectorAll('.main,.dayList')];n.forEach((e,i)=>{if(t[i]!=null)e.scrollTop=t[i]})};
 const idot=(color,tip,help,ring=false)=>`<button class="idot" data-tip="${esc(tip)}" data-help="${help}" aria-label="${_t('Informácie')}: ${esc(tip)}"><i style="${ring?`border:1.6px solid ${color}`:`background:${color}`}"></i></button>`;
-const info=(tip,help)=>`<button class="iinfo" data-tip="${esc(tip)}" data-help="${help}" aria-label="${_t('Informácie')}">ⓘ</button>`;
+const INFO_SVG='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="7.6" r="1.25" fill="currentColor"/><path d="M12 10.8v6.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+const info=(tip,help)=>`<button class="iinfo" data-tip="${esc(tip)}" data-help="${help}" aria-label="${_t('Informácie')}">${INFO_SVG}</button>`;
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const hrow=(c,t,s='')=>`<div class="hrow"><i style="background:${c}"></i><div><b>${t}</b>${s?`<span>${s}</span>`:''}</div></div>`;
 const htext=s=>`<p class="htext">${s}</p>`;

@@ -326,8 +326,11 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .fMark{position:absolute;top:0;width:2px;height:22px;transform:translateX(-1px);background:#E8EAF0}.fMark::before{content:"";position:absolute;left:-4px;top:0;border:5px solid transparent;border-top:11px solid #E8EAF0;border-bottom:0}
 .fEnds{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:8px}
 .sumRow{flex-wrap:nowrap;gap:4px}.sumRow div{gap:6px;white-space:nowrap}.sumRow b{font-size:15.5px}.sumDir{display:inline-flex;align-items:center;gap:3px;margin-left:4px}.sumDir svg{vertical-align:middle}
-.place{display:flex;align-items:center;gap:8px;text-align:left;padding:8px 6px 8px 4px;border-radius:15px;border:1px solid var(--edge);background:#202833;user-select:none}
-.place.on{border-color:#4FC3F7;background:#202833}
+.place{display:flex;align-items:center;gap:8px;text-align:left;padding:8px 6px 8px 4px;border-radius:15px;border:1px solid transparent;background:transparent;user-select:none;transition:background .12s,border-color .12s}
+.place:hover,.place:focus-within{border-color:var(--edge);background:#202833}
+.place.on{border-color:#4FC3F7}
+.place .phandle,.place .del{visibility:hidden}
+.place:hover .phandle,.place:hover .del,.place:focus-within .phandle,.place:focus-within .del,.place.drag .phandle{visibility:visible}
 .pwx{width:46px;flex:none;display:flex;flex-direction:column;align-items:center;gap:1px}.pwx b{font-size:13.5px;font-weight:600}
 .pname{flex:1;min-width:0;display:flex;flex-direction:column}.pname b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pname small{color:var(--muted);font-size:12.5px}
 .pmark{display:flex;align-items:center;gap:5px;flex:none}.pmark b{font-size:11.5px;font-weight:700;border:1px solid;border-radius:8px;padding:0 5px}

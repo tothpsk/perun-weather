@@ -108,7 +108,7 @@ function renderAlerts(){const now=S.now,set=alertSet(curSources().alertSource),i
     return lab+(AL.sel===a.refs[0]?alertDetail(a,rows,now):alertCard(a))}).join('');
   $('content').innerHTML=head+`<div class="alertsGrid">${chart}<div class="card"><div class="cardHead" style="margin-left:0"><span>${_t('Prehľad výstrah')}</span></div><div class="alist">${list}</div></div></div>${alertFoot(info)}`;
   bindAlerts(rows,from,total,gut)}
-const info_=tip=>`<button class="iinfo" data-tip="${esc(tip)}" aria-label="${_t('Stručný popis')}">ⓘ</button>`;
+const info_=tip=>`<button class="iinfo" data-tip="${esc(tip)}" aria-label="${_t('Stručný popis')}">${INFO_SVG}</button>`;
 function alertFoot(info){const s=alertSet(curSources().alertSource).filter(x=>x!=='local').map(srcShort);
   return `<div class="foot2">${s.length?_t('Oficiálne výstrahy: ')+s.join(', ')+'.':''}${info&&info.meteo&&alertSet(curSources().alertSource).includes('meteo')?_t(' Zdroj: MeteoAlarm (EUMETNET), údaje národných meteorologických služieb.'):''} ${alertSet(curSources().alertSource).includes('local')?_t('Lokálne odhady počíta Perun Weather z predpovede.'):''}</div>`}
 function alertCard(a){const [bg,bd]=ALERT_S[a.lv];
