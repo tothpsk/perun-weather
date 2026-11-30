@@ -84,6 +84,24 @@ MENU_XML = """
 </node>"""
 
 
+from .tray_svg import TRAY_COLORS, TRAY_SVG  # noqa: E402
+
+
+def tray_icon_dir() -> str:
+    """Writes both panel glyphs into the cache once and returns the folder (the IconThemePath of the item)."""
+    d = Path(GLib.get_user_cache_dir()) / "perun-weather" / "tray"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        for mode, color in TRAY_COLORS.items():
+            f = d / f"perun-weather-tray-{mode}.svg"
+            text = TRAY_SVG.format(c=color)
+            if not f.exists() or f.read_text(encoding="utf-8") != text:
+                f.write_text(text, encoding="utf-8")
+    except OSError:
+        return ""
+    return str(d)
+
+
 def _icon_dir() -> str:
     """A folder with the app icon when it is not installed (running from the sources)."""
     for d in (Path(__file__).resolve().parent.parent / "data", Path(__file__).resolve().parent / "data"):
@@ -92,11 +110,12 @@ def _icon_dir() -> str:
     return ""
 
 
-def _pixmaps(sizes=(22, 32, 48)):
-    """The app icon as ARGB32 pixmaps, for panels that cannot find the icon by name."""
+def _pixmaps(sizes=(22, 32, 48), path: str = ""):
+    """The icon as ARGB32 pixmaps, for panels that cannot find the icon by name."""
     d = _icon_dir()
-    if not d:
+    if not path and not d:
         return []
+    path = path or os.path.join(d, f"{APP_ID}.svg")
     try:
         gi.require_version("GdkPixbuf", "2.0")
         from gi.repository import GdkPixbuf
@@ -105,7 +124,7 @@ def _pixmaps(sizes=(22, 32, 48)):
     out = []
     for s in sizes:
         try:
-            pb = GdkPixbuf.Pixbuf.new_from_file_at_size(os.path.join(d, f"{APP_ID}.svg"), s, s)
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_size(path, s, s)
         except GLib.Error:
             continue
         if not pb.get_has_alpha():
@@ -134,8 +153,12 @@ class LinuxTray:
         self.ids = []
         self.name_id = 0
         self.watch_id = 0
-        self.icon_dir = _icon_dir()
-        self.pixmaps = _pixmaps()
+        self.mode = "dark"
+        self.tray_dir = tray_icon_dir()
+        self.icon_dir = self.tray_dir or _icon_dir()
+        self.icon_name = f"perun-weather-tray-{self.mode}" if self.tray_dir else APP_ID
+        self.pixmaps = self._glyph_pixmaps()
+        self.portal_sub = 0
         self.service = f"org.kde.StatusNotifierItem-{os.getpid()}-1"
         self.shown = False     # a panel (StatusNotifierWatcher) shows the icon
         self.on_change = None
@@ -155,11 +178,65 @@ class LinuxTray:
         # The watcher can start later (the extension is turned on) or restart; the item registers again each time.
         self.watch_id = Gio.bus_watch_name_on_connection(self.bus, WATCHER, Gio.BusNameWatcherFlags.NONE,
                                                          lambda *_: self._appeared(), lambda *_: self._vanished())
+        self.follow_theme()
         return True
+
+    def _glyph_pixmaps(self):
+        if self.tray_dir:
+            px = _pixmaps(path=os.path.join(self.tray_dir, f"perun-weather-tray-{self.mode}.svg"))
+            if px:
+                return px
+        return _pixmaps()
+
+    def set_mode(self, mode: str):
+        """'dark' (white glyph) or 'light' (dark glyph), after the colour scheme of the desktop."""
+        if mode not in TRAY_COLORS or mode == self.mode:
+            return
+        self.mode = mode
+        if self.tray_dir:
+            self.icon_name = f"perun-weather-tray-{mode}"
+        self.pixmaps = self._glyph_pixmaps()
+        if self.bus:
+            self._emit(ITEM_PATH, "org.kde.StatusNotifierItem", "NewIcon", None)
+
+    def follow_theme(self):
+        """The colour scheme from the desktop portal (GNOME, KDE and others): 1 dark, 2 light, 0 no preference."""
+        if not self.bus:
+            return
+
+        def apply(value):
+            try:
+                v = value.unpack() if isinstance(value, GLib.Variant) else value
+                while isinstance(v, GLib.Variant):
+                    v = v.unpack()
+                self.set_mode("light" if int(v) == 2 else "dark")
+            except (TypeError, ValueError):
+                pass
+
+        def done(bus, res):
+            try:
+                apply(bus.call_finish(res).get_child_value(0))
+            except GLib.Error:
+                pass
+        self.bus.call("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Settings",
+                      "Read", GLib.Variant("(ss)", ("org.freedesktop.appearance", "color-scheme")), None,
+                      Gio.DBusCallFlags.NONE, 3000, None, done)
+
+        def changed(_bus, _sender, _path, _iface, _signal, params):
+            ns, key, value = params.unpack()[0], params.unpack()[1], params.get_child_value(2)
+            if ns == "org.freedesktop.appearance" and key == "color-scheme":
+                apply(value)
+        if not self.portal_sub:
+            self.portal_sub = self.bus.signal_subscribe("org.freedesktop.portal.Desktop", "org.freedesktop.portal.Settings",
+                                                        "SettingChanged", "/org/freedesktop/portal/desktop", None,
+                                                        Gio.DBusSignalFlags.NONE, changed)
 
     def stop(self):
         if not self.bus:
             return
+        if self.portal_sub:
+            self.bus.signal_unsubscribe(self.portal_sub)
+            self.portal_sub = 0
         for i in self.ids:
             self.bus.unregister_object(i)
         self.ids = []
@@ -222,7 +299,7 @@ class LinuxTray:
         values = {
             "Category": GLib.Variant("s", "ApplicationStatus"), "Id": GLib.Variant("s", "perun-weather"),
             "Title": GLib.Variant("s", title), "Status": GLib.Variant("s", "Active"), "WindowId": GLib.Variant("i", 0),
-            "IconName": GLib.Variant("s", APP_ID), "IconPixmap": GLib.Variant("a(iiay)", self.pixmaps),
+            "IconName": GLib.Variant("s", self.icon_name), "IconPixmap": GLib.Variant("a(iiay)", self.pixmaps),
             "IconThemePath": GLib.Variant("s", self.icon_dir), "OverlayIconName": GLib.Variant("s", ""),
             "AttentionIconName": GLib.Variant("s", ""),
             "ToolTip": GLib.Variant("(sa(iiay)ss)", (APP_ID, [], "Perun Weather", self.tooltip)),

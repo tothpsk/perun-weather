@@ -247,17 +247,18 @@ function setPages(){const s=APP.state,uiS=s.ui||{};
   ['language',_t('Jazyk'),'SetLanguage',LANG==='en'?'English':'Slovenčina'],
   ['units',_t('Jednotky a kvalita ovzdušia'),'SetUnits',`${uT()} · ${uW()} · ${uP()} · ${_t('AQI detailu: ')}${s.aqi_scale==='us'?'US AQI':'EU AQI'}`],
   ['tiles',_t('Dlaždice'),'SetOverview',tilesOn+_t(' z ')+tileDefaults().length+_t(' zapnutých')],
-  ['forecast',_t('Grafy a predpoveď'),'SetForecast',_t('Percentily obálky ')+`P${envLo()}–P${envHi()}`],
+  ['forecast',_t('Grafy a predpoveď'),'SetForecast',_t('Percentily obálky ')+`P${envLo()}–P${envHi()} · `+_t('písmo ')+({s:_t('normálne'),m:_t('väčšie'),l:_t('najväčšie')})[(s.ui||{}).chartFont||'m']],
   ['sources',_t('Zdroje údajov'),'Map',_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))],
   ['backup',_t('Záloha a obnova'),'SetBackup',_t('Exportovať alebo obnoviť konfiguráciu')],
   ['about',_t('O aplikácii'),'SetAbout',_t('Verzia, autor, licencia a zdroje údajov')]]}
 function renderSettings(){const pages=setPages();if(!S.setPage||!pages.find(p=>p[0]===S.setPage))S.setPage=pages[0][0];
   const hub=pages.map(([id,t,g,sum])=>`<button class="hubRow${id===S.setPage?' on':''}" data-page="${id}">${id==='sources'?nav(g,24,C.blue):glyph(g,C.blue,24)}<span><b>${t}</b><small>${esc(sum)}</small></span><i>›</i></button>`).join('');
-  const sc=$('content').scrollTop;
+  const m=document.querySelector('.main'),sc=m?m.scrollTop:0;
+  $('viewTitle').textContent=_t('Nastavenia')+' · '+pages.find(p=>p[0]===S.setPage)[1];
   $('content').innerHTML=`<div class="setWrap"><div class="card setHub">${hub}</div><div class="setPage">${setPage(S.setPage)}</div></div>`;
-  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{S.setPage=b.dataset.page;renderSettings()});
-  hookSettings();$('content').scrollTop=sc}
-function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head=`<h2 class="setTitle">${p[1]}</h2>`;
+  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{S.setPage=b.dataset.page;renderSettings();if(m)m.scrollTop=0});
+  hookSettings();if(m)m.scrollTop=sc}
+function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head='';
   const sw=(k,label,help)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" class="toggle" data-set="${k}"${s[k]?' checked':''}></label>`;
   if(id==='refresh')return head+`<div class="card">${sgroup(_t('Interval obnovovania'),chips('refm',REFRESH.map(m=>[m,refLabel(m)]),s.refresh_minutes>0?s.refresh_minutes:0),setInfo('setRefresh',_t('Interval obnovovania'),(s.background?_t('Údaje sa obnovujú, kým aplikácia beží, aj so zatvoreným oknom. Pri spustení a pri výbere lokality sa načítajú vždy.'):_t('Údaje sa obnovujú, kým je okno otvorené. Pri spustení a pri výbere lokality sa načítajú vždy.'))))}
     ${sgroup(_t('Stav'),`<div class="ts">${esc(APP.status||_t('Zatiaľ žiadna aktualizácia.'))}</div><button class="pill" id="setRefreshNow">${_t('Obnoviť teraz')}</button>`)}</div>
@@ -275,7 +276,8 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head=`<h2
     return head+`<div class="card"><div class="sgHead"><span>${_t('Dlaždice obrazovky Teraz')}</span>${setInfo('setTiles',_t('Dlaždice'),_t('Zaškrtnuté dlaždice sa zobrazia na obrazovke Teraz. Poradie zmeníš potiahnutím za úchyt vľavo. Morské dlaždice sa zobrazia len pri zapnutých morských údajoch a pobrežnej lokalite.'))}</div>
     <div class="tileGrid" id="tileGrid">${tileOrder().map(k=>`<div class="tcell" draggable="true" data-tk="${k}"><span class="drag" aria-hidden="true">${nav('Drag',18,C.muted)}</span><label><span>${lab.get(k)}</span><input type="checkbox" data-ton="${k}"${tileOn(k)?' checked':''}></label></div>`).join('')}</div>
     <button class="pill" id="tilesReset">${_t('Obnoviť predvolené zobrazenie a poradie')}</button></div>`}
-  if(id==='forecast')return head+`<div class="card">${sgroup(_t('Percentily ensemble obálky'),`<div class="pctRow"><label class="fld"><span>${_t('Dolný percentil')}</span><input id="envLo" inputmode="numeric" maxlength="3" value="${envLo()}"></label><label class="fld"><span>${_t('Horný percentil')}</span><input id="envHi" inputmode="numeric" maxlength="3" value="${envHi()}"></label></div>
+  if(id==='forecast')return head+`<div class="card">${sgroup(_t('Písmo v grafoch'),chips('cfs',[['s',_t('Normálne')],['m',_t('Väčšie')],['l',_t('Najväčšie')]],(s.ui||{}).chartFont||'m'),
+      setInfo('setChartFont',_t('Písmo v grafoch'),_t('Veľkosť popisov, hodnôt a kurzora vo všetkých grafoch aplikácie.')))}</div><div class="card">${sgroup(_t('Percentily ensemble obálky'),`<div class="pctRow"><label class="fld"><span>${_t('Dolný percentil')}</span><input id="envLo" inputmode="numeric" maxlength="3" value="${envLo()}"></label><label class="fld"><span>${_t('Horný percentil')}</span><input id="envHi" inputmode="numeric" maxlength="3" value="${envHi()}"></label></div>
     <div class="err" id="envErr" hidden>${_t('Zadaj dve čísla od 0 do 100 v rastúcom poradí.')}</div><div class="aboutBtns"><button class="pill" id="envSave">${_t('Uložiť percentily')}</button><button class="pill" id="envReset">${_t('Obnoviť P10–P90')}</button></div>
     <div class="mutedSmall">${_t('Uložené pásmo: ')}P${envLo()}–P${envHi()}</div>`,setInfo('setEnv',_t('Percentily ensemble obálky'),_t('Rozsah 0–100. Dolný percentil musí byť menší než horný. P10–P90 je pásmo medzi 10. a 90. percentilom členov ensemble; minimum a maximum budú P0–P100. Obálku zapneš na obrazovke Grafy.')))}</div>`;
   if(id==='sources')return head+`<div class="card"><div class="ts">${_t('Predpovedný model, ensemble, nowcast a zdroje výstrah má každá lokalita vlastné, ako v Android aplikácii. Otvoríš ich ceruzkou pri lokalite alebo v záhlaví.')}</div>
@@ -297,6 +299,7 @@ function hookSettings(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(
   q('[data-lang]',b=>b.onclick=()=>{if(b.dataset.lang!==LANG)setSetting('lang',b.dataset.lang)});
   ['unit_temp','unit_wind','unit_pressure','unit_precip'].forEach(k=>q(`[data-${k}]`,b=>b.onclick=()=>{s[k]=b.getAttribute('data-'+k);applyUnits();if(APP.payload)loadPayload(APP.payload);renderPlaces();setSetting(k,s[k]);renderSettings()}));
   q('[data-aqs]',b=>b.onclick=()=>{s.aqi_scale=b.dataset.aqs;setSetting('aqi_scale',s.aqi_scale);renderSettings()});
+  q('[data-cfs]',b=>b.onclick=()=>{APP.state.ui={...(APP.state.ui||{}),chartFont:b.dataset.cfs};saveUi();renderSettings()});
   q('[data-gas]',b=>b.onclick=()=>{s.gas_unit=b.dataset.gas;setSetting('gas_unit',s.gas_unit);renderSettings()});
   q('[data-ton]',c=>c.onchange=()=>{const k=c.dataset.ton,m=k.startsWith('marine:');
     if(m){const cur=TILE_M.map(t=>t[0]).filter(x=>tileOn('marine:'+x));const x=k.slice(7);setUi('marineTiles',c.checked?[...new Set([...cur,x])]:cur.filter(y=>y!==x))}

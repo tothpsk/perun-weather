@@ -4,7 +4,10 @@
 const SVGNS='http://www.w3.org/2000/svg';
 const at=(svg,x,y)=>svg.replace('<svg ',`<svg x="${x}" y="${y}" `);
 const tx=(s,x,y,c=C.muted,o='')=>`<text x="${x}" y="${y}" fill="${c}" font-size="10" ${o}>${s}</text>`;
-const textW=(s,fs=10)=>String(s).length*fs*.56;
+const textW=(s,fs=10)=>String(s).length*fs*FSK()*.56;
+// Chart text size (Settings → Charts and forecast): the labels of every chart grow by the chosen factor; icons stay.
+const FSK=()=>({s:1,m:1.15,l:1.3})[(APP.state.ui||{}).chartFont||'m']||1.15;
+const scaleFonts=o=>o.replace(/font-size="([\d.]+)"/g,(m,n)=>+n<9?m:`font-size="${+(n*FSK()).toFixed(2)}"`);
 // Cursor groups: every chart of a group follows one cursor; a click pins it, the "Teraz" button pins it to now.
 const CUR={};
 function cursorGroup(g){return CUR[g]||(CUR[g]={hover:null,pin:null,charts:new Set()})}
@@ -74,16 +77,16 @@ function timeChart(el,cfg){
     if(cfg.extra)o+=cfg.extra({x,y:v=>y(shown[0],v),top,bottom,left,right});
     // now marker (white) and the cursor layer
     const marker=(t,c,s,by)=>{const xx=x(t);if(xx<left-1||xx>right+1)return'';const w=textW(s,9.5)+6,bx=Math.max(left-3,Math.min(right-w+3,xx-w/2));
-      return `<line x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}" stroke="${c}"/><rect x="${bx}" y="${by}" width="${w}" height="15" rx="3" fill="${C.badge}"/><text x="${bx+3}" y="${by+11}" fill="${c}" font-size="9.5">${s}</text><line x1="${xx}" x2="${xx}" y1="${by+15}" y2="${top}" stroke="${c}" stroke-width=".7"/>`};
+      return `<line x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}" stroke="${c}"/><rect x="${bx}" y="${by}" width="${w}" height="${15*FSK()}" rx="3" fill="${C.badge}"/><text x="${bx+3}" y="${by+11*FSK()}" fill="${c}" font-size="9.5">${s}</text><line x1="${xx}" x2="${xx}" y1="${by+15}" y2="${top}" stroke="${c}" stroke-width=".7"/>`};
     if(cfg.now&&cfg.now>=start&&cfg.now<=end)o+=marker(cfg.now,C.text,_t('Teraz ')+hhmm(cfg.now),0);
     o+=`<g class="cur"></g><rect class="hit" x="${left}" y="${top}" width="${wd}" height="${bottom-top}" fill="transparent"/></svg>`;
-    el.innerHTML=o;const svg=el.querySelector('svg'),cur=svg.querySelector('.cur'),hit=svg.querySelector('.hit');
+    el.innerHTML=scaleFonts(o);const svg=el.querySelector('svg'),cur=svg.querySelector('.cur'),hit=svg.querySelector('.hit');
     const draw=t=>{if(t==null){cur.innerHTML='';return}let bi=-1,bd=1e12;idx.forEach(i=>{const d=Math.abs(cfg.times[i]-t);if(d<bd){bd=d;bi=i}});if(bi<0||bd>step*1.5){cur.innerHTML='';return}
       const tt=cfg.times[bi],xx=x(tt);let s=marker(tt,C.blue,cfg.badgeTime?hhmm(tt):dmy(tt)+' '+hhmm(tt),cfg.compact?17:20);let prev=-1e9;
       shown.map(m=>{const v=m.vals[bi];if(!ok(v))return null;const lv=m.kind!=='bar'&&!m.step&&!m.mono?(m._sv||(m._sv=smoothVals(m.vals)))[bi]:v;return [m,v,Math.max(top,Math.min(bottom,y(m,ok(lv)?lv:v)))]}).filter(Boolean).sort((a,b)=>a[2]-b[2]).forEach(([m,v,yy])=>{
-        const c=typeof m.color==='function'?m.color(v):m.color,lab=(m.fmt?m.fmt(v,bi):num(v,m.dec??1)+(m.unit?' '+m.unit:'')),w=textW(lab,9.5)+6,h=15,cy=Math.max(Math.max(top,Math.min(bottom-h,yy-h/2)),prev+2);prev=cy+h;
-        const cx=xx+6+w<=right?xx+6:xx-6-w;s+=`<circle cx="${xx}" cy="${yy}" r="3" fill="${c}"/><rect x="${cx}" y="${cy}" width="${w}" height="${h}" rx="3" fill="${C.badge}" stroke="${c}"/><text x="${cx+3}" y="${cy+11}" fill="${c}" font-size="9.5">${lab}</text>`});
-      cur.innerHTML=s};
+        const c=typeof m.color==='function'?m.color(v):m.color,lab=(m.fmt?m.fmt(v,bi):num(v,m.dec??1)+(m.unit?' '+m.unit:'')),w=textW(lab,9.5)+6,h=15*FSK(),cy=Math.max(Math.max(top,Math.min(bottom-h,yy-h/2)),prev+2);prev=cy+h;
+        const cx=xx+6+w<=right?xx+6:xx-6-w;s+=`<circle cx="${xx}" cy="${yy}" r="3" fill="${c}"/><rect x="${cx}" y="${cy}" width="${w}" height="${h}" rx="3" fill="${C.badge}" stroke="${c}"/><text x="${cx+3}" y="${cy+11*FSK()}" fill="${c}" font-size="9.5">${lab}</text>`});
+      cur.innerHTML=scaleFonts(s)};
     draw.el=el;G.charts.add(draw);el._draw=draw;draw(G.hover??G.pin);
     const tAt=e=>{const b=svg.getBoundingClientRect();return start+((e.clientX-b.left-left)/wd)*(end-start)};
     hit.onmousemove=e=>setCursor(cfg.group||'x',tAt(e));hit.onmouseleave=()=>setCursor(cfg.group||'x',null);
@@ -121,10 +124,10 @@ function meteogram(el,cfg){let sel=null;
     for(let k=0;k<=8;k++){const xx=x(start+k*3*3600);o+=`<line x1="${xx}" x2="${xx}" y1="40" y2="${bottom}" stroke="${C.edge}" stroke-opacity=".23" stroke-width=".5"/>`}
     o+=`<rect x="0" y="${bottom}" width="${W}" height="1" fill="${C.line}"/>`;
     for(let k=0;k<=4;k++){const xx=x(start+k*6*3600);o+=tx(k===4?'24:00':two(k*6)+':00',Math.min(right-28,Math.max(left,xx-14)),bottom+16,C.muted)}
-    const marker=(t,c,s,by)=>{const xx=x(t),w=textW(s,9.5)+6,bx=Math.max(left,Math.min(right-w,xx-w/2));return `<line x1="${xx}" x2="${xx}" y1="${by+15}" y2="${bottom}" stroke="${c}"/><rect x="${bx}" y="${by}" width="${w}" height="15" rx="3" fill="${C.badge}"/><text x="${bx+3}" y="${by+11}" fill="${c}" font-size="9.5">${s}</text>`};
+    const marker=(t,c,s,by)=>{const xx=x(t),w=textW(s,9.5)+6,bx=Math.max(left,Math.min(right-w,xx-w/2));return `<line x1="${xx}" x2="${xx}" y1="${by+15}" y2="${bottom}" stroke="${c}"/><rect x="${bx}" y="${by}" width="${w}" height="${15*FSK()}" rx="3" fill="${C.badge}"/><text x="${bx+3}" y="${by+11*FSK()}" fill="${c}" font-size="9.5">${s}</text>`};
     if(now>=start&&now<end)o+=marker(now,'#FFFFFF',_t('Teraz ')+hhmm(now),2);
     if(sel!=null)o+=marker(sel,C.blue,hhmm(sel),20);
-    o+=`<rect class="hit" x="${left}" y="40" width="${wd}" height="${bottom-40}" fill="transparent"/></svg>`;el.innerHTML=o;
+    o+=`<rect class="hit" x="${left}" y="40" width="${wd}" height="${bottom-40}" fill="transparent"/></svg>`;el.innerHTML=scaleFonts(o);
     const svg=el.querySelector('svg'),hit=svg.querySelector('.hit');
     const pick=e=>{const b=svg.getBoundingClientRect(),t=start+(e.clientX-b.left-left)/wd*(end-start);let bi=idx[0],bd=1e12;idx.forEach(i=>{const d=Math.abs(times[i]-t);if(d<bd){bd=d;bi=i}});return times[bi]};
     hit.onmousemove=e=>{const t=pick(e);if(t!==sel){sel=t;render()}};hit.onmouseleave=()=>{sel=el._pin??null;render()};hit.onclick=e=>{el._pin=el._pin===pick(e)?null:pick(e)}}

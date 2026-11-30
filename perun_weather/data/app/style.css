@@ -19,7 +19,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-o
 .iconBtn:hover:not(:disabled){background:#ffffff12;color:var(--text)}
 .iconBtn:disabled{opacity:.3;cursor:default}
 .iconBtn.flip svg{transform:scaleX(-1)}
-#placeList{flex:1;overflow:auto;padding:4px 14px 4px 10px;display:flex;flex-direction:column;gap:6px;scrollbar-gutter:stable}
+#placeList{flex:1;overflow:auto;padding:4px 18px 4px 10px;display:flex;flex-direction:column;gap:6px;scrollbar-gutter:stable}
 
 .place:hover{background:#ffffff0a}
 .place.on{background:var(--panel);border-color:var(--edge)}
@@ -139,7 +139,7 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 /* FORECAST-like screens */
 .fcGrid{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:14px;align-items:start}
-.dayList{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 210px);overflow:auto;padding:2px 14px 2px 2px;scrollbar-gutter:stable}
+.dayList{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 210px);overflow:auto;padding:2px 18px 2px 2px;scrollbar-gutter:stable}
 .fcard{text-align:left;padding:8px 12px;display:block;width:100%}
 .fcard:hover{border-color:#6A7890}
 .fcard.on{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
@@ -196,7 +196,7 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .atlRow{display:flex;align-items:center;gap:0;height:40px}
 .atlIcons{display:flex;align-items:center;gap:2px;flex:none;cursor:default}.atlIcons small{font-size:10px}
 .atlTrack{flex:1;height:16px;border-radius:8px;background:#2A3446;position:relative}
-.atlTrack b{position:absolute;top:0;bottom:0;border-radius:8px;cursor:pointer;min-width:3px}
+.atlTrack b{position:absolute;top:0;bottom:0;border-radius:8px;cursor:pointer;min-width:3px;z-index:2}
 .atlTrack b.dim{opacity:.35}.atlTrack b.sel{outline:2px solid var(--blue);outline-offset:1px}
 .atlTrack .dl{position:absolute;top:0;bottom:0;width:1px;background:#4B586CCC;z-index:1;pointer-events:none}.atlAx .tk{position:absolute;top:0;width:1px;height:6px;background:var(--edge)}
 .atlAxRow{display:flex;align-items:center;height:30px}.atlAxRow>div:first-child{flex:none}
@@ -253,7 +253,7 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .addDlg{width:min(520px,92vw)}
 .addRow{display:flex;gap:8px;margin:6px 0 12px}
 .addRow input{flex:1;background:#141821;border:1px solid var(--edge);border-radius:10px;color:var(--text);padding:9px 12px;font:inherit}
-#addResults{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto;padding-right:14px;scrollbar-gutter:stable}
+#addResults{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto;padding-right:18px;scrollbar-gutter:stable}
 .res{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 12px;border-radius:10px;border:1px solid transparent}
 .res:hover{background:#ffffff0a;border-color:var(--edge)}.res small{color:var(--dim);font-size:12px}
 .settings{display:grid;gap:16px;max-width:860px}
@@ -282,8 +282,10 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit;margin:0}
 /* settings hub (Android AppSettingsScreen) */
 .setWrap{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,640px);gap:20px;align-items:start}
-.setHub{padding:6px 0}
-.hubRow{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;text-align:left;border-top:1px solid #ffffff12;color:var(--text)}
+.setHub{padding:0;overflow:hidden;border-radius:18px}
+.hubRow{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:14px 16px;text-align:left;color:var(--text);position:relative}
+/* Android: a divider between the entries, inset by 16 dp on both sides */
+.setHub .hubRow+.hubRow::before{content:"";position:absolute;top:0;left:16px;right:16px;height:1px;background:#4B586C80}
 .hubRow:first-child{border-top:0}.hubRow:hover{background:#ffffff08}.hubRow.on{background:#4FC3F71A}
 .hubRow span{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.hubRow b{font-size:14px;font-weight:600}.hubRow small{color:var(--dim);font-size:12px;line-height:1.35}
 .hubRow i{font-style:normal;color:var(--blue);font-size:22px}
@@ -306,7 +308,7 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 /* source editor (LocationSourceEditor) */
 .topBtns{display:flex;gap:6px;align-items:center}
 .srcHub .hubRow{padding:12px 4px}
-.srcList{max-height:52vh;overflow:auto;margin:0 -6px;padding-right:14px;scrollbar-gutter:stable}
+.srcList{max-height:52vh;overflow:auto;margin:0 -6px;padding-right:18px;scrollbar-gutter:stable}
 .srow{display:flex;align-items:center;gap:10px;padding:10px 6px;border-radius:10px;cursor:pointer;font-size:14px}.srow:hover{background:#ffffff08}
 .srow span{flex:1}.srow input{accent-color:#4FC3F7;width:17px;height:17px}
 .srcNote{color:#FFB74D;font-size:12.5px;margin-top:10px}
@@ -339,9 +341,6 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .dateBtn{flex:1;font-size:16px;font-weight:600;padding:6px 10px;border-radius:999px;color:var(--text)}.dateBtn:hover{background:#ffffff10}
 #skDate{flex:1;background:#141821;color:var(--text);border:1px solid var(--blue);border-radius:10px;padding:5px 10px;font:inherit;color-scheme:dark}
 .mapFrame{padding:0;overflow:hidden;height:calc(100vh - 185px);min-height:420px}.mapFrame iframe{border:0;width:100%;height:100%;display:block;border-radius:16px}
-.card.setHub{background:none;border:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.setHub .hubRow{background:var(--panel);border:1px solid var(--edge);border-radius:15px}.setHub .hubRow:first-child{border-top:1px solid var(--edge)}
-.setHub .hubRow:hover{border-color:#6A7890;background:var(--panel)}.setHub .hubRow.on{border-color:var(--blue);background:#4FC3F714}
 .places{position:relative}.sideGrip{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:20}.sideGrip:hover,.sideGrip.on{background:linear-gradient(90deg,transparent 2px,#4FC3F7 2px,#4FC3F7 4px,transparent 4px)}
 .setRow select{min-width:200px}
 .ntRules{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
@@ -351,7 +350,21 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .ruleDlg{width:min(560px,92vw)}
 .ruleDlg input[type=search],.ruleDlg input[type=number]{width:100%;box-sizing:border-box;background:#141821;color:var(--text);border:1px solid var(--edge);border-radius:10px;padding:9px 12px;font:inherit}
 .ruleDlg input[type=number]{width:160px}
-.ruleList{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto;margin-top:10px;padding-right:14px;scrollbar-gutter:stable}
+.ruleList{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto;margin-top:10px;padding-right:18px;scrollbar-gutter:stable}
 .ruleGrp{flex-basis:100%;color:var(--dim);font-size:12px;font-weight:600;margin:6px 0 0}
 .ruleMetric{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--edge);color:var(--muted);font-size:13px}
 .ruleMetric:hover{border-color:var(--blue)}.ruleMetric.on{background:var(--blue);border-color:var(--blue);color:#101F39;font-weight:600}
+.feelsGo{color:inherit;font:inherit;padding:0;cursor:pointer}.feelsGo:hover{text-decoration:underline;text-underline-offset:4px}
+.achip.one{width:100%}.achip.one>span:nth-child(2){flex:1;min-width:0}
+.amore{font-style:normal;font-weight:700;font-size:13px;border:1px solid;border-radius:8px;padding:2px 7px;flex:none}
+/* One scrollbar look everywhere (WebKitGTK and Qt WebEngine): a thin bar that keeps its own lane beside the tiles. */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#4B586C;border-radius:5px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#6A7890;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-corner{background:transparent}
+/* Native drop-down lists in the dark theme (WebKitGTK would draw them white) */
+:root{color-scheme:dark}
+select{background:#141821;color:var(--text);border:1px solid var(--edge);border-radius:10px;padding:8px 10px;font:inherit}
+select option,select optgroup{background:#202833;color:var(--text)}
+.goFc{cursor:pointer;width:max-content}

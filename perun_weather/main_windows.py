@@ -248,6 +248,11 @@ class App(QObject):
     def _tick(self):
         """Every five minutes: due summaries, and a refresh every 30 minutes for the notifications when the
         regular refresh is off (Android nt_bg_fallback)."""
+        if self.tray is not None:
+            was = getattr(self, "tray_light", None)
+            icon = self._tray_icon()
+            if was != self.tray_light:
+                self.tray.setIcon(icon)
         n = notify.settings_of(self.settings.notifications)
         if not n["enabled"]:
             return
@@ -321,10 +326,26 @@ class App(QObject):
             self.tray.hide()
         self.qt_app.quit()
 
+    def _tray_icon(self):
+        """The app glyph in white for a dark taskbar and dark for a light one (SystemUsesLightTheme)."""
+        light = False
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+                light = winreg.QueryValueEx(k, "SystemUsesLightTheme")[0] == 1
+        except (ImportError, OSError):
+            pass
+        from .tray_svg import TRAY_SVG, TRAY_COLORS
+        pix = QPixmap()
+        pix.loadFromData(QByteArray(TRAY_SVG.format(c=TRAY_COLORS["light" if light else "dark"]).replace(
+            'width="16" height="16"', 'width="64" height="64"').encode()), "SVG")
+        self.tray_light = light
+        return QIcon(pix) if not pix.isNull() else self.app_icon
+
     def _ensure_tray(self):
         """The icon in the notification area: the background mode and the notifications go through it."""
         if self.tray is None and QSystemTrayIcon.isSystemTrayAvailable():
-            self.tray = QSystemTrayIcon(self.app_icon, self.window)
+            self.tray = QSystemTrayIcon(self._tray_icon(), self.window)
             self.tray.setToolTip("Perun Weather")
             self.tray.messageClicked.connect(self._open_notified_alerts)
             self.tray.activated.connect(self._tray_activated)

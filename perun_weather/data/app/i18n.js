@@ -4,6 +4,16 @@
 const LANG=new URLSearchParams(location.search).get('lang')==='en'?'en':'sk';
 document.documentElement.lang=LANG;
 const EN={
+"Otvoriť predpoveď teploty":"Open the temperature forecast",
+"písmo":"text",
+"normálne":"normal",
+"väčšie":"larger",
+"najväčšie":"largest",
+"Písmo v grafoch":"Chart text",
+"Normálne":"Normal",
+"Väčšie":"Larger",
+"Najväčšie":"Largest",
+"Veľkosť popisov, hodnôt a kurzora vo všetkých grafoch aplikácie.":"Size of the labels, values and cursor in all charts of the app.",
 "Pravdepodobnosť zrážok":"Precipitation probability",
 "Nárazy vetra":"Wind gusts",
 "Prachové častice PM2.5":"Particulate matter PM2.5",

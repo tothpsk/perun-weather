@@ -149,6 +149,8 @@ const hideTip=()=>{tipEl().hidden=true};
 document.addEventListener('mouseover',e=>{const d=e.target.closest('[data-tip]');if(d){clearTimeout(tipTimer);showTip(d,d.dataset.tip)}});
 document.addEventListener('mouseout',e=>{const d=e.target.closest('[data-tip]');if(d&&!d.contains(e.relatedTarget))tipTimer=setTimeout(hideTip,80)});
 document.addEventListener('click',e=>{const d=e.target.closest('[data-help]');if(d){e.stopPropagation();hideTip();openHelp(d.dataset.help)}});
+// Re-renders a screen without moving it: the scroll positions of the main area survive the new HTML.
+const keepScroll=f=>{const els=[...document.querySelectorAll('.main,.dayList')],t=els.map(e=>e.scrollTop);f();const n=[...document.querySelectorAll('.main,.dayList')];n.forEach((e,i)=>{if(t[i]!=null)e.scrollTop=t[i]})};
 const idot=(color,tip,help,ring=false)=>`<button class="idot" data-tip="${esc(tip)}" data-help="${help}" aria-label="${_t('Informácie')}: ${esc(tip)}"><i style="${ring?`border:1.6px solid ${color}`:`background:${color}`}"></i></button>`;
 const info=(tip,help)=>`<button class="iinfo" data-tip="${esc(tip)}" data-help="${help}" aria-label="${_t('Informácie')}">ⓘ</button>`;
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
