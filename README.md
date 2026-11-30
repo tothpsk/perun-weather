@@ -42,11 +42,11 @@ Qt WebEngine on Windows.
 - **Places:** as many as you like, found by name or coordinates, reordered by dragging, each with its own
   weather model, ensemble, nowcast source and alert sources
 - **Notifications:** alerts, custom rules for 26 quantities and 6 phenomena, a morning summary, an evening
-  forecast for tomorrow and a chosen value next to the panel icon
+  forecast for tomorrow and a chosen value at the panel icon (symbol, value with unit, wind arrow)
 - **Background:** keeps running with a panel icon after the window is closed and can start after login
 - **Backup:** export and import in the format of the Android app
-- Separate units for temperature, wind, pressure and precipitation, adjustable chart text size, Slovak and
-  English interface and an (i) explanation next to every value
+- Separate units for temperature, wind, pressure and precipitation, adjustable chart text size, English and
+  Slovak interface and an (i) explanation next to every value
 
 Maps, nowcasts and local estimates supplement forecasts and official warnings; they do not replace them.
 
@@ -67,7 +67,7 @@ The pictures live in [docs/screenshots](docs/screenshots).
 | **Charts**<br>[![Charts](docs/screenshots/charts.png)](docs/screenshots/charts.png) | **Maps**<br>[![Maps](docs/screenshots/maps.png)](docs/screenshots/maps.png) |
 | **Alerts**<br>[![Alerts](docs/screenshots/alerts.png)](docs/screenshots/alerts.png) | **Air quality and pollen**<br>[![Air quality](docs/screenshots/air.png)](docs/screenshots/air.png) |
 | **Sun and Moon**<br>[![Sun and Moon](docs/screenshots/sky.png)](docs/screenshots/sky.png) | **Sea**<br>[![Sea](docs/screenshots/sea.png)](docs/screenshots/sea.png) |
-| **Settings: notifications**<br>[![Settings](docs/screenshots/settings.png)](docs/screenshots/settings.png) | |
+| **Settings**<br>[![Settings](docs/screenshots/settings.png)](docs/screenshots/settings.png) | |
 
 ## About the name
 
@@ -97,8 +97,10 @@ The packages are on the [Releases](https://github.com/tothpsk/perun-weather/rele
 
 ### Fedora (RPM)
 
+Choose the package for your Fedora version (`fc45` for Fedora 45, `fc44` for Fedora 44):
+
 ```bash
-sudo dnf install ./perun-weather-6.0.0-1.fc44.noarch.rpm
+sudo dnf install ./perun-weather-6.0.0-1.fc45.noarch.rpm
 ```
 
 `dnf` installs the required dependencies automatically.
@@ -123,8 +125,8 @@ The Flatpak uses the GNOME 49 runtime from Flathub. Start after login is not ava
 
 ### Windows
 
-Download the Windows ZIP, extract the whole folder and run `PerunWeather.exe`. Keep all files in the folder
-together. No separate installation of Python or Qt is needed.
+Download the Windows ZIP, extract all of it into a new folder and run `PerunWeather.exe` from there. Do not run
+it from inside the ZIP and do not extract it over an older version; keep all files in the folder together. No separate installation of Python or Qt is needed.
 
 ### Panel icon
 

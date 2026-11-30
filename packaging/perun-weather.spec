@@ -63,7 +63,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.tothpsk.Per
 * Mon Nov 30 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 6.0.0-1
 - New interface based on the Perun Weather Android app 1.5.0
 - Per-place models, ensemble, nowcast and alert sources; Android backup format
-- Notifications: alerts, custom rules, daily summaries and a panel value
+- Notifications: alerts, custom rules, daily summaries and a panel value with symbol, unit and wind arrow
+- English as the default language for new installations
 - Running in the background with a panel icon and start after login
 - Remove the old interface and the bundled Plotly library
 * Sat Oct 24 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 5.2.0-1

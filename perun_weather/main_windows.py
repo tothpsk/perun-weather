@@ -239,7 +239,7 @@ class App(QObject):
             print(f"[Perun Weather] places: {exc}")
 
     def _status_of(self, payload):
-        """The value shown in the tooltip of the tray icon (rules.status), worked out off the Qt thread."""
+        """The value written into the tray icon and its tooltip (rules.status), worked out off the Qt thread."""
         try:
             self.status_value = rules.status(self.settings, payload, "en" if self.settings.lang == "en" else "sk")
         except Exception as exc:  # noqa: BLE001

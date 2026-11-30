@@ -25,11 +25,12 @@ zdroje údajov aj pravidlá.
 - Mapy: mapová stránka LibreWXR z Android aplikácie (radar s nowcastom, satelit, blesky, búrkové bunky).
 - Notifikácie: výstrahy, vlastné pravidlá pre 26 veličín a 6 javov (búrka, krupobitie, hmla, sneženie,
   mrznúci dážď, silný dážď), ranný prehľad dňa, večerná predpoveď na zajtra a zvolená hodnota pri ikone
-  na paneli.
+  na paneli: ikona veličiny, hodnota s jednotkou a pri vetre šípka smeru.
 - Beh na pozadí s ikonou na paneli (biela alebo tmavá podľa témy prostredia) a spustenie po prihlásení.
 - Záloha a obnova vo formáte Android aplikácie, nastavenia sa dajú preniesť medzi telefónom a počítačom.
-- Samostatné jednotky teploty, vetra, tlaku a zrážok; rozhranie po slovensky aj anglicky.
-- Balík Flatpak a automatické zostavenie všetkých balíkov na GitHube.
+- Samostatné jednotky teploty, vetra, tlaku a zrážok; rozhranie po anglicky aj po slovensky
+  (pri novej inštalácii je predvolená angličtina).
+- Balík Flatpak a automatické zostavenie všetkých balíkov na GitHube, s RPM balíkmi pre Fedoru 44 a 45.
 
 ## Zmenené
 
@@ -40,7 +41,8 @@ zdroje údajov aj pravidlá.
 ## Známe obmedzenia
 
 - Notifikácie a prehľady fungujú, len kým je aplikácia spustená, v okne alebo na pozadí.
-- Na GNOME potrebuje ikona na paneli rozšírenie AppIndicator. Na Windows je hodnota pri ikone v jej popise.
+- Na GNOME potrebuje ikona na paneli rozšírenie AppIndicator. KDE Plasma ukáže hodnotu v bublinke pri
+  ikone. Na Windows je číslo vpísané do ikony a celý text je v jej bublinke.
 - Vo Flatpaku zatiaľ nie je dostupné spustenie po prihlásení.
 - Predpovede, nowcast ani lokálne odhady nenahrádzajú oficiálne výstrahy.
 
@@ -48,6 +50,7 @@ zdroje údajov aj pravidlá.
 
 | Platforma | Súbor |
 |---|---|
+| Fedora 45 (RPM) | [perun-weather-6.0.0-1.fc45.noarch.rpm](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/perun-weather-6.0.0-1.fc45.noarch.rpm) |
 | Fedora 44 (RPM) | [perun-weather-6.0.0-1.fc44.noarch.rpm](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/perun-weather-6.0.0-1.fc44.noarch.rpm) |
 | Debian 13 (DEB) | [perun-weather_6.0.0-1_all.deb](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/perun-weather_6.0.0-1_all.deb) |
 | Flatpak | [PerunWeather-6.0.0.flatpak](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/PerunWeather-6.0.0.flatpak) |
@@ -57,8 +60,10 @@ zdroje údajov aj pravidlá.
 
 ### Fedora
 
+Vyber balík podľa verzie Fedory (`fc45` pre Fedoru 45, `fc44` pre Fedoru 44):
+
 ```bash
-sudo dnf install ./perun-weather-6.0.0-1.fc44.noarch.rpm
+sudo dnf install ./perun-weather-6.0.0-1.fc45.noarch.rpm
 ```
 
 ### Debian
@@ -81,7 +86,8 @@ flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/fl
 
 ### Windows
 
-Rozbaľ celý priečinok ZIP a spusti `PerunWeather.exe`. Všetky súbory nechaj spolu v priečinku.
+Rozbaľ celý ZIP (Extrahovať všetko) do nového priečinka a spusti `PerunWeather.exe` odtiaľ. Nespúšťaj ho
+priamo zo ZIP-u a nerozbaľuj ho cez staršiu verziu; všetky súbory nechaj spolu v priečinku.
 Python ani Qt netreba inštalovať zvlášť.
 
 ---

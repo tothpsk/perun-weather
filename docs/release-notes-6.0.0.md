@@ -25,12 +25,14 @@ app (1.5.0) shapes the new desktop design. Both apps share the screens, icons, c
 - Maps: the LibreWXR map page of the Android app (radar with nowcast, satellite, lightning, storm cells).
 - Notifications: alerts, custom rules for 26 quantities and 6 phenomena (thunderstorm, hail, fog,
   snowfall, freezing rain, heavy rain), a morning summary of the day, an evening forecast for tomorrow
-  and a chosen value next to the panel icon.
+  and a chosen value at the panel icon: the symbol of the quantity, the value with its unit and, for
+  wind, an arrow of the direction.
 - Running in the background with an icon in the panel (white or dark after the desktop theme) and start
   after login.
 - Backup and restore in the format of the Android app, so settings can move between phone and computer.
-- Separate units for temperature, wind, pressure and precipitation; Slovak and English interface.
-- Flatpak bundle and automatic builds of all packages on GitHub.
+- Separate units for temperature, wind, pressure and precipitation; English and Slovak interface
+  (English is the default for new installations).
+- Flatpak bundle and automatic builds of all packages on GitHub, with RPM packages for Fedora 44 and 45.
 
 ## Changed
 
@@ -41,8 +43,8 @@ app (1.5.0) shapes the new desktop design. Both apps share the screens, icons, c
 ## Known limitations
 
 - Notifications and summaries work only while the app is running, in a window or in the background.
-- On GNOME the panel icon needs the AppIndicator extension. On Windows the panel value is shown in the
-  tooltip of the tray icon.
+- On GNOME the panel icon needs the AppIndicator extension. KDE Plasma shows the panel value in the
+  tooltip. On Windows the number is written into the tray icon and the full text is in its tooltip.
 - In the Flatpak, start after login is not available yet.
 - Forecasts, nowcasts and local estimates do not replace official warnings.
 
@@ -50,6 +52,7 @@ app (1.5.0) shapes the new desktop design. Both apps share the screens, icons, c
 
 | Platform | File |
 |---|---|
+| Fedora 45 (RPM) | [perun-weather-6.0.0-1.fc45.noarch.rpm](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/perun-weather-6.0.0-1.fc45.noarch.rpm) |
 | Fedora 44 (RPM) | [perun-weather-6.0.0-1.fc44.noarch.rpm](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/perun-weather-6.0.0-1.fc44.noarch.rpm) |
 | Debian 13 (DEB) | [perun-weather_6.0.0-1_all.deb](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/perun-weather_6.0.0-1_all.deb) |
 | Flatpak | [PerunWeather-6.0.0.flatpak](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/PerunWeather-6.0.0.flatpak) |
@@ -59,8 +62,10 @@ app (1.5.0) shapes the new desktop design. Both apps share the screens, icons, c
 
 ### Fedora
 
+Choose the package for your Fedora version (`fc45` for Fedora 45, `fc44` for Fedora 44):
+
 ```bash
-sudo dnf install ./perun-weather-6.0.0-1.fc44.noarch.rpm
+sudo dnf install ./perun-weather-6.0.0-1.fc45.noarch.rpm
 ```
 
 ### Debian
@@ -83,7 +88,8 @@ flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/fl
 
 ### Windows
 
-Extract the whole ZIP folder and run `PerunWeather.exe`. Keep all files in the folder together.
+Extract the whole ZIP (Extract all) into a new folder and run `PerunWeather.exe` from there. Do not run it
+from inside the ZIP and do not extract it over an older version; keep all files in the folder together.
 No separate installation of Python or Qt is needed.
 
 ---
