@@ -1,25 +1,38 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 import re
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QByteArray, QEvent, QObject, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QMainWindow
+from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
-from . import alerts
+from . import autostart, cap, notify, places, qt_scheme, rules
 from . import api
-from .config import Location, load, load_cache, save, save_cache
+from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
+from . import __version__
+from . import backup
+from . import catalogue
 from .normalize import prepare
 
 
 ASSETS = Path(__file__).parent / "data"
+
+# Must happen before the QApplication exists.
+qt_scheme.register_scheme()
+
+
+def ui_entry() -> Path:
+    """The front end of the app (data/app, version 6)."""
+    return ASSETS / "app" / "index.html"
 EUROPE_BOUNDS = {
     "min_lat": 34.0,
     "max_lat": 72.5,
@@ -70,7 +83,7 @@ def _parse_coordinates(query: str):
 
 
 class Bridge(QObject):
-    """Methods available to chart.html through Qt QWebChannel."""
+    """Methods available to the front end through Qt QWebChannel."""
 
     def __init__(self, app):
         super().__init__()
@@ -105,6 +118,30 @@ class Bridge(QObject):
             {"action": "add_confirm", "location": location_json}
         )
 
+    @Slot()
+    def backup_export(self):
+        self.app.handle_action({"action": "backup_export"})
+
+    @Slot()
+    def backup_open(self):
+        self.app.handle_action({"action": "backup_open"})
+
+    @Slot(str)
+    def backup_apply(self, mode):
+        self.app.handle_action({"action": "backup_apply", "mode": mode})
+
+    @Slot(str)
+    def open_url(self, url):
+        self.app.handle_action({"action": "open_url", "url": url})
+
+    @Slot(int, str)
+    def sources(self, index, value):
+        self.app.handle_action({"action": "sources", "index": index, "value": value})
+
+    @Slot()
+    def notify_test(self):
+        self.app.handle_action({"action": "notify_test"})
+
     @Slot(str, str)
     def setting(self, key, value):
         self.app.handle_action(
@@ -117,6 +154,9 @@ class App(QObject):
 
     search_results_ready = Signal(str)
     refresh_finished = Signal(object, object, int)
+    notifications_ready = Signal(object, object)
+    status_ready = Signal()
+    places_ready = Signal(str)
     model_fallback = Signal(str, str, int)
 
     def __init__(self):
@@ -129,6 +169,8 @@ class App(QObject):
         self.window.setWindowTitle("Perun Weather")
         self.window.resize(1800, 940)
 
+        # Serve the front end ourselves, see qt_scheme.py.
+        self.asset_handler = qt_scheme.install(ASSETS)
         self.web = QWebEngineView()
         # PERUN WINDOWS REMOTE MAP RESOURCES V1
         self.web.settings().setAttribute(
@@ -155,20 +197,285 @@ class App(QObject):
         self.search_results_ready.connect(self._render_search_results)
         self.refresh_finished.connect(self._finish_refresh)
         self.model_fallback.connect(self._fallback_to_best_match)
+        self.notifications_ready.connect(self._send_notifications)
+        self.status_ready.connect(lambda: self._update_tray(self.last_payload))
+        self.tick = QTimer(self.window)
+        self.tick.timeout.connect(self._tick)
+        self.tick.start(5 * 60 * 1000)
+        self.places_ready.connect(lambda js: self.call_js(js))
+        self.tray = None
+        self.last_notified_place = ""
+        self.last_payload = None
+        icon_file = Path(__file__).resolve().parent / "data" / "io.github.tothpsk.PerunWeather.svg"
+        self.app_icon = QIcon(str(icon_file)) if icon_file.exists() else QIcon()
+        if not self.app_icon.isNull():
+            self.qt_app.setWindowIcon(self.app_icon)
+            self.window.setWindowIcon(self.app_icon)
+        # Closing the window keeps the app in the notification area while running in the background is on.
+        self.window.installEventFilter(self)
+        self.apply_background()
+
+    def _check_notifications(self, payload):
+        """Announce new warnings (notify.py) and custom rules (rules.py) from the refresh thread; they are shown on
+        the Qt thread."""
+        lang = "en" if self.settings.lang == "en" else "sk"
+        self.last_check = time.time()
+        show, gone = [], []
+        for work in (lambda: notify.check_places(self.settings, payload, lang), lambda: rules.check(self.settings, payload, lang),
+                     lambda: (rules.due_summaries(self.settings, lang), [])):
+            try:
+                s, g = work()
+                show += s
+                gone += g
+            except Exception as exc:  # noqa: BLE001 - notifications never break a refresh
+                print(f"[Perun Weather] notifications: {exc}")
+        if show:
+            self.notifications_ready.emit(show, gone)
+        self._status_of(payload)
+        try:
+            data = places.summaries(self.settings)
+            self.places_ready.emit("setPlaceSummaries(" + json.dumps(data, ensure_ascii=False) + ")")
+        except Exception as exc:  # noqa: BLE001 - the list only loses its marks
+            print(f"[Perun Weather] places: {exc}")
+
+    def _status_of(self, payload):
+        """The value written into the tray icon and its tooltip (rules.status), worked out off the Qt thread."""
+        try:
+            self.status_value = rules.status(self.settings, payload, "en" if self.settings.lang == "en" else "sk")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[Perun Weather] status: {exc}")
+            self.status_value = None
+        self.status_ready.emit()
+
+    def _tick(self):
+        """Every five minutes: due summaries, and a refresh every 30 minutes for the notifications when the
+        regular refresh is off (Android nt_bg_fallback)."""
+        if self.tray is not None:
+            was = getattr(self, "tray_light", None)
+            icon = self._tray_icon()
+            if was != self.tray_light:
+                self.tray.setIcon(icon)
+        n = notify.settings_of(self.settings.notifications)
+        if not n["enabled"]:
+            return
+        if self.settings.refresh_minutes <= 0 and time.time() - getattr(self, "last_check", 0) >= 30 * 60:
+            self.refresh()
+        elif n["daily"] or n["tomorrow"]:
+            lang = "en" if self.settings.lang == "en" else "sk"
+
+            def work():
+                try:
+                    due = rules.due_summaries(self.settings, lang)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"[Perun Weather] summaries: {exc}")
+                    return
+                if due:
+                    self.notifications_ready.emit(due, [])
+            threading.Thread(target=work, daemon=True).start()
+
+    def eventFilter(self, obj, event):
+        if obj is self.window and event.type() == QEvent.Type.Close and self.settings.background:
+            event.ignore()
+            self.window.hide()
+            return True
+        return super().eventFilter(obj, event)
+
+    def _tray_texts(self):
+        en = self.settings.lang == "en"
+        return ("Open Perun Weather" if en else "Otvoriť Perun Weather", "Refresh" if en else "Obnoviť", "Quit" if en else "Ukončiť")
+
+    def apply_background(self):
+        on = bool(self.settings.background)
+        self.qt_app.setQuitOnLastWindowClosed(not on)
+        if on:
+            self._ensure_tray()
+        elif self.tray is not None and not self.notifications_on():
+            self.tray.hide()
+            self.tray = None
+        if self.tray is not None:
+            o, r, q = self._tray_texts()
+            menu = QMenu(self.window)
+            menu.addAction(o, self.show_window)
+            menu.addAction(r, self.refresh)
+            menu.addSeparator()
+            menu.addAction(q, self.quit_app)
+            self.tray.setContextMenu(menu)
+            self.tray_menu = menu
+            self._update_tray(self.last_payload)
+
+    def notifications_on(self):
+        n = notify.settings_of(self.settings.notifications)
+        return n["enabled"] and n["alerts"]
+
+    def _update_tray(self, payload):
+        if self.tray is None or not self.settings.locations:
+            return
+        place = self.settings.locations[self.settings.selected].name
+        st = getattr(self, "status_value", None)
+        text = st["short"] if st else ""
+        if text != getattr(self, "tray_text", ""):
+            self.tray_text = text
+            self.tray.setIcon(self._tray_icon())
+        if st:
+            self.tray.setToolTip("Perun Weather · " + st["tooltip"])
+            return
+        t = autostart.current_temperature(payload, self.settings.unit_temp or "c")
+        self.tray.setToolTip("Perun Weather · " + place + (" · " + t if t else ""))
+
+    def show_window(self):
+        self.window.showNormal()
+        self.window.activateWindow()
+        self.window.raise_()
+
+    def quit_app(self):
+        if self.tray is not None:
+            self.tray.hide()
+        self.qt_app.quit()
+
+    def _tray_icon(self):
+        """The app glyph in white for a dark taskbar and dark for a light one (SystemUsesLightTheme)."""
+        light = False
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+                light = winreg.QueryValueEx(k, "SystemUsesLightTheme")[0] == 1
+        except (ImportError, OSError):
+            pass
+        from .tray_svg import TRAY_SVG, TRAY_COLORS
+        self.tray_light = light
+        text = getattr(self, "tray_text", "")
+        if text:
+            return self._text_icon(text, TRAY_COLORS["light" if light else "dark"])
+        pix = QPixmap()
+        pix.loadFromData(QByteArray(TRAY_SVG.format(c=TRAY_COLORS["light" if light else "dark"]).replace(
+            'width="16" height="16"', 'width="64" height="64"').encode()), "SVG")
+        return QIcon(pix) if not pix.isNull() else self.app_icon
+
+    def _text_icon(self, text: str, color: str) -> QIcon:
+        """The status value written into the tray icon (the small icon of the Android status bar, textIcon)."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QFont, QFontMetricsF, QPainter
+        size = 64
+        pix = QPixmap(size, size)
+        pix.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pix)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        font = QFont("Segoe UI")
+        font.setBold(True)
+        px = 48
+        while px > 14:
+            font.setPixelSize(px)
+            if QFontMetricsF(font).horizontalAdvance(text) <= size - 2:
+                break
+            px -= 2
+        p.setFont(font)
+        p.setPen(QColor(color))
+        p.drawText(pix.rect(), int(Qt.AlignmentFlag.AlignCenter), text)
+        p.end()
+        return QIcon(pix)
+
+    def _ensure_tray(self):
+        """The icon in the notification area: the background mode and the notifications go through it."""
+        if self.tray is None and QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray = QSystemTrayIcon(self._tray_icon(), self.window)
+            self.tray.setToolTip("Perun Weather")
+            self.tray.messageClicked.connect(self._open_notified_alerts)
+            self.tray.activated.connect(self._tray_activated)
+            self.tray.show()
+        return self.tray
+
+    def _tray_activated(self, reason):
+        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
+            self.show_window()
+
+    def _send_notifications(self, show, gone):
+        tray = self._ensure_tray()
+        if tray is None:
+            return
+        for m in show:
+            pix = QPixmap()
+            pix.loadFromData(QByteArray(notify.hazard_svg(m["hazard"], m["level"], 96)), "SVG")
+            icon = QIcon(pix) if not pix.isNull() else QSystemTrayIcon.MessageIcon.Information
+            self.last_notified_place = m.get("place", "")
+            self.last_notified_view = m.get("view", "")
+            tray.showMessage(m["title"], m["body"], icon, 15000)
+
+    def _open_notified_alerts(self):
+        self.window.showNormal()
+        self.window.activateWindow()
+        key = self.last_notified_place
+        for i, loc in enumerate(self.settings.locations):
+            if key and notify.place_key(loc) == key and i != self.settings.selected:
+                self.handle_action({"action": "select", "index": i})
+                break
+        view = getattr(self, "last_notified_view", "")
+        self.call_js("go('" + view + "')" if view in ("forecast", "air", "now") else "AL.sel=null;go('alerts')")
 
     def start(self):
-        self.window.show()
-        self.web.load(QUrl.fromLocalFile(str(ASSETS / "chart.html")))
+        if not (autostart.started_in_background() and self.settings.background):
+            self.window.show()
+        self.load_ui()
         return self.qt_app.exec()
+
+    def load_ui(self):
+        if self.tray is not None:
+            self.apply_background()
+        url = qt_scheme.url_for(ui_entry().relative_to(ASSETS).as_posix())
+        url.setQuery("lang=" + ("en" if self.settings.lang == "en" else "sk"))
+        self.ready = False
+        self.web.load(url)
 
     def on_loaded(self, ok):
         if not ok:
-            print("Unable to load chart.html")
+            print("Unable to load the front end")
             return
 
         self.ready = True
         self.push_locations()
+        if getattr(self, "after_load", None):
+            self.call_js(self.after_load)
+            self.after_load = None
+        self.redraw_from_cache()
         self.refresh()
+
+    # ---------- backup (Android format, see backup.py) ----------
+    def backup_export(self):
+        name = f"perun-config-{datetime.now():%Y-%m-%d}.json"
+        path, _ = QFileDialog.getSaveFileName(self.window, "Perun Weather", str(Path.home() / name), "JSON (*.json)")
+        if not path:
+            return
+        try:
+            Path(path).write_text(backup.export(self.settings), encoding="utf-8")
+            self.call_js("backupResult('exported')")
+        except Exception as exc:
+            print(f"[BACKUP] export failed: {exc}")
+            self.call_js("backupResult('failed')")
+
+    def backup_open(self):
+        path, _ = QFileDialog.getOpenFileName(self.window, "Perun Weather", str(Path.home()), "JSON (*.json);;*")
+        if not path:
+            return
+        try:
+            with open(path, "r", encoding="utf-8") as src:
+                raw = src.read(5_000_000)
+            self.pending_backup = backup.parse(raw)
+            self.call_js("backupPreview(" + json.dumps(backup.preview(self.pending_backup), ensure_ascii=False) + ")")
+        except Exception as exc:
+            print(f"[BACKUP] invalid file: {exc}")
+            self.pending_backup = None
+            self.call_js("backupResult('invalid')")
+
+    def backup_apply(self, replace):
+        pending = getattr(self, "pending_backup", None)
+        if not pending:
+            return
+        self.pending_backup = None
+        backup.apply(self.settings, pending, replace)
+        self.ensure_model_available()
+        save(self.settings)
+        self.after_load = "backupResult('restored')"
+        self.load_ui()
 
     def call_js(self, script):
         if self.ready:
@@ -181,27 +488,7 @@ class App(QObject):
         )
 
     def ensure_model_available(self):
-        if not self.settings.locations:
-            return False
-
-        location = self.settings.locations[self.settings.selected]
-
-        if (
-            self.settings.model in EUROPE_ONLY_MODELS
-            and not self.is_european_location(location)
-        ):
-            unavailable = self.settings.model
-            self.settings.model = "best_match"
-            save(self.settings)
-
-            message = api.msg(
-                self.settings.lang,
-                "europe_only",
-                model=api.MODEL_LABELS.get(unavailable, unavailable),
-            )
-            self.call_js("showToast(" + json.dumps(message) + ")")
-            return True
-
+        """Version 6: each place has its own model, verified in the source editor as in Android."""
         return False
 
     def handle_action(self, message):
@@ -209,8 +496,45 @@ class App(QObject):
             action = message.get("action")
             refresh_needed = False
 
+            if action == "sources":
+                index = int(message.get("index", -1))
+                if 0 <= index < len(self.settings.locations):
+                    entry = json.loads(message.get("value") or "{}")
+                    set_location_sources(self.settings, self.settings.locations[index], entry)
+                    save(self.settings)
+                    self.push_locations()
+                    if index == self.settings.selected:
+                        self.refresh()
+                return
+
+            if action == "backup_export":
+                self.backup_export()
+                return
+            if action == "backup_open":
+                self.backup_open()
+                return
+            if action == "backup_apply":
+                self.backup_apply(message.get("mode") == "replace")
+                return
+
+            if action == "open_url":
+                url = str(message.get("url", ""))
+                if re.match(r"^https?://", url, re.I):
+                    QDesktopServices.openUrl(QUrl(url))
+                return
+
             if action == "refresh":
                 refresh_needed = True
+
+            elif action == "notify_test":
+                self._send_notifications([notify.test_message("en" if self.settings.lang == "en" else "sk")], [])
+
+            elif action == "notify_summary_test":
+                def work():
+                    m = rules.test_summary(self.settings, "en" if self.settings.lang == "en" else "sk")
+                    if m:
+                        self.notifications_ready.emit([m], [])
+                threading.Thread(target=work, daemon=True).start()
 
             elif action == "select":
                 self.settings.selected = int(message["index"])
@@ -291,6 +615,8 @@ class App(QObject):
 
                 if not duplicate:
                     self.settings.locations.append(location)
+                    if catalogue.location_key(location.latitude, location.longitude) not in self.settings.sources:
+                        set_location_sources(self.settings, location, {"alertSource": catalogue.ALL_ALERT_SOURCES})
                     self.settings.selected = len(self.settings.locations) - 1
                     self.ensure_model_available()
                     save(self.settings)
@@ -304,6 +630,7 @@ class App(QObject):
 
                 if key == "auto":
                     self.settings.auto = value == "true"
+                    self.settings.refresh_minutes = 360 if self.settings.auto else 0
 
                 elif key == "units":
                     self.settings.units = value
@@ -314,9 +641,12 @@ class App(QObject):
                     refresh_needed = True
 
                 elif key == "model":
-                    self.settings.model = value
-                    self.ensure_model_available()
-                    refresh_needed = True
+                    if value in catalogue.WEATHER_IDS and self.settings.locations:
+                        location = self.settings.locations[self.settings.selected]
+                        current = location_sources(self.settings, location)
+                        current["weatherModel"] = value
+                        set_location_sources(self.settings, location, current)
+                        refresh_needed = True
 
                 elif key == "interval":
                     self.settings.interval = int(value)
@@ -327,28 +657,63 @@ class App(QObject):
                     self.redraw_from_cache()
 
                 elif key == "lang":
+                    changed = self.settings.lang != value
                     self.settings.lang = value
+                    if changed and ui_entry().parent.name == "app":
+                        save(self.settings)
+                        self.load_ui()
+                        return
 
+                elif key == "refresh_minutes":
+                    minutes = int(value)
+                    if minutes in REFRESH_CHOICES:
+                        self.settings.refresh_minutes = minutes
+                        self.settings.auto = minutes > 0
+                elif key == "gas_unit":
+                    self.settings.gas_unit = "ppb" if value == "ppb" else "ugm3"
+                elif key == "envelope":
+                    lo, hi = (int(x) for x in str(value).split(",", 1))
+                    if 0 <= lo < hi <= 100:
+                        self.settings.envelope_lower, self.settings.envelope_upper = lo, hi
                 elif key == "aqi_scale":
                     self.settings.aqi_scale = "us" if value == "us" else "eu"
                 elif key == "marine_enabled":
                     self.settings.marine_enabled = value == "true"
                     refresh_needed = True
-                elif key == "radar_provider":
-                    self.settings.radar_provider = value if value in ("weatherapi", "xweather", "librewxr") else "xweather"
-                elif key == "radar_weatherapi_layer":
-                    self.settings.radar_weatherapi_layer = value if value in ("precip", "tmp2m", "pressure", "wind") else "precip"
                 elif key == "radar_enabled":
                     self.settings.radar_enabled = value == "true"
-                elif key == "radar_client_id":
-                    self.settings.radar_client_id = (value or "").strip()
-                elif key == "radar_client_secret":
-                    self.settings.radar_client_secret = (value or "").strip()
+                elif key in ("background", "autostart"):
+                    on = value == "true"
+                    setattr(self.settings, key, on)
+                    if key == "background" and not on:
+                        self.settings.autostart = False
+                    error = autostart.set_enabled(self.settings.background and self.settings.autostart)
+                    if error:
+                        print(f"[Perun Weather] autostart: {error}")
+                    self.apply_background()
+                elif key == "notifications":
+                    try:
+                        raw = json.loads(value or "{}")
+                    except ValueError:
+                        raw = None
+                    if isinstance(raw, dict):
+                        self.settings.notifications = notify.settings_of(raw)
+                        threading.Thread(target=self._status_of, args=(getattr(self, "last_payload", None),), daemon=True).start()
+                elif key == "ui":
+                    try:
+                        ui = json.loads(value or "{}")
+                    except ValueError:
+                        ui = None
+                    if isinstance(ui, dict) and len(value) <= 20000:
+                        self.settings.ui = ui
+                elif key in UNIT_CHOICES:
+                    if value in UNIT_CHOICES[key]:
+                        setattr(self.settings, key, value)
 
                 save(self.settings)
                 self.push_locations()
 
-                if key == "auto":
+                if key in ("auto", "refresh_minutes"):
                     self._arm_timer()
 
             if refresh_needed:
@@ -383,6 +748,11 @@ class App(QObject):
     def _render_search_results(self, results_json):
         self.call_js("renderSearchResults(" + results_json + ")")
 
+    def current_sources(self):
+        if not self.settings.locations:
+            return catalogue.normalize_sources({})
+        return location_sources(self.settings, self.settings.locations[self.settings.selected])
+
     def push_locations(self):
         selected_location = (
             self.settings.locations[self.settings.selected]
@@ -409,18 +779,30 @@ class App(QObject):
             "units": self.settings.units,
             "hours": self.settings.hours,
             "auto": self.settings.auto,
-            "model": self.settings.model,
+            "model": self.current_sources()["weatherModel"],
+            "sources": [location_sources(self.settings, loc) for loc in self.settings.locations],
             "interval": self.settings.interval,
             "smoothing": self.settings.smoothing,
             "icon_models_available": icon_available,
             "lang": self.settings.lang,
             "marine_enabled": self.settings.marine_enabled,
             "aqi_scale": self.settings.aqi_scale,
-            "radar_provider": self.settings.radar_provider,
-            "radar_weatherapi_layer": self.settings.radar_weatherapi_layer,
             "radar_enabled": self.settings.radar_enabled,
-            "radar_client_id": self.settings.radar_client_id,
-            "radar_client_secret": self.settings.radar_client_secret,
+            "unit_temp": self.settings.unit_temp,
+            "unit_wind": self.settings.unit_wind,
+            "unit_pressure": self.settings.unit_pressure,
+            "unit_precip": self.settings.unit_precip,
+            "ui": self.settings.ui,
+            "version": __version__,
+            "refresh_minutes": self.settings.refresh_minutes,
+            "gas_unit": self.settings.gas_unit,
+            "envelope_lower": self.settings.envelope_lower,
+            "envelope_upper": self.settings.envelope_upper,
+            "notifications": notify.settings_of(self.settings.notifications),
+            "background": self.settings.background,
+            "autostart": self.settings.autostart,
+            "tray_available": QSystemTrayIcon.isSystemTrayAvailable(),
+            "location_keys": [notify.place_key(loc) for loc in self.settings.locations],
         }
 
         self.call_js(
@@ -435,9 +817,10 @@ class App(QObject):
         generation = self.refresh_generation
 
         location = self.settings.locations[self.settings.selected]
-        units = self.settings.units
+        # Version 6: data are always fetched in metric units; the front end converts them.
+        units = "metric"
         hours = self.settings.hours
-        model = self.settings.model
+        model = location_sources(self.settings, location)["weatherModel"]
         marine_enabled = self.settings.marine_enabled
         self.refresh_pending = True
         self.call_js("setRefreshing(true)")
@@ -483,7 +866,7 @@ class App(QObject):
                 for i in range(len(times))
             ]
 
-            if model != "gfs" and any(source is None for source in uv_sources):
+            if model not in ("ncep_gfs_seamless", "ncep_gfs_global") and any(source is None for source in uv_sources):
                 try:
                     uv_sources = merge_uv_fallback(
                         weather, api.fetch_gfs_uv(location, hours)
@@ -503,28 +886,26 @@ class App(QObject):
                     marine_error = str(exc)
                     print(f"Optional marine forecast unavailable: {exc}")
 
-            air = api.fetch_air_quality(location, hours)
-            if (location.country_code or "").upper() in alerts.METEOALARM_CC:
-                official_alerts = alerts.fetch_official_alerts(
-                    location.country_code, location.region
-                )
-            else:
-                official_alerts = alerts.fetch_kde_alerts(
-                    location.latitude, location.longitude
-                )
-
+            # Official warnings of the place from its own sources (Android 1.5.0), read alongside the air quality.
+            alert_source = location_sources(self.settings, location)["alertSource"]
+            with ThreadPoolExecutor(1) as pool:
+                alerts_job = pool.submit(cap.fetch_unified, location, alert_source)
+                air = api.fetch_air_quality(location, hours)
+                official = alerts_job.result()
             payload = prepare(
                 location,
                 weather,
                 air,
                 units,
-                official_alerts=official_alerts,
+                official_alerts=[],
             )
             payload["marine"] = marine
             payload["marine_error"] = marine_error
+            payload["official"] = official
 
             save_cache(location, payload)
             self.refresh_finished.emit(payload, None, generation)
+            self._check_notifications(payload)
 
         except api.NoModelData:
             if model != "best_match":
@@ -549,20 +930,24 @@ class App(QObject):
             self.refresh_finished.emit(cached, str(exc), generation)
 
     def _fallback_to_best_match(self, unavailable, place, generation):
-        if generation != self.refresh_generation:
+        if generation != self.refresh_generation or not self.settings.locations:
             return
-        if self.settings.model == unavailable:
-            self.settings.model = "best_match"
+        location = self.settings.locations[self.settings.selected]
+        current = location_sources(self.settings, location)
+        if current["weatherModel"] == unavailable:
+            current["weatherModel"] = "best_match"
+            set_location_sources(self.settings, location, current)
             save(self.settings)
             self.push_locations()
             message = api.msg(
                 self.settings.lang,
                 "no_data",
-                model=api.MODEL_LABELS.get(unavailable, unavailable),
-                place=place,
+                model=catalogue.weather_label(unavailable),
+                place=location.name,
             )
             self.call_js("showToast(" + json.dumps(message, ensure_ascii=False) + ")")
             self.refresh()
+        return
 
     def _finish_refresh(self, payload, error, generation):
         if generation != self.refresh_generation:
@@ -572,6 +957,8 @@ class App(QObject):
         self.call_js("setRefreshing(false)")
 
         if payload:
+            self.last_payload = payload
+            self._update_tray(payload)
             self.call_js(
                 "renderForecast("
                 + json.dumps(payload, ensure_ascii=False)
@@ -585,9 +972,9 @@ class App(QObject):
 
         now = datetime.now().strftime("%H:%M")
 
-        if self.settings.auto:
+        if self.settings.refresh_minutes > 0:
             next_time = datetime.fromtimestamp(
-                datetime.now().timestamp() + 21600
+                datetime.now().timestamp() + self.settings.refresh_minutes * 60
             ).strftime("%H:%M")
             status = (
                 f"Last updated: {now} · next auto-refresh: {next_time}"
@@ -603,8 +990,8 @@ class App(QObject):
     def _arm_timer(self):
         self.timer.stop()
 
-        if self.settings.auto:
-            self.timer.start(21600 * 1000)
+        if self.settings.refresh_minutes > 0:
+            self.timer.start(self.settings.refresh_minutes * 60 * 1000)
 
 
 def main():

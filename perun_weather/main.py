@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 import re
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -14,12 +16,19 @@ gi.require_version("WebKit", "6.0")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
-from . import api
-from . import alerts
-from .config import Location, load, save, load_cache, save_cache
+from . import api, autostart, cap, notify, places, rules
+from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, save, load_cache, save_cache
+from . import __version__
+from . import backup
+from . import catalogue
 from .normalize import prepare
 
 ASSETS = Path(__file__).parent / "data"
+
+
+def ui_entry() -> Path:
+    """The front end of the app (data/app, version 6)."""
+    return ASSETS / "app" / "index.html"
 EUROPE_BOUNDS = {"min_lat": 34.0, "max_lat": 72.5, "min_lon": -25.5, "max_lon": 45.5}
 EUROPE_ONLY_MODELS = {"icon_d2", "icon_eu", "arpege_europe", "knmi_arome_europe", "chmi_aladin_ce_2km", "chmi_aladin_cz_1km"}
 
@@ -72,14 +81,187 @@ class App(Adw.Application):
         self.timer_id = None
         self.refresh_generation = 0
         self.refresh_pending = False
+        self.tray = None
+        self.held = False
+        self.window = None
+        self.hidden_start = autostart.started_in_background() and self.settings.background
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        # A click on an alert notification opens the Alerts screen of its place.
+        action = Gio.SimpleAction.new("open-alerts", GLib.VariantType.new("s"))
+        action.connect("activate", self._on_open_alerts)
+        self.add_action(action)
+        GLib.timeout_add_seconds(300, self._tick)
+
+    def _on_open_alerts(self, _action, param):
+        key, _sep, view = (param.get_string() if param else "").partition("|")
+        self.activate()
+        for i, loc in enumerate(self.settings.locations):
+            if key and notify.place_key(loc) == key and i != self.settings.selected:
+                self.settings.selected = i
+                save(self.settings)
+                self.push_locations()
+                self.redraw_from_cache()
+                self.refresh()
+                break
+        self.call_js("go('" + view + "')" if view in ("forecast", "air", "now") else "AL.sel=null;go('alerts')")
+
+    def _check_notifications(self, payload):
+        """Announce new warnings (notify.py) and custom rules (rules.py) from the refresh thread; the notifications
+        are sent on the main loop."""
+        lang = "en" if self.settings.lang == "en" else "sk"
+        self.last_check = time.time()
+        show, gone = [], []
+        for work in (lambda: notify.check_places(self.settings, payload, lang), lambda: rules.check(self.settings, payload, lang),
+                     lambda: (rules.due_summaries(self.settings, lang), [])):
+            try:
+                s, g = work()
+                show += s
+                gone += g
+            except Exception as exc:  # noqa: BLE001 - notifications never break a refresh
+                print(f"[Perun Weather] notifications: {exc}")
+        if show or gone:
+            GLib.idle_add(self._send_notifications, show, gone)
+        self._status_of(payload)
+        self._push_places()
+
+    def _status_of(self, payload):
+        """The value shown at the panel icon (rules.status), worked out off the main loop."""
+        try:
+            self.status_value = rules.status(self.settings, payload, "en" if self.settings.lang == "en" else "sk")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[Perun Weather] status: {exc}")
+            self.status_value = None
+        GLib.idle_add(self._update_tray, payload)
+
+    def _tick(self):
+        """Every five minutes: the summaries whose hour has come, and a refresh every 30 minutes for the
+        notifications when the regular refresh is off (Android nt_bg_fallback)."""
+        n = notify.settings_of(self.settings.notifications)
+        if n["enabled"]:
+            if self.settings.refresh_minutes <= 0 and time.time() - getattr(self, "last_check", 0) >= 30 * 60:
+                self.refresh()
+            elif n["daily"] or n["tomorrow"]:
+                lang = "en" if self.settings.lang == "en" else "sk"
+
+                def work():
+                    try:
+                        due = rules.due_summaries(self.settings, lang)
+                    except Exception as exc:  # noqa: BLE001
+                        print(f"[Perun Weather] summaries: {exc}")
+                        return
+                    if due:
+                        GLib.idle_add(self._send_notifications, due, [])
+                threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def _push_places(self):
+        """Current weather and warnings of every place for the list of locations (places.py), from a worker thread."""
+        try:
+            data = places.summaries(self.settings)
+        except Exception as exc:  # noqa: BLE001 - the list only loses its marks
+            print(f"[Perun Weather] places: {exc}")
+            return
+        GLib.idle_add(self.call_js, "setPlaceSummaries(" + json.dumps(data, ensure_ascii=False) + ")")
+
+    def _send_notifications(self, show, gone):
+        for i in gone:
+            self.withdraw_notification(i)
+        for m in show:
+            n = Gio.Notification.new(m["title"])
+            n.set_body(m["body"])
+            try:
+                n.set_icon(Gio.BytesIcon.new(GLib.Bytes.new(notify.hazard_svg(m["hazard"], m["level"]))))
+            except Exception:  # noqa: BLE001 - the app icon is used instead
+                pass
+            n.set_priority(Gio.NotificationPriority.HIGH if m["level"] in ("orange", "red") else Gio.NotificationPriority.NORMAL)
+            target = m.get("place", "") + ("|" + m["view"] if m.get("view") else "")
+            n.set_default_action_and_target("app.open-alerts", GLib.Variant.new_string(target))
+            self.send_notification(m["id"], n)
+        return False
+
+    # ---------- running in the panel ----------
+    def _tray_texts(self):
+        en = self.settings.lang == "en"
+        return {"open": "Open Perun Weather" if en else "Otvoriť Perun Weather", "refresh": "Refresh" if en else "Obnoviť",
+                "quit": "Quit" if en else "Ukončiť"}
+
+    def apply_background(self):
+        """Holds the app and shows the panel icon while running in the background is on."""
+        on = bool(self.settings.background)
+        if on and not self.held:
+            self.hold()
+            self.held = True
+        elif not on and self.held:
+            self.release()
+            self.held = False
+        if on and self.tray is None:
+            from .tray_linux import LinuxTray
+            self.tray = LinuxTray(self.show_window, self.refresh, self.quit_app, self._tray_texts())
+            self.tray.on_change = self.push_locations
+            if not self.tray.start():
+                self.tray = None
+            else:
+                self._update_tray(getattr(self, "last_payload", None))
+        elif not on and self.tray is not None:
+            self.tray.stop()
+            self.tray = None
+
+    def _update_tray(self, payload):
+        if not self.tray or not self.settings.locations:
+            return
+        place = self.settings.locations[self.settings.selected].name
+        st = getattr(self, "status_value", None)
+        if st:
+            self.tray.set_symbol(st["param"])
+            self.tray.set_label(st["label"], st["tooltip"])
+            return False
+        # Without the status value only the app glyph; the temperature stays in the tooltip.
+        self.tray.set_symbol("")
+        t = autostart.current_temperature(payload, self.settings.unit_temp or "c")
+        self.tray.set_label("", place + (" · " + t if t else ""))
+        return False
+
+    def show_window(self):
+        if self.window is None:
+            self.hidden_start = False
+            self.activate()
+            return
+        self.window.set_visible(True)
+        self.window.present()
+
+    def quit_app(self):
+        if self.tray:
+            self.tray.stop()
+            self.tray = None
+        if self.held:
+            self.release()
+            self.held = False
+        self.quit()
+
+    def _on_close_request(self, window):
+        if self.settings.background:
+            window.set_visible(False)
+            return True
+        return False
 
     def do_activate(self):
-        if self.props.active_window:
-            self.props.active_window.present()
+        self.apply_background()
+        if self.hidden_start:
+            # Started after login: only the panel icon; the data and notifications are refreshed without a window.
+            self.hidden_start = False
+            self.refresh_headless()
+            return
+        if self.window is not None:
+            self.window.set_visible(True)
+            self.window.present()
             return
 
         window = Adw.ApplicationWindow(application=self, title="Perun Weather")
+        self.window = window
         window.set_default_size(1800, 940)
+        window.connect("close-request", self._on_close_request)
 
         header = Adw.HeaderBar()
 
@@ -104,22 +286,113 @@ class App(Adw.Application):
 
         window.set_content(box)
         window.present()
-        self.web.load_uri(Gio.File.new_for_path(str(ASSETS / "chart.html")).get_uri())
+        self.load_ui()
+
+    def load_ui(self):
+        lang = "en" if self.settings.lang == "en" else "sk"
+        if self.tray:
+            self.tray.set_texts(self._tray_texts())
+        self.ready = False
+        self.web.load_uri(Gio.File.new_for_path(str(ui_entry())).get_uri() + "?lang=" + lang)
 
     def on_loaded(self, web, event):
         if event == WebKit.LoadEvent.FINISHED:
             self.ready = True
             self.push_locations()
+            if getattr(self, "after_load", None):
+                self.call_js(self.after_load)
+                self.after_load = None
+            self.redraw_from_cache()
             self.refresh()
 
     def call_js(self, script):
         if self.ready and self.web:
             self.web.evaluate_javascript(script, -1, None, None, None, None, None)
 
+    def open_external(self, uri):
+        """Open an http(s) link in the default browser (via the portal inside Flatpak)."""
+        if not re.match(r"^https?://", uri or "", re.I):
+            return
+        try:
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+        except GLib.Error as error:
+            print(f"[LINK] cannot open {uri}: {error}")
+
+    # ---------- backup (Android format, see backup.py) ----------
+    def _json_filter(self):
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        f = Gtk.FileFilter()
+        f.set_name("JSON")
+        f.add_pattern("*.json")
+        f.add_mime_type("application/json")
+        store.append(f)
+        return store
+
+    def backup_export(self):
+        dialog = Gtk.FileDialog(modal=True)
+        dialog.set_initial_name(f"perun-config-{datetime.now():%Y-%m-%d}.json")
+        dialog.set_filters(self._json_filter())
+
+        def done(dlg, result):
+            try:
+                file = dlg.save_finish(result)
+            except GLib.Error:
+                return
+            try:
+                with open(file.get_path(), "w", encoding="utf-8") as out:
+                    out.write(backup.export(self.settings))
+                self.call_js("backupResult('exported')")
+            except Exception as exc:
+                print(f"[BACKUP] export failed: {exc}")
+                self.call_js("backupResult('failed')")
+
+        dialog.save(self.window, None, done)
+
+    def backup_open(self):
+        dialog = Gtk.FileDialog(modal=True)
+        dialog.set_filters(self._json_filter())
+
+        def done(dlg, result):
+            try:
+                file = dlg.open_finish(result)
+            except GLib.Error:
+                return
+            try:
+                with open(file.get_path(), "r", encoding="utf-8") as src:
+                    raw = src.read(5_000_000)
+                self.pending_backup = backup.parse(raw)
+                self.call_js("backupPreview(" + json.dumps(backup.preview(self.pending_backup), ensure_ascii=False) + ")")
+            except Exception as exc:
+                print(f"[BACKUP] invalid file: {exc}")
+                self.pending_backup = None
+                self.call_js("backupResult('invalid')")
+
+        dialog.open(self.window, None, done)
+
+    def backup_apply(self, replace):
+        pending = getattr(self, "pending_backup", None)
+        if not pending:
+            return
+        self.pending_backup = None
+        backup.apply(self.settings, pending, replace)
+        self.ensure_model_available()
+        save(self.settings)
+        self.after_load = "backupResult('restored')"
+        self.load_ui()
+
     def on_decide_policy(self, webview, decision, decision_type):
+        if decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION:
+            self.open_external(decision.get_navigation_action().get_request().get_uri())
+            decision.ignore()
+            return True
         if decision_type != WebKit.PolicyDecisionType.NAVIGATION_ACTION:
             return False
         uri = decision.get_navigation_action().get_request().get_uri()
+        if re.match(r"^https?://", uri, re.I):
+            # The interface is a local page; a web link must never replace it.
+            self.open_external(uri)
+            decision.ignore()
+            return True
         if not uri.startswith("perunweather://"):
             return False
 
@@ -140,19 +413,7 @@ class App(Adw.Application):
         )
 
     def ensure_model_available(self):
-        if not self.settings.locations:
-            return False
-        location = self.settings.locations[self.settings.selected]
-        if self.settings.model in EUROPE_ONLY_MODELS and not self.is_european_location(location):
-            unavailable = self.settings.model
-            self.settings.model = "best_match"
-            save(self.settings)
-            self.call_js(
-                "showToast(" + json.dumps(
-                    api.msg(self.settings.lang, "europe_only", model=api.MODEL_LABELS.get(unavailable, unavailable))
-                ) + ")"
-            )
-            return True
+        """Version 6: each place has its own model, verified in the source editor as in Android."""
         return False
 
     def handle_message(self, message):
@@ -160,8 +421,43 @@ class App(Adw.Application):
             action = message.get("action")
             refresh_needed = False
 
+            if action == "open_url":
+                self.open_external(message.get("url", ""))
+                return
+
+            if action == "sources":
+                index = int(message.get("index", -1))
+                if 0 <= index < len(self.settings.locations):
+                    entry = json.loads(message.get("value") or "{}")
+                    set_location_sources(self.settings, self.settings.locations[index], entry)
+                    save(self.settings)
+                    self.push_locations()
+                    if index == self.settings.selected:
+                        self.refresh()
+                return
+
+            if action == "backup_export":
+                self.backup_export()
+                return
+            if action == "backup_open":
+                self.backup_open()
+                return
+            if action == "backup_apply":
+                self.backup_apply(message.get("mode") == "replace")
+                return
+
             if action == "refresh":
                 refresh_needed = True
+
+            elif action == "notify_test":
+                self._send_notifications([notify.test_message("en" if self.settings.lang == "en" else "sk")], [])
+
+            elif action == "notify_summary_test":
+                def work():
+                    m = rules.test_summary(self.settings, "en" if self.settings.lang == "en" else "sk")
+                    if m:
+                        GLib.idle_add(self._send_notifications, [m], [])
+                threading.Thread(target=work, daemon=True).start()
 
             elif action == "select":
                 self.settings.selected = int(message["index"])
@@ -214,6 +510,8 @@ class App(Adw.Application):
                     for loc in self.settings.locations
                 ):
                     self.settings.locations.append(location)
+                    if catalogue.location_key(location.latitude, location.longitude) not in self.settings.sources:
+                        set_location_sources(self.settings, location, {"alertSource": catalogue.ALL_ALERT_SOURCES})
                     self.settings.selected = len(self.settings.locations) - 1
                     self.ensure_model_available()
                     save(self.settings)
@@ -226,6 +524,7 @@ class App(Adw.Application):
                 value = message.get("value")
                 if key == "auto":
                     self.settings.auto = value == "true"
+                    self.settings.refresh_minutes = 360 if self.settings.auto else 0
                 elif key == "units":
                     self.settings.units = value
                     refresh_needed = True
@@ -233,9 +532,12 @@ class App(Adw.Application):
                     self.settings.hours = int(value)
                     refresh_needed = True
                 elif key == "model":
-                    self.settings.model = value
-                    self.ensure_model_available()
-                    refresh_needed = True
+                    if value in catalogue.WEATHER_IDS and self.settings.locations:
+                        location = self.settings.locations[self.settings.selected]
+                        current = location_sources(self.settings, location)
+                        current["weatherModel"] = value
+                        set_location_sources(self.settings, location, current)
+                        refresh_needed = True
                 elif key == "interval":
                     self.settings.interval = int(value)
                     self.redraw_from_cache()
@@ -243,27 +545,62 @@ class App(Adw.Application):
                     self.settings.smoothing = int(value)
                     self.redraw_from_cache()
                 elif key == "lang":
+                    changed = self.settings.lang != value
                     self.settings.lang = value
+                    if changed and ui_entry().parent.name == "app":
+                        save(self.settings)
+                        self.load_ui()
+                        return
+                elif key == "refresh_minutes":
+                    minutes = int(value)
+                    if minutes in REFRESH_CHOICES:
+                        self.settings.refresh_minutes = minutes
+                        self.settings.auto = minutes > 0
+                elif key == "gas_unit":
+                    self.settings.gas_unit = "ppb" if value == "ppb" else "ugm3"
+                elif key == "envelope":
+                    lo, hi = (int(x) for x in str(value).split(",", 1))
+                    if 0 <= lo < hi <= 100:
+                        self.settings.envelope_lower, self.settings.envelope_upper = lo, hi
                 elif key == "aqi_scale":
                     self.settings.aqi_scale = "us" if value == "us" else "eu"
                 elif key == "marine_enabled":
                     self.settings.marine_enabled = value == "true"
                     refresh_needed = True
-                elif key == "radar_provider":
-                    self.settings.radar_provider = value if value in ("weatherapi", "xweather", "librewxr") else "xweather"
-                elif key == "radar_weatherapi_layer":
-                    self.settings.radar_weatherapi_layer = value if value in ("precip", "tmp2m", "pressure", "wind") else "precip"
                 elif key == "radar_enabled":
                     self.settings.radar_enabled = value == "true"
-                elif key == "radar_client_id":
-                    self.settings.radar_client_id = (value or "").strip()
-                elif key == "radar_client_secret":
-                    self.settings.radar_client_secret = (value or "").strip()
+                elif key in ("background", "autostart"):
+                    on = value == "true"
+                    setattr(self.settings, key, on)
+                    if key == "background" and not on:
+                        self.settings.autostart = False
+                    error = autostart.set_enabled(self.settings.background and self.settings.autostart)
+                    if error:
+                        print(f"[Perun Weather] autostart: {error}")
+                    self.apply_background()
+                elif key == "notifications":
+                    try:
+                        raw = json.loads(value or "{}")
+                    except ValueError:
+                        raw = None
+                    if isinstance(raw, dict):
+                        self.settings.notifications = notify.settings_of(raw)
+                        threading.Thread(target=self._status_of, args=(getattr(self, "last_payload", None),), daemon=True).start()
+                elif key == "ui":
+                    try:
+                        ui = json.loads(value or "{}")
+                    except ValueError:
+                        ui = None
+                    if isinstance(ui, dict) and len(value) <= 20000:
+                        self.settings.ui = ui
+                elif key in UNIT_CHOICES:
+                    if value in UNIT_CHOICES[key]:
+                        setattr(self.settings, key, value)
                     
                 save(self.settings)
                 self.push_locations()
                 
-                if key == "auto":
+                if key in ("auto", "refresh_minutes"):
                     self._arm_timer()
 
             if refresh_needed:
@@ -297,6 +634,11 @@ class App(Adw.Application):
             "renderSearchResults(" + json.dumps(results, ensure_ascii=False) + ")",
         )
 
+    def current_sources(self):
+        if not self.settings.locations:
+            return catalogue.normalize_sources({})
+        return location_sources(self.settings, self.settings.locations[self.settings.selected])
+
     def push_locations(self):
         selected_location = self.settings.locations[self.settings.selected] if self.settings.locations else None
         icon_available = bool(selected_location and self.is_european_location(selected_location))
@@ -309,20 +651,37 @@ class App(Adw.Application):
             "units": self.settings.units,
             "hours": self.settings.hours,
             "auto": self.settings.auto,
-            "model": self.settings.model,
+            "model": self.current_sources()["weatherModel"],
+            "sources": [location_sources(self.settings, loc) for loc in self.settings.locations],
             "interval": self.settings.interval,
             "smoothing": self.settings.smoothing,
             "icon_models_available": icon_available,
             'lang': self.settings.lang,
             "marine_enabled": self.settings.marine_enabled,
             "aqi_scale": self.settings.aqi_scale,
-            "radar_provider": self.settings.radar_provider,
-            "radar_weatherapi_layer": self.settings.radar_weatherapi_layer,
             "radar_enabled": self.settings.radar_enabled,
-            "radar_client_id": self.settings.radar_client_id,
-            "radar_client_secret": self.settings.radar_client_secret,
+            "unit_temp": self.settings.unit_temp,
+            "unit_wind": self.settings.unit_wind,
+            "unit_pressure": self.settings.unit_pressure,
+            "unit_precip": self.settings.unit_precip,
+            "ui": self.settings.ui,
+            "version": __version__,
+            "refresh_minutes": self.settings.refresh_minutes,
+            "gas_unit": self.settings.gas_unit,
+            "envelope_lower": self.settings.envelope_lower,
+            "envelope_upper": self.settings.envelope_upper,
+            "notifications": notify.settings_of(self.settings.notifications),
+            "background": self.settings.background,
+            "autostart": self.settings.autostart,
+            "tray_available": bool(self.tray and self.tray.shown),
+            "location_keys": [notify.place_key(loc) for loc in self.settings.locations],
         }
         self.call_js("setAppState(" + json.dumps(payload, ensure_ascii=False) + ")")
+
+    def refresh_headless(self):
+        """A refresh before the window exists (start in the background); call_js waits for the page."""
+        self.refresh()
+        self._arm_timer()
 
     def refresh(self):
         if not self.settings.locations:
@@ -330,9 +689,10 @@ class App(Adw.Application):
         self.refresh_generation += 1
         generation = self.refresh_generation
         location = self.settings.locations[self.settings.selected]
-        units = self.settings.units
+        # Version 6: data are always fetched in metric units; the front end converts them.
+        units = "metric"
         hours = self.settings.hours
-        model = self.settings.model
+        model = location_sources(self.settings, location)["weatherModel"]
         marine_enabled = self.settings.marine_enabled
         self.refresh_pending = True
         self.call_js("setRefreshing(true)")
@@ -370,7 +730,7 @@ class App(Adw.Application):
                 for i in range(len(times))
             ]
 
-            if model != "gfs" and any(source is None for source in uv_sources):
+            if model not in ("ncep_gfs_seamless", "ncep_gfs_global") and any(source is None for source in uv_sources):
                 try:
                     uv_sources = merge_uv_fallback(
                         weather, api.fetch_gfs_uv(location, hours)
@@ -390,20 +750,19 @@ class App(Adw.Application):
                     marine_error = str(exc)
                     print(f"Optional marine forecast unavailable: {exc}")
 
-            air = api.fetch_air_quality(location, hours)
-            if (location.country_code or "").upper() in alerts.METEOALARM_CC:
-                official_alerts = alerts.fetch_official_alerts(
-                    location.country_code, location.region
-                )
-            else:
-                official_alerts = alerts.fetch_kde_alerts(
-                    location.latitude, location.longitude
-                )
-            payload = prepare(location, weather, air, units, official_alerts=official_alerts)
+            # Official warnings of the place from its own sources (Android 1.5.0), read alongside the air quality.
+            alert_source = location_sources(self.settings, location)["alertSource"]
+            with ThreadPoolExecutor(1) as pool:
+                alerts_job = pool.submit(cap.fetch_unified, location, alert_source)
+                air = api.fetch_air_quality(location, hours)
+                official = alerts_job.result()
+            payload = prepare(location, weather, air, units, official_alerts=[])
             payload["marine"] = marine
             payload["marine_error"] = marine_error
+            payload["official"] = official
             save_cache(location, payload)
             GLib.idle_add(self._finish_refresh, payload, None, generation)
+            self._check_notifications(payload)
 
         except api.NoModelData:
             if model != "best_match":
@@ -429,17 +788,20 @@ class App(Adw.Application):
             cached = load_cache(location)
             GLib.idle_add(self._finish_refresh, cached, str(exc), generation)
 
-    def _fallback_to_best_match(self, unavailable, location, generation):
-        if generation != self.refresh_generation:
+    def _fallback_to_best_match(self, unavailable, place, generation):
+        if generation != self.refresh_generation or not self.settings.locations:
             return False
-        if self.settings.model == unavailable:
-            self.settings.model = "best_match"
+        location = self.settings.locations[self.settings.selected]
+        current = location_sources(self.settings, location)
+        if current["weatherModel"] == unavailable:
+            current["weatherModel"] = "best_match"
+            set_location_sources(self.settings, location, current)
             save(self.settings)
             self.push_locations()
             message = api.msg(
                 self.settings.lang,
                 "no_data",
-                model=api.MODEL_LABELS.get(unavailable, unavailable),
+                model=catalogue.weather_label(unavailable),
                 place=location.name,
             )
             self.call_js("showToast(" + json.dumps(message, ensure_ascii=False) + ")")
@@ -454,6 +816,8 @@ class App(Adw.Application):
         self.call_js("setRefreshing(false)")
 
         if payload:
+            self.last_payload = payload
+            self._update_tray(payload)
             self.call_js("renderForecast(" + json.dumps(payload, ensure_ascii=False) + ")")
             if error:
                 self.call_js("showToast(" + json.dumps(error) + ")")
@@ -461,8 +825,8 @@ class App(Adw.Application):
             self.call_js("showToast('Unable to load forecast data.')")
 
         now = datetime.now().strftime("%H:%M")
-        if self.settings.auto:
-            next_time = datetime.fromtimestamp(datetime.now().timestamp() + 21600).strftime("%H:%M")
+        if self.settings.refresh_minutes > 0:
+            next_time = datetime.fromtimestamp(datetime.now().timestamp() + self.settings.refresh_minutes * 60).strftime("%H:%M")
             status = f"Last updated: {now} · next auto-refresh: {next_time}"
         else:
             status = f"Last updated: {now} · auto-refresh disabled"
@@ -473,8 +837,8 @@ class App(Adw.Application):
         if self.timer_id:
             GLib.source_remove(self.timer_id)
             self.timer_id = None
-        if self.settings.auto:
-            self.timer_id = GLib.timeout_add_seconds(21600, self._timer)
+        if self.settings.refresh_minutes > 0:
+            self.timer_id = GLib.timeout_add_seconds(self.settings.refresh_minutes * 60, self._timer)
 
     def _timer(self):
         self.refresh()

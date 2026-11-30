@@ -1,5 +1,5 @@
 Name:           perun-weather
-Version:        5.2.0
+Version:        6.0.0
 Release:        1%{?dist}
 Summary:        Weather, made visible - interactive charts powered by Open-Meteo
 
@@ -60,6 +60,13 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.tothpsk.Per
 %{_datadir}/icons/hicolor/symbolic/apps/io.github.tothpsk.PerunWeather-symbolic.svg
 
 %changelog
+* Mon Nov 30 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 6.0.0-1
+- New interface based on the Perun Weather Android app 1.5.0
+- Per-place models, ensemble, nowcast and alert sources; Android backup format
+- Notifications: alerts, custom rules, daily summaries and a panel value with symbol, unit and wind arrow
+- English as the default language for new installations
+- Running in the background with a panel icon and start after login
+- Remove the old interface and the bundled Plotly library
 * Sat Oct 24 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 5.2.0-1
 - Add LibreWXR as a map source (radar, nowcast, satellite and overlays) and make it the default
 - Add Beaufort scale colours and names for wind and gusts

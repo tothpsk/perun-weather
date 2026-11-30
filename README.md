@@ -3,114 +3,71 @@
 </p>
 
 <h1 align="center">Perun Weather</h1>
-<p align="center">Version 5.2.0</p>
+<p align="center">Version 6.0.0</p>
 <p align="center"><em>Weather, made visible.</em></p>
 
-Perun Weather is a desktop weather application built around interactive charts.
-Instead of icons and a handful of numbers, it shows how forecast variables
-develop over time, so you can read the data yourself and judge what it means.
+Perun Weather is a weather application for Linux and Windows built around interactive charts.
+Instead of icons and a handful of numbers, it shows how forecast variables develop over time,
+so you can read the data yourself and judge what it means.
 
-![Perun Weather main window](https://github.com/user-attachments/assets/dc373c2a-d134-4f09-be73-cffefcaf87f4)
+![Perun Weather: the Now screen](docs/screenshots/now.png)
 
+More screenshots are in [docs/screenshots](docs/screenshots) and in the [Screenshots](#screenshots) section below.
 
+## One design, two apps
 
+Perun Weather started as an HTML mockup for the desktop. That first desktop design shaped the
+[Perun Weather Android app](https://github.com/tothpsk/perun-weather-android). The Android app then grew on
+its own, with new screens, icons and rules, and in version 6 the circle closes: the Android app is now the
+reference for the desktop. The desktop app has the same screens, icons, colours, data sources and rules as
+Android 1.5.0, laid out for a large window, and both apps read and write the same backup file.
+
+The interface is built with web technologies and shown in a native window: GTK 4 and WebKitGTK on Linux,
+Qt WebEngine on Windows.
 
 ## Features
 
-- Weather-at-a-glance overview: current conditions, wind compass, precipitation,
-  UV, cloud cover, sun and moon, air quality, pollen and alerts on one screen
-- 5-day outlook with switchable views (temperature, precipitation, wind, cloud
-  cover, UV and air quality)
-- Interactive forecast charts (meteograms) for temperature, UV index,
-  precipitation, cloud cover, wind and pressure
-- Official weather alerts worldwide, wherever official sources are available,
-  with a four-level severity indicator (neutral, yellow, orange, red)
-- Air quality: selectable European or US AQI, particulate matter, reactive gases,
-  dust and aerosol optical depth
-- Pollen forecast
-- Sun and moon data: altitude, day and night, moon visibility and daily summary
-- Optional marine panel
-- Expanded choice of global and European weather models, including ECMWF IFS/AIFS,
-  GFS/AIGFS, JMA, ICON, GEM, ARPEGE, UK Met Office, CMA, HARMONIE and CHMI ALADIN,
-  plus Best match and fallback when the selected model has no usable data
-- Save as many locations as you like and reorder them by dragging
-- Add locations by name or by entering coordinates
-- Selectable time step (1, 3 or 6 hours) and forecast range
-  (3, 5, 7 or 16 days)
-- Five unit presets (metric, mmHg, imperial, m/s and knots variants)
-- Adjustable line smoothing, from raw data to strong smoothing
-- Automatic refresh with a last-updated indicator
-- Collapsible settings for model, units, air quality scale, panels and chart options
-- Slovak and English interface
-- Precipitation nowcast for the next hour (LibreWXR radar or the Open-Meteo
-  15-minute model) and a storms-nearby card, shown in the overview only when
-  precipitation is expected
-- Beaufort scale colours and names for wind and gusts
-- Weather maps with LibreWXR (the default: radar with a 60-minute nowcast,
-  satellite, lightning, storm cells and alerts), WeatherAPI.com layer selection
-  and an alternative Xweather radar source, animation and frame selection. Map sources are separate from the Open-Meteo forecast model used in the charts.
-Missing tiles or frames do not mean that there is no precipitation.
-- Built-in Slovak and English help, including map setup and limitations
+- **Now:** current conditions, the most severe alert with the number of others, a day summary, precipitation
+  nowcast for the next hour, storms nearby and tiles you can switch on and arrange
+- **Forecast:** days with temperature, precipitation, wind, cloud cover, UV, humidity, visibility or pressure,
+  and an hour-by-hour chart of the chosen day
+- **Charts:** all eight charts at once over the whole forecast range, up to three custom charts and an
+  ensemble envelope with adjustable percentiles
+- **Maps:** LibreWXR radar with a 60-minute nowcast, satellite, lightning, storm cells and alerts
+- **Alerts:** official warnings from MeteoAlarm and the FOSS Public Alert Server worldwide, plus local
+  estimates from the forecast, merged as in the Android app and shown in a Gantt chart
+- **Air quality and pollen:** European or US AQI, particulate matter, gases (µg/m³ or ppb) and six pollen types
+- **Sun and Moon:** altitude curves, rise and set times, day length, moon phase and main phases for any date
+- **Sea:** sea temperature, sea level with model maxima and minima, waves and their direction for coastal places
+- **Places:** as many as you like, found by name or coordinates, reordered by dragging, each with its own
+  weather model, ensemble, nowcast source and alert sources
+- **Notifications:** alerts, custom rules for 26 quantities and 6 phenomena, a morning summary, an evening
+  forecast for tomorrow and a chosen value at the panel icon (symbol, value with unit, wind arrow)
+- **Background:** keeps running with a panel icon after the window is closed and can start after login
+- **Backup:** export and import in the format of the Android app
+- Separate units for temperature, wind, pressure and precipitation, adjustable chart text size, English and
+  Slovak interface and an (i) explanation next to every value
 
-
-Maps supplement forecasts and official warnings; they do not replace them.
+Maps, nowcasts and local estimates supplement forecasts and official warnings; they do not replace them.
 
 ## Release notes
 
-Version 5.2.0 · 2026-10-24:
-[Release notes](docs/release-notes-5.2.0.md)
+Version 6.0.0 · 2026-11-30: [English](docs/release-notes-6.0.0.md) · [Slovensky](docs/release-notes-6.0.0.sk.md)
+
+Older versions: [5.2.0](docs/release-notes-5.2.0.md) · [5.1.0](docs/release-notes-5.1.0.md) ·
+[5.0.0](docs/release-notes-5.0.0.md) · [4.6.0](docs/release-notes-4.6.0.md) · [4.5.1](docs/release-notes-4.5.1.md)
 
 ## Screenshots
 
-**Precipitation nowcast and storms nearby**
-![Precipitation nowcast and storms nearby](https://github.com/user-attachments/assets/e797211d-597c-4181-b781-258d376b18cf)
+The pictures live in [docs/screenshots](docs/screenshots).
 
-
-**Alerts panel**
-
-![Alerts](https://github.com/user-attachments/assets/b3091239-68c4-4194-b2e5-832a1b677e4a)
-
-
-**Air quality & pollen panel**
-
-![Air quality and pollen](https://github.com/user-attachments/assets/fb7e90d5-4771-4843-80cb-ce6c84fae3f3)
-
-
-**Weather forecast panel**
-
-![Weather forecast](https://github.com/user-attachments/assets/62ba819a-e69c-4ce9-88c0-4f272bfc32dc)
-
-
-**Sun & Moon panel**
-
-![Sun and moon](https://github.com/user-attachments/assets/2ec51210-072f-4efe-b3f0-c6f90065dfbc)
-
-
-**Marine panel (optional)**
-
-![Marine data](https://github.com/user-attachments/assets/b1f377d1-1143-4ffc-bd41-36787f9c1515)
-
-
-**Weather maps panel (optional)**
-
-![Weather maps with LibreWXR](https://github.com/user-attachments/assets/0c9ae5ee-f465-4415-8396-45696ce0d0e8)
-
-![Weather maps with WeatherAPI](https://github.com/user-attachments/assets/4e66ec7e-a255-4b16-a9e8-2dc0516ab351)
-
-![Weather maps with XWeather](https://github.com/user-attachments/assets/56ad65ac-36b9-444e-8dce-feeafdcad84b)
-
-
-
-**Settings**
-
-![Settings](https://github.com/user-attachments/assets/5015a44d-b491-4123-a2e8-dbfb6282fa24)
-
-
-**Help**
-
-![Help](https://github.com/user-attachments/assets/e61a3234-8abc-435b-9877-8f4eacabaae4)
-
-
+| | |
+|---|---|
+| **Now**<br>[![Now](docs/screenshots/now.png)](docs/screenshots/now.png) | **Forecast**<br>[![Forecast](docs/screenshots/forecast.png)](docs/screenshots/forecast.png) |
+| **Charts**<br>[![Charts](docs/screenshots/charts.png)](docs/screenshots/charts.png) | **Maps**<br>[![Maps](docs/screenshots/maps.png)](docs/screenshots/maps.png) |
+| **Alerts**<br>[![Alerts](docs/screenshots/alerts.png)](docs/screenshots/alerts.png) | **Air quality and pollen**<br>[![Air quality](docs/screenshots/air.png)](docs/screenshots/air.png) |
+| **Sun and Moon**<br>[![Sun and Moon](docs/screenshots/sky.png)](docs/screenshots/sky.png) | **Sea**<br>[![Sea](docs/screenshots/sea.png)](docs/screenshots/sea.png) |
+| **Settings**<br>[![Settings](docs/screenshots/settings.png)](docs/screenshots/settings.png) | |
 
 ## About the name
 
@@ -134,55 +91,50 @@ I work as an archaeologist, and planning fieldwork depends on understanding
 the weather in detail. After experimenting with vibe coding, I decided to build
 an application that fits the way I read forecasts.
 
-## Design approach
-
-The first draft of Perun Weather was an HTML mockup. I later experimented with
-a native build for Fedora's GNOME desktop, but its look did not appeal to me.
-So I decided to keep the interface as close to the original mockup as
-possible, while keeping the application compatible with possible ports to
-other operating systems.
-
-For this reason the charts and much of the interface are built with web
-technologies and displayed inside a native application window.
-
 ## Installation
+
+The packages are on the [Releases](https://github.com/tothpsk/perun-weather/releases) page.
 
 ### Fedora (RPM)
 
-Download the latest `.rpm` from the [Releases](https://github.com/tothpsk/perun-weather/releases)
-page and install it:
+Choose the package for your Fedora version (`fc45` for Fedora 45, `fc44` for Fedora 44):
 
 ```bash
-sudo dnf install ./perun-weather-5.2.0-1.fc44.noarch.rpm
+sudo dnf install ./perun-weather-6.0.0-1.fc45.noarch.rpm
 ```
 
 `dnf` installs the required dependencies automatically.
 
 ### Debian (DEB)
 
-Download the latest `.deb` from the [Releases](https://github.com/tothpsk/perun-weather/releases)
-page and install it:
-
 ```bash
-sudo apt install ./perun-weather_5.2.0-1_all.deb
+sudo apt install ./perun-weather_6.0.0-1_all.deb
 ```
 
-Use `apt install` with the `./` prefix rather than `dpkg -i`, so that `apt`
-installs the dependencies for you. On a minimal system this pulls in a large
-number of packages, mostly because of WebKitGTK and its media libraries.
+Use `apt install` with the `./` prefix rather than `dpkg -i`, so that `apt` installs the dependencies for you.
+Built for Debian 13 (trixie); the application requires Python 3.12 or newer.
 
-Built and tested on Debian 13 (trixie). Other Debian-based distributions may
-work but are untested; the application requires Python 3.12 or newer.
+### Flatpak
+
+```bash
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user ./PerunWeather-6.0.0.flatpak
+```
+
+The Flatpak uses the GNOME 49 runtime from Flathub. Start after login is not available in the Flatpak yet.
 
 ### Windows
 
-Download the Windows ZIP from [Releases](https://github.com/tothpsk/perun-weather/releases),
-extract the whole folder and run `PerunWeather.exe`. Keep all files in the
-folder together. No separate installation of Python or Qt is needed.
+Download the Windows ZIP, extract all of it into a new folder and run `PerunWeather.exe` from there. Do not run
+it from inside the ZIP and do not extract it over an older version; keep all files in the folder together. No separate installation of Python or Qt is needed.
+
+### Panel icon
+
+On KDE Plasma, Cinnamon, Xfce and Windows the icon appears in the panel or the notification area. On GNOME it
+needs the [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/)
+extension (preinstalled on Fedora Workstation as `gnome-shell-extension-appindicator`).
 
 ### Dependencies (Linux)
-
-The Linux packages depend on:
 
 | Component | Debian package | Fedora package |
 |---|---|---|
@@ -191,21 +143,49 @@ The Linux packages depend on:
 | libadwaita | `gir1.2-adw-1` | `libadwaita` |
 | WebKitGTK 6 | `gir1.2-webkit-6.0` | `webkitgtk6.0` |
 
-These are installed automatically with the package. You only need to install
-them manually when running Perun Weather from source.
+They are installed automatically with the package. You only need them by hand when running from source:
+
+```bash
+python3 -m perun_weather.main
+```
+
+## Building
+
+GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)) builds the Fedora RPM, the Debian
+DEB, the Flatpak bundle and the Windows ZIP for every pull request and on demand. For a tag `v*` it attaches
+the packages to a draft release, which is published by hand.
+
+Local builds:
+
+```bash
+# Fedora
+git archive --format=tar.gz --prefix=perun-weather-6.0.0/ -o ~/rpmbuild/SOURCES/perun-weather-6.0.0.tar.gz HEAD
+rpmbuild -ba packaging/perun-weather.spec
+
+# Debian
+dpkg-buildpackage -us -uc -b
+
+# Flatpak
+flatpak-builder --user --install --force-clean build packaging/flatpak/io.github.tothpsk.PerunWeather.yml
+
+# Windows (PowerShell)
+py -m pip install pyside6 pyinstaller
+py -m PyInstaller --clean perun_weather_qt_windows.spec
+```
 
 ## Roadmap
 
 Planned ideas, in no particular order:
 
-- ~~Weather maps and radar~~ (added in 5.1.0)
-- ~~Further weather models~~ (done in 4.5)
+- ~~Weather maps and radar~~ (5.1.0)
+- ~~Further weather models~~ (4.5)
+- ~~.deb version~~ (4.0.1)
+- ~~A mobile app~~ ([Android](https://github.com/tothpsk/perun-weather-android))
+- ~~Notifications and running in the background~~ (6.0.0)
+- ~~Flatpak~~ (6.0.0)
 - Historical weather
-- A gardening and agriculture panel (soil moisture and drought information
-  for hobby growers and professional farmers)
+- A gardening and agriculture panel (soil moisture and drought information)
 - Themes
-- ~~.deb version~~ (done in 4.0.1)
-- A web version and a mobile app
 
 ## Feedback
 
@@ -240,16 +220,15 @@ data from the following services:
   - [FOSS Public Alert Server](https://github.com/KDE/foss-public-alert-server)
     ([alerts.kde.org](https://alerts.kde.org)): official CAP warnings collected
     from alerting authorities worldwide, a project of KDE and the FOSS Warn team.
-- **Charts:** [Plotly.js](https://plotly.com/javascript/) (MIT License), bundled
-  locally with the application.
-- **Weather map layers:**
-  - [LibreWXR](https://librewxr.net/), the default source: radar, nowcast, satellite, lightning,
+- **Sun and Moon:** positions computed in the app with the
+  [SunCalc](https://github.com/mourner/suncalc) algorithms (BSD-2-Clause), the same as in the Android app.
+- **Charts:** drawn by the application's own code; no chart library is bundled.
+- **Weather map layers:** [LibreWXR](https://librewxr.net/): radar, nowcast, satellite, lightning,
   storm cells and alerts from the public instance api.librewxr.net. Weather data via LibreWXR (librewxr.net);
   the attributions of its underlying data providers apply, see the [LibreWXR terms](https://librewxr.net/terms.html).
-  - [WeatherAPI.com](https://www.weatherapi.com/), when selected. Provider terms apply.
-  - [Powered by Vaisala Xweather](https://www.xweather.com/). Requires user-supplied credentials and an appropriate service plan.
-  - Interactive map rendering: **[Leaflet 1.9.4](https://leafletjs.com/)**,
-  bundled locally, under the [BSD-2-Clause license](perun_weather/data/leaflet-LICENSE.txt). Leaflet is a software library, not a weather data provider.
+  Interactive map rendering: **[Leaflet 1.9.4](https://leafletjs.com/)**, bundled locally, under the
+  [BSD-2-Clause license](perun_weather/data/leaflet-LICENSE.txt). Leaflet is a software library, not a weather
+  data provider.
 
 Map data, map backgrounds and software libraries have separate terms.
 Provider credits displayed on the map must be preserved.

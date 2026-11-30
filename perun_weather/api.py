@@ -14,13 +14,13 @@ GEOCODE = "https://geocoding-api.open-meteo.com/v1/search"
 WEATHER_MAX_DAYS = 16
 AIR_MAX_DAYS = 7
 
-WEATHER_VARS = "temperature_2m,apparent_temperature,uv_index,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,pressure_msl"
+WEATHER_VARS = "temperature_2m,apparent_temperature,uv_index,precipitation,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,pressure_msl,relative_humidity_2m,dew_point_2m,visibility,is_day"
 # The dedicated /v1/ecmwf endpoint does not derive uv_index (no native or
 # derived UV field is documented for IFS/AIFS); requesting it there returns
 # an all-null series rather than an error, so it is omitted for that
 # endpoint specifically and the UV chart/chip simply shows "not available".
-ECMWF_VARS = "temperature_2m,apparent_temperature,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,pressure_msl"
-AIR_VARS = "european_aqi,us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,ammonia,dust,aerosol_optical_depth,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
+ECMWF_VARS = "temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,pressure_msl,relative_humidity_2m,dew_point_2m"
+AIR_VARS = "european_aqi,us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,ammonia,dust,aerosol_optical_depth,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen,european_aqi_pm2_5,european_aqi_pm10,european_aqi_nitrogen_dioxide,european_aqi_ozone,european_aqi_sulphur_dioxide,us_aqi_pm2_5,us_aqi_pm10,us_aqi_nitrogen_dioxide,us_aqi_ozone,us_aqi_sulphur_dioxide,us_aqi_carbon_monoxide"
 
 # Models routed through the generic /v1/forecast endpoint's `models=` param.
 GENERIC_MODEL_MAP = {
@@ -196,61 +196,30 @@ def _request_weather_probability(endpoint: str, params: dict) -> dict:
 
 
 def fetch_weather(location, units: str, hours: int, model: str = "best_match") -> dict:
-    """Fetch weather forecast. Matches main.py signature.
-
-    HRES and IFS 0.25° use /v1/forecast with distinct model IDs.
-    AIFS uses /v1/ecmwf. Other models use /v1/forecast.
-    """
-    if units == "imperial":
-        t_unit, w_unit, p_unit = "fahrenheit", "mph", "inch"
-    elif units == "ms":
-        t_unit, w_unit, p_unit = "celsius", "ms", "mm"
-    elif units == "knots":
-        t_unit, w_unit, p_unit = "celsius", "kn", "mm"
-    else:  # metric
-        t_unit, w_unit, p_unit = "celsius", "kmh", "mm"
-
-    days = _days_from_hours(hours, WEATHER_MAX_DAYS)
-    is_ecmwf = model in ECMWF_MODELS
-
+    """Forecast of one place with a model of the Android catalogue (catalogue.py), as ForecastScreen.kt asks for it:
+    /v1/forecast with models=<id>, nothing for Best match. Data are always metric; the front end converts them."""
     params = {
         "latitude": location.latitude,
         "longitude": location.longitude,
-        "hourly": ECMWF_VARS if is_ecmwf else WEATHER_VARS,
+        "hourly": WEATHER_VARS,
         "daily": "sunrise,sunset",
-        "forecast_days": days,
+        "forecast_days": WEATHER_MAX_DAYS,
+        "past_days": 1,
         "timezone": location.timezone,
-        "temperature_unit": t_unit,
-        "wind_speed_unit": w_unit,
-        "precipitation_unit": p_unit,
+        "temperature_unit": "celsius",
+        "wind_speed_unit": "kmh",
+        "precipitation_unit": "mm",
     }
     if location.elevation is not None:
         params["elevation"] = location.elevation
-
-    if model in ("ecmwf_ifs_hres", "ecmwf_ifs"):
-        params["hourly"] = WEATHER_VARS
-        params["models"] = (
-            "ecmwf_ifs" if model == "ecmwf_ifs_hres"
-            else "ecmwf_ifs025"
-        )
+    if model and model != "best_match":
+        params["models"] = model
+    try:
         return _request_weather_probability(FORECAST, params)
-
-    if is_ecmwf:
-        model_value = ECMWF_MODEL_MAP.get(model)
-        if model_value:
-            params["models"] = model_value
-        return _request_weather_probability(ECMWF, params)
-
-    model_value = GENERIC_MODEL_MAP.get(model)
-    if model_value:
-        params["models"] = model_value
-        try:
-            return _request_weather_probability(FORECAST, params)
-        except ApiRequestError as exc:
-            if exc.status is not None and 400 <= exc.status < 500 and exc.status != 429:
-                raise NoModelData(str(exc)) from exc
-            raise
-    return _request_weather_probability(FORECAST, params)
+    except ApiRequestError as exc:
+        if model != "best_match" and exc.status is not None and 400 <= exc.status < 500 and exc.status != 429:
+            raise NoModelData(str(exc)) from exc
+        raise
 
 def fetch_gfs_uv(location, hours: int) -> dict:
     """Fetch only UV index from GFS Seamless for an optional fallback."""
@@ -258,7 +227,8 @@ def fetch_gfs_uv(location, hours: int) -> dict:
         "latitude": location.latitude,
         "longitude": location.longitude,
         "hourly": "uv_index",
-        "forecast_days": _days_from_hours(hours, WEATHER_MAX_DAYS),
+        "forecast_days": WEATHER_MAX_DAYS,
+        "past_days": 1,
         "timezone": location.timezone,
         "models": "gfs_seamless",
     })
@@ -269,12 +239,12 @@ def fetch_air_quality(location, hours: int) -> dict:
     The air-quality API caps forecast_days at 7 and does not support the
     `models` parameter used by the weather forecast endpoint.
     """
-    days = _days_from_hours(hours, AIR_MAX_DAYS)
     params = {
         "latitude": location.latitude,
         "longitude": location.longitude,
         "hourly": AIR_VARS,
-        "forecast_days": days,
+        "forecast_days": AIR_MAX_DAYS,
+        "past_days": 1,
         "timezone": location.timezone,
     }
     return request(AIR, params)
@@ -288,7 +258,8 @@ def fetch_marine(location, hours: int) -> dict:
             "sea_surface_temperature,sea_level_height_msl,"
             "wave_height,wave_period,wave_direction"
         ),
-        "forecast_days": _days_from_hours(hours, WEATHER_MAX_DAYS),
+        "forecast_days": WEATHER_MAX_DAYS,
+        "past_days": 1,
         "timezone": location.timezone,
         "cell_selection": "sea",
     })

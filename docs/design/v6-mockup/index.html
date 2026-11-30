@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perun Weather 6 – návrh desktopového rozhrania</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='26' fill='%23262F45'/%3E%3Cg transform='translate(14.32 14.32) scale(.62)'%3E%3Cpath d='M66 26 H78 A18 18 0 0 1 78 62 H58' fill='none' stroke='%23EEF2F8' stroke-width='13' stroke-linecap='round'/%3E%3Cpath d='M60 16 L34 64 H50 L42 108 L76 56 H60 L70 16 Z' fill='%23FDB52E' stroke='%23171A22' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Hlavná navigácia">
+    <div class="brand" id="brand"></div>
+    <div id="railMain"></div>
+    <div class="railSpacer"></div>
+    <div id="railFoot"></div>
+  </nav>
+  <aside class="places" aria-label="Lokality">
+    <div class="placesHead"><span>Lokality</span><button class="iconBtn" data-tip="Pridať lokalitu" aria-label="Pridať lokalitu"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3.88v16.25M3.88 12h16.25" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button></div>
+    <div id="placeList"></div>
+    <div class="placesFoot"><div class="mutedSmall">Model: Best match</div><div class="mutedSmall" id="srcNote"></div></div>
+  </aside>
+  <main class="main">
+    <header class="top"><div><h1 id="viewTitle">Bratislava</h1><div class="mutedSmall" id="viewSub"></div></div><div class="note">Návrh verzie 6 · rozhranie ako Android 1.5.0</div></header>
+    <section id="content" class="view"></section>
+    <footer class="foot">Počasie: Open-Meteo (CC BY 4.0) · Ovzdušie: CAMS/Copernicus cez Open-Meteo · Výstrahy: MeteoAlarm · Mapy: LibreWXR, © OpenStreetMap</footer>
+  </main>
+</div>
+<div id="tip" class="tip" hidden></div>
+<dialog id="help" class="help"><div class="helpHead"><h3 id="helpTitle"></h3><button class="iconBtn" id="helpClose" aria-label="Zavrieť"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3.88 3.88l16.25 16.25M20.12 3.88L3.88 20.12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button></div><div id="helpBody"></div></dialog>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="glyphs.js"></script>
+<script src="core.js"></script>
+<script src="charts.js"></script>
+<script src="screens.js"></script>
+</body>
+</html>

@@ -19,10 +19,15 @@ block_cipher = None
 
 # Application HTML and JavaScript files.
 app_datas = [
-    ('perun_weather/data/*.html', 'perun_weather/data'),
     ('perun_weather/data/*.js', 'perun_weather/data'),
     ('perun_weather/data/*.css', 'perun_weather/data'),
     ('perun_weather/data/*.txt', 'perun_weather/data'),
+    ('perun_weather/data/*.svg', 'perun_weather/data'),
+    ('perun_weather/data/app/*.html', 'perun_weather/data/app'),
+    ('perun_weather/data/app/*.js', 'perun_weather/data/app'),
+    ('perun_weather/data/app/*.css', 'perun_weather/data/app'),
+    ('perun_weather/data/app/map/*.html', 'perun_weather/data/app/map'),
+    ('perun_weather/data/meteoalarm/*.json', 'perun_weather/data/meteoalarm'),
 ]
 
 # Qt WebEngine carries Chromium resources, helper executables, ICU data,
@@ -43,7 +48,11 @@ pyside6_hiddenimports = collect_submodules('PySide6.QtWebEngineCore') + [
 # The explicit imports below protect optional/indirect modules from being missed.
 hidden_imports = pyside6_hiddenimports + [
     'perun_weather.api',
-    'perun_weather.alerts',
+    'perun_weather.rules',
+    'perun_weather.notify',
+    'perun_weather.places',
+    'perun_weather.tray_svg',
+    'perun_weather.qt_scheme',
     'perun_weather.config',
     'perun_weather.normalize',
     'perun_weather.main_windows',

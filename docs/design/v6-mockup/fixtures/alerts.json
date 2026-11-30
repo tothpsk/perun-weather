@@ -1,0 +1,5 @@
+{"strbske":[
+ {"hz":"Ice","lv":"yellow","name":"Sneh a poľadovica","start":"2026-11-28T08:10:00Z","end":"2026-11-29T05:00:00Z","src":"MeteoAlarm · SHMÚ","area":"Poprad","text":"Na cestách sa môže tvoriť poľadovica; miestami sneží."},
+ {"hz":"Cold","lv":"yellow","name":"Nízke teploty","start":"2026-11-28T23:00:00Z","end":"2026-11-29T07:00:00Z","src":"MeteoAlarm · SHMÚ","area":"Poprad","text":"Očakáva sa mráz pod −12 °C."},
+ {"hz":"Cold","lv":"yellow","name":"Nízke teploty","start":"2026-11-29T22:00:00Z","end":"2026-11-30T07:00:00Z","src":"MeteoAlarm · SHMÚ","area":"Poprad","text":"Očakáva sa mráz pod −12 °C."}
+]}
