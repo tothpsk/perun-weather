@@ -183,7 +183,6 @@ Planned ideas, in no particular order:
 - ~~A mobile app~~ ([Android](https://github.com/tothpsk/perun-weather-android))
 - ~~Notifications and running in the background~~ (6.0.0)
 - ~~Flatpak~~ (6.0.0)
-- Current location (a place that follows the computer's position)
 - Historical weather
 - A gardening and agriculture panel (soil moisture and drought information)
 - Themes
