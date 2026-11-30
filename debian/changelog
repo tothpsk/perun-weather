@@ -1,6 +1,6 @@
-perun-weather (6.0.0-1) unstable; urgency=medium
+perun-weather (6.0.1-1) unstable; urgency=medium
 
-  * New upstream release 6.0.0.
+  * New upstream release 6.0.1.
   * New interface based on the Perun Weather Android app 1.5.0.
   * Per-place models, ensemble, nowcast and alert sources; Android backup format.
   * Notifications: alerts, custom rules, daily summaries and a panel value

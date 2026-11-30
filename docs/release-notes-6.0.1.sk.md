@@ -1,6 +1,9 @@
-# Perun Weather 6.0.0
+# Perun Weather 6.0.1
 
 Dátum vydania: 2026-11-30
+
+Verzia 6.0.1 nahrádza verziu 6.0.0, ktorá bola stiahnutá, lebo jej balíky boli zostavené zo staršieho commitu.
+Obsah je rovnaký, aký bol plánovaný pre 6.0.0.
 
 Verzia 6 je nová desktopová aplikácia. Prvý desktopový dizajn Perun Weather ovplyvnil Android aplikáciu; teraz
 Android aplikácia (1.5.0) ovplyvnila nový dizajn desktopu. Obe aplikácie majú spoločné obrazovky, ikony, farby,
@@ -50,11 +53,11 @@ zdroje údajov aj pravidlá.
 
 | Platforma | Súbor |
 |---|---|
-| Fedora 45 (RPM) | [perun-weather-6.0.0-1.fc45.noarch.rpm](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/perun-weather-6.0.0-1.fc45.noarch.rpm) |
-| Fedora 44 (RPM) | [perun-weather-6.0.0-1.fc44.noarch.rpm](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/perun-weather-6.0.0-1.fc44.noarch.rpm) |
-| Debian 13 (DEB) | [perun-weather_6.0.0-1_all.deb](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/perun-weather_6.0.0-1_all.deb) |
-| Flatpak | [PerunWeather-6.0.0.flatpak](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/PerunWeather-6.0.0.flatpak) |
-| Windows | [PerunWeather-6.0.0-windows.zip](https://github.com/tothpsk/perun-weather/releases/download/v6.0.0/PerunWeather-6.0.0-windows.zip) |
+| Fedora 45 (RPM) | [perun-weather-6.0.1-1.fc45.noarch.rpm](https://github.com/tothpsk/perun-weather/releases/download/v6.0.1/perun-weather-6.0.1-1.fc45.noarch.rpm) |
+| Fedora 44 (RPM) | [perun-weather-6.0.1-1.fc44.noarch.rpm](https://github.com/tothpsk/perun-weather/releases/download/v6.0.1/perun-weather-6.0.1-1.fc44.noarch.rpm) |
+| Debian 13 (DEB) | [perun-weather_6.0.1-1_all.deb](https://github.com/tothpsk/perun-weather/releases/download/v6.0.1/perun-weather_6.0.1-1_all.deb) |
+| Flatpak | [PerunWeather-6.0.1.flatpak](https://github.com/tothpsk/perun-weather/releases/download/v6.0.1/PerunWeather-6.0.1.flatpak) |
+| Windows | [PerunWeather-6.0.1-windows.zip](https://github.com/tothpsk/perun-weather/releases/download/v6.0.1/PerunWeather-6.0.1-windows.zip) |
 
 ## Inštalácia
 
@@ -63,19 +66,19 @@ zdroje údajov aj pravidlá.
 Vyber balík podľa verzie Fedory (`fc45` pre Fedoru 45, `fc44` pre Fedoru 44):
 
 ```bash
-sudo dnf install ./perun-weather-6.0.0-1.fc45.noarch.rpm
+sudo dnf install ./perun-weather-6.0.1-1.fc45.noarch.rpm
 ```
 
 ### Debian
 
 ```bash
-sudo apt install ./perun-weather_6.0.0-1_all.deb
+sudo apt install ./perun-weather_6.0.1-1_all.deb
 ```
 
 ### Flatpak
 
 ```bash
-flatpak install --user ./PerunWeather-6.0.0.flatpak
+flatpak install --user ./PerunWeather-6.0.1.flatpak
 ```
 
 Aplikácia potrebuje GNOME 49 runtime z Flathubu. Ak Flathub ešte nemáš pridaný:
@@ -92,4 +95,4 @@ Python ani Qt netreba inštalovať zvlášť.
 
 ---
 
-**Úplný zoznam zmien:** [v5.2.0...v6.0.0](https://github.com/tothpsk/perun-weather/compare/v5.2.0...v6.0.0)
+**Úplný zoznam zmien:** [v5.2.0...v6.0.1](https://github.com/tothpsk/perun-weather/compare/v5.2.0...v6.0.1)

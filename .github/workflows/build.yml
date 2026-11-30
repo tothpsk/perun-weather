@@ -22,6 +22,18 @@ jobs:
       - uses: actions/checkout@v4
       - id: v
         run: echo "version=$(sed -n 's/^__version__ = \"\(.*\)\"/\1/p' perun_weather/__init__.py)" >> "$GITHUB_OUTPUT"
+      - name: Check the release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          # A published release burns its tag name, so stop before anything is built from a wrong commit.
+          v="$(sed -n 's/^__version__ = \"\(.*\)\"/\1/p' perun_weather/__init__.py)"
+          if [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $v in perun_weather/__init__.py"; exit 1
+          fi
+          git fetch --no-tags --depth=1 origin main
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on the latest commit of main; tag origin/main instead"; exit 1
+          fi
 
   rpm:
     needs: version
