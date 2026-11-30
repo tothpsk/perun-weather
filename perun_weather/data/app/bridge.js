@@ -122,8 +122,10 @@ function searchPlace(){const q=$('addQuery').value.trim();if(!q)return;$('addRes
 // ---------- settings (Android AppSettingsScreen: hub of pages; on a PC the list and the page side by side) ----------
 const REFRESH=[0,15,30,60,120,180,360,720,1440];
 const refLabel=m=>m<=0?_t('Nikdy'):m<60?m+' min':m/60+' h';
-const chips=(attr,opts,cur)=>`<div class="seg">${opts.map(([v,l])=>`<button class="${String(v)===String(cur)?'on':''}" data-${attr}="${v}">${l}</button>`).join('')}</div>`;
+const chips=(attr,opts,cur)=>`<div class="chipRow">${opts.map(([v,l])=>`<button class="${String(v)===String(cur)?'on':''}" data-${attr}="${v}">${l}</button>`).join('')}</div>`;
 const setInfo=(key,title,text)=>{HELP[key]=[title,htext(text)];return info(text,key)};
+// A settings card with its title inside, as Android SettingsCategory.
+const scard=(title,body,inf='')=>`<div class="card scard"><div class="scTitle"><h3>${title}</h3>${inf}</div>${body}</div>`;
 const sgroup=(label,body,inf='')=>`<div class="sgroup"><div class="sgHead"><span>${label}</span>${inf}</div>${body}</div>`;
 // ---------- notifications (Android Notifications.kt; on the desktop they come while the app runs) ----------
 const NT_DEF={enabled:false,alerts:true,alertLevel:'yellow',alertScope:'active',alertLocations:[],rules:[],daily:false,dailyHour:7,tomorrow:false,tomorrowHour:18,
@@ -174,22 +176,24 @@ function ntPage(head){const n=ntGet(),s=APP.state,keys=s.location_keys||[];
   const hours=(attr,list,cur)=>chips(attr,list.map(h=>[h,h+':00']),cur);
   const rules=n.rules.length?`<div class="ntRules">${n.rules.map((r,i)=>`<button class="ntRule" data-ntedit="${i}"><span><b>${esc(ntRuleLabel(r))}</b><small>${esc(ntPlaceName(r.loc))}</small></span><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('')}</div>`
     :`<div class="ts">${_t('Zatiaľ žiadne pravidlo.')}</div>`;
-  if(!n.enabled)return head+`<div class="card">${tg('enabled',_t('Notifikácie'),_t('Upozornenia systému na výstrahy, vlastné pravidlá a denné prehľady.'),false)}<div class="ts ntNote">${bg}</div></div>`;
-  return head+`<div class="card">${tg('enabled',_t('Notifikácie'),_t('Upozornenia systému na výstrahy, vlastné pravidlá a denné prehľady.'),true)}<div class="ts ntNote">${bg}</div>
-    <div class="aboutBtns"><button class="pill" id="ntTest">${_t('Odoslať skúšobné upozornenie')}</button></div></div>
-  <div class="card">${tg('alerts',_t('Výstrahy'),_t('Oznámi novú výstrahu raz, aj keď prišla z viacerých zdrojov. Aktualizáciu oznámi len pri vyššom stupni.'),n.alerts)}
+  const T=(t,inf='')=>`<div class="scTitle"><h3>${t}</h3>${inf}</div>`;
+  const main=`<div class="card scard">${T(_t('Notifikácie'))}${tg('enabled',_t('Zapnúť notifikácie'),_t('Upozornenia systému na výstrahy, vlastné pravidlá a denné prehľady.'),n.enabled)}<div class="ts ntNote">${bg}</div>
+    ${n.enabled?`<div class="aboutBtns"><button class="pill" id="ntTest">${_t('Odoslať skúšobné upozornenie')}</button></div>`:''}</div>`;
+  if(!n.enabled)return head+main;
+  return head+main+`
+  <div class="card scard">${T(_t('Výstrahy'))}${tg('alerts',_t('Upozorňovať na výstrahy'),_t('Oznámi novú výstrahu raz, aj keď prišla z viacerých zdrojov. Aktualizáciu oznámi len pri vyššom stupni.'),n.alerts)}
     ${n.alerts?sgroup(_t('Minimálna úroveň'),chips('ntlv',[['yellow',_t('Žltá a vyššie')],['orange',_t('Oranžová a vyššie')],['red',_t('Iba červená')]],n.alertLevel))
       +sgroup(_t('Lokality'),chips('ntsc',[['active',_t('Aktívna')],['all',_t('Všetky uložené')],['custom',_t('Vlastný výber')]],n.alertScope)+places,
         setInfo('setNtScope',_t('Lokality'),_t('Výstrahy aktívnej lokality sa berú z práve načítanej predpovede. Ostatné lokality sa pri obnovení načítajú navyše, najviac raz za 15 minút.'))):''}</div>
-  <div class="card">${sgroup(_t('Vlastné pravidlá'),rules+`<div class="aboutBtns ntAdd"><button class="pill" id="ntAdd">${_t('Pridať pravidlo')}</button></div>`,
-      setInfo('setNtRules',_t('Vlastné pravidlá'),_t('Pravidlo sa vyhodnocuje z aktuálnych hodnôt zvolenej lokality pri každom obnovení. Upozorní raz pri prekročení a znova až po návrate hodnoty o desatinu prahu späť.')+'\n\n'+_t('Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky zatiaľ nie je dostupné, aplikácia nemá otvorený zdroj detekcie bleskov.')))}</div>
-  <div class="card">${tg('daily',_t('Denný prehľad'),_t('Ráno: počasie na dnes, teploty, zrážky, nárazy vetra, UV, východ a západ Slnka.'),n.daily)}
+  <div class="card scard">${T(_t('Vlastné pravidlá'),setInfo('setNtRules',_t('Vlastné pravidlá'),_t('Pravidlo sa vyhodnocuje z aktuálnych hodnôt zvolenej lokality pri každom obnovení. Upozorní raz pri prekročení a znova až po návrate hodnoty o desatinu prahu späť.')+'\n\n'+_t('Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky zatiaľ nie je dostupné, aplikácia nemá otvorený zdroj detekcie bleskov.')))}
+    ${rules}<div class="aboutBtns ntAdd"><button class="pill" id="ntAdd">${_t('Pridať pravidlo')}</button></div></div>
+  <div class="card scard">${T(_t('Denné prehľady'),setInfo('setNtSum',_t('Denné prehľady'),_t('Prehľad sa doručí v prvých dvoch hodinách od zvoleného času, ak je aplikácia spustená. Načíta sa nezávisle od intervalu obnovovania.')))}
+    ${tg('daily',_t('Denný prehľad'),_t('Ráno: počasie na dnes, teploty, zrážky, nárazy vetra, UV, východ a západ Slnka.'),n.daily)}
     ${n.daily?sgroup(_t('Čas'),hours('ntdh',[5,6,7,8,9],n.dailyHour))+row(_t('Lokalita'),ntLocSelect('ntdl',n.dailyLoc)):''}
     ${tg('tomorrow',_t('Počasie na zajtra'),_t('Večer: predpoveď na zajtrajší deň.'),n.tomorrow)}
     ${n.tomorrow?sgroup(_t('Čas'),hours('nttm',[17,18,19,20,21],n.tomorrowHour))+row(_t('Lokalita'),ntLocSelect('nttl',n.tomorrowLoc)):''}
-    <div class="ts ntNote">${_t('Prehľad sa doručí v prvých dvoch hodinách od zvoleného času, ak je aplikácia spustená. Načíta sa nezávisle od intervalu obnovovania.')}</div>
     ${n.daily||n.tomorrow?`<div class="aboutBtns"><button class="pill" id="ntSumTest">${_t('Ukázať prehľad teraz')}</button></div>`:''}</div>
-  <div class="card">${tg('status',_t('Stavový riadok'),_t('Zvolená hodnota sa ukáže pri ikone aplikácie na paneli namiesto teploty.'),n.status)}
+  <div class="card scard">${T(_t('Stavový riadok'))}${tg('status',_t('Hodnota pri ikone na paneli'),_t('Zvolená hodnota sa ukáže pri ikone aplikácie na paneli namiesto teploty.'),n.status)}
     ${n.status?row(_t('Zobrazený parameter'),`<select data-ntsp>${statusOpts}</select>`)+row(_t('Lokalita'),ntLocSelect('ntsl',n.statusLoc))
       +`<div class="ts ntNote">${s.background?_t('Na GNOME ikonu na paneli zobrazí rozšírenie AppIndicator; text pri ikone ukazuje GNOME aj KDE. Na Windows je hodnota v popise ikony.'):_t('Ikona na paneli je len pri behu na pozadí; zapneš ho v Nastavenia → Obnovovanie.')}</div>`:''}</div>`}
 // ---------- rule editor (Android NotificationsScreen RuleSheet) ----------
@@ -207,8 +211,7 @@ function drawRule(){const d=ruleDlg(),{r,i,q}=RULE,ev=NT_KIND[r.metric]==='event
   d.innerHTML=`<div class="helpHead"><h3>${i==null?_t('Pridať pravidlo'):_t('Upraviť pravidlo')}</h3><button class="iconBtn" id="ruleClose" aria-label="${_t('Zavrieť')}"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3.88 3.88l16.25 16.25M20.12 3.88L3.88 20.12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button></div>
   ${sgroup(_t('Veličina'),`<input id="ruleQ" type="search" placeholder="${_t('Hľadať')}" value="${esc(q)}" autocomplete="off"><div class="ruleList">${list}</div>`)}
   ${ev?sgroup(_t('Predpoveď na najbližšie'),chips('rw',[[1,'1 h'],[3,'3 h'],[6,'6 h']],Math.round(r.threshold)))
-    :sgroup(_t('Podmienka'),chips('ra',[['1',_t('Dosiahne alebo prekročí')],['0',_t('Klesne na alebo pod')]],r.above?'1':'0'))
-     +sgroup(_t('Prah (')+(u||_t('hodnota'))+')',`<input id="ruleTh" type="number" step="${dec?Math.pow(10,-dec):1}" value="${+x.toFixed(Math.max(dec,1))}">`)}
+    :sgroup(_t('Podmienka'),`<div class="ruleCond">${chips('ra',[['1','≥'],['0','≤']],r.above?'1':'0').replace('class="chipRow"','class="chipRow" title="'+_t('≥ dosiahne alebo prekročí · ≤ klesne na alebo pod')+'"')}<label class="ruleTh"><input id="ruleTh" type="number" step="${dec?Math.pow(10,-dec):1}" value="${+x.toFixed(Math.max(dec,1))}"><span>${u||_t('hodnota')}</span></label></div>`)}
   ${sgroup(_t('Lokalita'),`<div class="ntPlaces">${locs.map(([k,l])=>`<label class="ntPlace"><input type="checkbox" data-rl="${esc(k)}"${sel.has(k)?' checked':''}> ${esc(l)}</label>`).join('')}</div>`)}
   <div class="dlgBtns">${i!=null?`<button class="pill" id="ruleDel">${_t('Odstrániť')}</button>`:''}<button class="pill on" id="ruleSave">${_t('Uložiť')}</button></div>`;
   const rl=d.querySelector('.ruleList'),onM=rl.querySelector('.on');
@@ -248,7 +251,7 @@ function setPages(){const s=APP.state,uiS=s.ui||{};
   ['units',_t('Jednotky a kvalita ovzdušia'),'SetUnits',`${uT()} · ${uW()} · ${uP()} · ${_t('AQI detailu: ')}${s.aqi_scale==='us'?'US AQI':'EU AQI'}`],
   ['tiles',_t('Dlaždice'),'SetOverview',tilesOn+_t(' z ')+tileDefaults().length+_t(' zapnutých')],
   ['forecast',_t('Grafy a predpoveď'),'SetForecast',_t('Percentily obálky ')+`P${envLo()}–P${envHi()} · `+_t('písmo ')+({s:_t('normálne'),m:_t('väčšie'),l:_t('najväčšie')})[(s.ui||{}).chartFont||'m']],
-  ['sources',_t('Zdroje údajov'),'Map',_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))],
+  ['sources',_t('Zdroje údajov'),'Map',_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))+' · '+_t('more ')+(s.marine_enabled?_t('zap.'):_t('vyp.'))],
   ['backup',_t('Záloha a obnova'),'SetBackup',_t('Exportovať alebo obnoviť konfiguráciu')],
   ['about',_t('O aplikácii'),'SetAbout',_t('Verzia, autor, licencia a zdroje údajov')]]}
 function renderSettings(){const pages=setPages();if(!S.setPage||!pages.find(p=>p[0]===S.setPage))S.setPage=pages[0][0];
@@ -260,34 +263,34 @@ function renderSettings(){const pages=setPages();if(!S.setPage||!pages.find(p=>p
   hookSettings();if(m)m.scrollTop=sc}
 function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head='';
   const sw=(k,label,help)=>`<label class="setRow"><span><b>${label}</b><small>${help}</small></span><input type="checkbox" class="toggle" data-set="${k}"${s[k]?' checked':''}></label>`;
-  if(id==='refresh')return head+`<div class="card">${sgroup(_t('Interval obnovovania'),chips('refm',REFRESH.map(m=>[m,refLabel(m)]),s.refresh_minutes>0?s.refresh_minutes:0),setInfo('setRefresh',_t('Interval obnovovania'),(s.background?_t('Údaje sa obnovujú, kým aplikácia beží, aj so zatvoreným oknom. Pri spustení a pri výbere lokality sa načítajú vždy.'):_t('Údaje sa obnovujú, kým je okno otvorené. Pri spustení a pri výbere lokality sa načítajú vždy.'))))}
+  if(id==='refresh')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Obnovovanie')}</h3></div>${sgroup(_t('Interval obnovovania'),chips('refm',REFRESH.map(m=>[m,refLabel(m)]),s.refresh_minutes>0?s.refresh_minutes:0),setInfo('setRefresh',_t('Interval obnovovania'),(s.background?_t('Údaje sa obnovujú, kým aplikácia beží, aj so zatvoreným oknom. Pri spustení a pri výbere lokality sa načítajú vždy.'):_t('Údaje sa obnovujú, kým je okno otvorené. Pri spustení a pri výbere lokality sa načítajú vždy.'))))}
     ${sgroup(_t('Stav'),`<div class="ts">${esc(APP.status||_t('Zatiaľ žiadna aktualizácia.'))}</div><button class="pill" id="setRefreshNow">${_t('Obnoviť teraz')}</button>`)}</div>
-    <h3 class="secT setSec">${_t('Beh na pozadí')}</h3><div class="card">
+    <div class="card scard"><div class="scTitle"><h3>${_t('Beh na pozadí')}</h3></div>
     <label class="setRow"><span><b>${_t('Po zatvorení okna bežať na pozadí')}</b><small>${_t('Aplikácia zostane v stavovom riadku, obnovuje údaje a posiela upozornenia. Ukončíš ju v ponuke ikony.')}</small></span><input type="checkbox" class="toggle" data-bg="background"${s.background?' checked':''}></label>
     ${s.background?`<label class="setRow"><span><b>${_t('Spustiť po prihlásení')}</b><small>${_t('Spustí sa skrytá, len s ikonou v stavovom riadku.')}</small></span><input type="checkbox" class="toggle" data-bg="autostart"${s.autostart?' checked':''}></label>`:''}
     ${s.background&&s.tray_available===false?`<div class="awarn">${_t('Ikona v stavovom riadku sa nezobrazí: panel ju nepodporuje. V GNOME zapni rozšírenie AppIndicator and KStatusNotifierItem Support. Okno otvoríš aj opätovným spustením aplikácie.')}</div>`:''}</div>`;
   if(id==='notifications')return ntPage(head);
-  if(id==='language')return head+`<div class="card">${sgroup(_t('Jazyk rozhrania'),chips('lang',[['sk','Slovenčina'],['en','English']],LANG),setInfo('setLang',_t('Jazyk'),_t('Po zmene sa okno znovu načíta. Texty výstrah sa neprekladajú; zobrazia sa v jazyku vydavateľa.')))}</div>`;
-  if(id==='units')return head+`<div class="card">${sgroup(_t('Teplota'),chips('unit_temp',[['c','°C'],['f','°F']],s.unit_temp||'c'))}${sgroup(_t('Vietor'),chips('unit_wind',[['kmh','km/h'],['ms','m/s'],['mph','mph'],['kn','kn']],s.unit_wind||'kmh'))}
+  if(id==='language')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Jazyk')}</h3></div>${sgroup(_t('Jazyk rozhrania'),chips('lang',[['sk','Slovenčina'],['en','English']],LANG),setInfo('setLang',_t('Jazyk'),_t('Po zmene sa okno znovu načíta. Texty výstrah sa neprekladajú; zobrazia sa v jazyku vydavateľa.')))}</div>`;
+  if(id==='units')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Jednotky')}</h3></div>${sgroup(_t('Teplota'),chips('unit_temp',[['c','°C'],['f','°F']],s.unit_temp||'c'))}${sgroup(_t('Vietor'),chips('unit_wind',[['kmh','km/h'],['ms','m/s'],['mph','mph'],['kn','kn']],s.unit_wind||'kmh'))}
     ${sgroup(_t('Tlak'),chips('unit_pressure',[['hpa','hPa'],['mmhg','mmHg'],['inhg','inHg']],s.unit_pressure||'hpa'))}${sgroup(_t('Zrážky'),chips('unit_precip',[['mm',_t('mm / cm snehu')],['in',_t('palce')]],s.unit_precip||'mm'),setInfo('setUnits',_t('Jednotky'),_t('Hranice farieb a výstrah ostávajú rovnaké, mení sa len zobrazenie hodnôt.')))}
-    <h3 class="secT setSec">${_t('Kvalita ovzdušia a peľ')}</h3>${sgroup(_t('Index kvality ovzdušia'),chips('aqs',[['eu','EU AQI'],['us','US AQI']],s.aqi_scale==='us'?'us':'eu'),setInfo('setAqi',_t('Index kvality ovzdušia'),_t('Platí pre obrazovku Ovzdušie. Dlaždica na obrazovke Teraz a výhľad na 5 dní ukazujú vždy európsky AQI, rovnako ako v Android aplikácii.')))}
+    </div><div class="card scard"><div class="scTitle"><h3>${_t('Kvalita ovzdušia a peľ')}</h3></div>${sgroup(_t('Index kvality ovzdušia'),chips('aqs',[['eu','EU AQI'],['us','US AQI']],s.aqi_scale==='us'?'us':'eu'),setInfo('setAqi',_t('Index kvality ovzdušia'),_t('Platí pre obrazovku Ovzdušie. Dlaždica na obrazovke Teraz a výhľad na 5 dní ukazujú vždy európsky AQI, rovnako ako v Android aplikácii.')))}
     ${sgroup(_t('Koncentrácie plynov'),chips('gas',[['ugm3','µg/m³'],['ppb',_t('ppb (CO v ppm)')]],s.gas_unit==='ppb'?'ppb':'ugm3'),setInfo('setGas',_t('Koncentrácie plynov'),_t('Prachové častice PM2.5 a PM10 sa zobrazujú vždy v µg/m³, peľ v zrnách na m³. Prepočet na ppb a ppm platí pre 25 °C a 1 atm.')))}</div>`;
   if(id==='tiles'){const lab=new Map([...TILE_W,...TILE_M.map(([k,l])=>['marine:'+k,l])]);
-    return head+`<div class="card"><div class="sgHead"><span>${_t('Dlaždice obrazovky Teraz')}</span>${setInfo('setTiles',_t('Dlaždice'),_t('Zaškrtnuté dlaždice sa zobrazia na obrazovke Teraz. Poradie zmeníš potiahnutím za úchyt vľavo. Morské dlaždice sa zobrazia len pri zapnutých morských údajoch a pobrežnej lokalite.'))}</div>
+    return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Dlaždice obrazovky Teraz')}</h3>${setInfo('setTiles',_t('Dlaždice'),_t('Zaškrtnuté dlaždice sa zobrazia na obrazovke Teraz. Poradie zmeníš potiahnutím za úchyt vľavo. Morské dlaždice sa zobrazia len pri zapnutých morských údajoch a pobrežnej lokalite.'))}</div>
     <div class="tileGrid" id="tileGrid">${tileOrder().map(k=>`<div class="tcell" draggable="true" data-tk="${k}"><span class="drag" aria-hidden="true">${nav('Drag',18,C.muted)}</span><label><span>${lab.get(k)}</span><input type="checkbox" data-ton="${k}"${tileOn(k)?' checked':''}></label></div>`).join('')}</div>
     <button class="pill" id="tilesReset">${_t('Obnoviť predvolené zobrazenie a poradie')}</button></div>`}
-  if(id==='forecast')return head+`<div class="card">${sgroup(_t('Písmo v grafoch'),chips('cfs',[['s',_t('Normálne')],['m',_t('Väčšie')],['l',_t('Najväčšie')]],(s.ui||{}).chartFont||'m'),
-      setInfo('setChartFont',_t('Písmo v grafoch'),_t('Veľkosť popisov, hodnôt a kurzora vo všetkých grafoch aplikácie.')))}</div><div class="card">${sgroup(_t('Percentily ensemble obálky'),`<div class="pctRow"><label class="fld"><span>${_t('Dolný percentil')}</span><input id="envLo" inputmode="numeric" maxlength="3" value="${envLo()}"></label><label class="fld"><span>${_t('Horný percentil')}</span><input id="envHi" inputmode="numeric" maxlength="3" value="${envHi()}"></label></div>
+  if(id==='forecast')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Grafy')}</h3></div>${sgroup(_t('Písmo v grafoch'),chips('cfs',[['s',_t('Normálne')],['m',_t('Väčšie')],['l',_t('Najväčšie')]],(s.ui||{}).chartFont||'m'),
+      setInfo('setChartFont',_t('Písmo v grafoch'),_t('Veľkosť popisov, hodnôt a kurzora vo všetkých grafoch aplikácie.')))}</div><div class="card scard"><div class="scTitle"><h3>${_t('Ensemble obálka')}</h3></div>${sgroup(_t('Percentily ensemble obálky'),`<div class="pctRow"><label class="fld"><span>${_t('Dolný percentil')}</span><input id="envLo" inputmode="numeric" maxlength="3" value="${envLo()}"></label><label class="fld"><span>${_t('Horný percentil')}</span><input id="envHi" inputmode="numeric" maxlength="3" value="${envHi()}"></label></div>
     <div class="err" id="envErr" hidden>${_t('Zadaj dve čísla od 0 do 100 v rastúcom poradí.')}</div><div class="aboutBtns"><button class="pill" id="envSave">${_t('Uložiť percentily')}</button><button class="pill" id="envReset">${_t('Obnoviť P10–P90')}</button></div>
     <div class="mutedSmall">${_t('Uložené pásmo: ')}P${envLo()}–P${envHi()}</div>`,setInfo('setEnv',_t('Percentily ensemble obálky'),_t('Rozsah 0–100. Dolný percentil musí byť menší než horný. P10–P90 je pásmo medzi 10. a 90. percentilom členov ensemble; minimum a maximum budú P0–P100. Obálku zapneš na obrazovke Grafy.')))}</div>`;
-  if(id==='sources')return head+`<div class="card"><div class="ts">${_t('Predpovedný model, ensemble, nowcast a zdroje výstrah má každá lokalita vlastné, ako v Android aplikácii. Otvoríš ich ceruzkou pri lokalite alebo v záhlaví.')}</div>
-    <div class="aboutBtns" style="margin:4px 0 8px"><button class="pill" id="srcOpen">${nav('Settings',18)} ${_t('Zdroje · ')}${esc((s.locations||[])[s.selected||0]?.name||'')}</button></div>
-    ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}</div>`;
-  if(id==='backup')return head+`<div class="card"><div class="ts">${_t('Export uloží lokality a ich poradie, jednotky, zobrazenie a poradie dlaždíc, nastavenia grafov a vlastné grafy, morský panel a kvalitu ovzdušia do jedného súboru JSON v rovnakom formáte ako Android aplikácia. API kľúče sa neexportujú.')}</div>
+  if(id==='sources')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Zdroje údajov')}</h3></div>
+    ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}
+    ${sw('marine_enabled',_t('Morské údaje'),_t('Teplota mora, hladina a vlny z Open-Meteo Marine pre pobrežné lokality do 30 km. Modelové hodnoty, nie merania; nie sú určené na navigáciu.'))}</div>`;
+  if(id==='backup')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Záloha a obnova')}</h3></div><div class="ts">${_t('Export uloží lokality a ich poradie, jednotky, zobrazenie a poradie dlaždíc, nastavenia grafov a vlastné grafy, morský panel a kvalitu ovzdušia do jedného súboru JSON v rovnakom formáte ako Android aplikácia. API kľúče sa neexportujú.')}</div>
     <div class="ts">${_t('Zo zálohy z Androidu sa prevezmú nastavenia, ktoré majú zmysel na počítači. Ostatné (pravidlá a prehľady notifikácií, widgety, obnovovanie na pozadí) sa uchovajú a pri ďalšom exporte sa zapíšu späť, takže súbor môže putovať medzi telefónom a počítačom bez straty.')}</div>
     <div class="aboutBtns"><button class="pill on" id="bkExport">${_t('Exportovať konfiguráciu')}</button><button class="pill" id="bkOpen">${_t('Obnoviť zo súboru…')}</button></div>
     <div class="ts bkMsg" id="bkMsg">${esc(APP.backupMsg||'')}</div></div>`;
-  return head+`<div class="card"><div class="ts">${_t('Osobná aplikácia na počasie, výstrahy, kvalitu ovzdušia a peľ. Predpoveď je modelová a nenahrádza oficiálne výstrahy.')}</div>
+  return head+`<div class="card scard"><div class="scTitle"><h3>${_t('O aplikácii')}</h3></div><div class="ts">${_t('Osobná aplikácia na počasie, výstrahy, kvalitu ovzdušia a peľ. Predpoveď je modelová a nenahrádza oficiálne výstrahy.')}</div>
     <div class="aboutRows"><div><span>${_t('Verzia')}</span><b>${esc(s.version||'–')}</b></div><div><span>${_t('Autor')}</span><b>Peter Tóth</b></div>
     <div><span>${_t('Zdrojový kód')}</span><a href="https://github.com/tothpsk/perun-weather">github.com/tothpsk/perun-weather</a></div></div>
     <div class="aboutBtns"><button class="pill" data-about="changelog">${_t('História zmien')}</button><button class="pill" data-about="lic">${_t('Licencie a zdroje dát')}</button><button class="pill" data-about="mit">${_t('Licencia MIT')}</button></div></div>`}

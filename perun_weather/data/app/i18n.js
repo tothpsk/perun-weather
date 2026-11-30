@@ -4,6 +4,14 @@
 const LANG=new URLSearchParams(location.search).get('lang')==='en'?'en':'sk';
 document.documentElement.lang=LANG;
 const EN={
+"Morské údaje sú vypnuté. Zapneš ich v Nastavenia → Zdroje údajov.":"Sea data are off. Turn them on in Settings → Data sources.",
+"Zapnúť notifikácie":"Turn on notifications",
+"Upozorňovať na výstrahy":"Notify about alerts",
+"Denné prehľady":"Daily summaries",
+"Hodnota pri ikone na paneli":"Value next to the panel icon",
+"≥ dosiahne alebo prekročí · ≤ klesne na alebo pod":"≥ reaches or exceeds · ≤ falls to or below",
+"Ensemble obálka":"Ensemble envelope",
+"Teplota mora, hladina a vlny z Open-Meteo Marine pre pobrežné lokality do 30 km. Modelové hodnoty, nie merania; nie sú určené na navigáciu.":"Sea temperature, sea level and waves from Open-Meteo Marine for coastal places within 30 km. Model values, not measurements; not for navigation.",
 "Otvoriť predpoveď teploty":"Open the temperature forecast",
 "písmo":"text",
 "normálne":"normal",

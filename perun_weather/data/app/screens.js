@@ -87,14 +87,14 @@ function feelsHelp(){const i=hourIndex(P.h.time,S.now),fe=V('apparent_temperatur
 function renderNow(){const h=P.h,i=hourIndex(h.time,S.now),day=daysOf(h.time,dayStart(S.now))[0],di=day.idx,isDay=h.is_day[i]===1;
   const t=V('temperature_2m',i),fe=V('apparent_temperature',i),code=V('weather_code',i);
   // hero
-  const hero=`<div class="hero"><div class="heroL"><div class="bigT goFc" onclick="S.fmode='Temp';go('forecast')">${deg(t)}</div><div class="cond goFc" onclick="S.fmode='Temp';go('forecast')">${CODE(code)}</div><div class="feels">${idot(tempDotColor(fe),feelsSummary(fe),'feels')}<button class="feelsGo" onclick="S.fmode='Temp';go('forecast')" data-tip="${_t('Otvoriť predpoveď teploty')}" style="color:${tempDotColor(fe)}">${_t('Pocitovo')} ${deg(fe)}</button></div></div><div class="heroR">${sym(code,150,isDay,true)}</div></div>`;
   // alerts
   const al=sortAlerts(P.alerts||[],S.now).sort((a,b)=>LEVEL_RANK[b.lv]-LEVEL_RANK[a.lv]),groups=groupAlerts(al);const chip=a=>{const [bg,bd]=ALERT_S[a.lv],c=lvInk(a.lv),when=a.start>S.now?_t('od ')+(dayStart(a.start)===dayStart(S.now)?'':dayName(a.start,S.now).toLowerCase()+' ')+hhmm(a.start):_t('do ')+(dayStart(a.end)===dayStart(S.now)?'':dmy(a.end)+' ')+hhmm(a.end);
     return `<button class="achip" style="background:${bg};border-color:${bd}" data-tip="${esc(a.text||a.hzs.map(hzName).join(' · '))}" onclick="AL.sel='${esc(a.refs[0])}';go('alerts')"><span class="aicons">${hzIcons(a.hzs,c,22)}</span><span><b>${esc(a.name)}${a.items.length>1?' ×'+a.items.length:''}</b><small style="color:${c}">${ALERT_N[a.lv]}${a.local?_t(' · odhad'):''} · ${when}</small></span></button>`};
-  // One chip of the most severe alert and the number of the others, as in Android (Overview.kt AlertChips).
+  // One chip of the most severe alert and the number of the others under the weather symbol, as in Android
+  // (Overview.kt AlertChips); nothing when there is no alert.
   const first=groups[0],rest=groups.slice(1),restLv=rest.reduce((b,g)=>LEVEL_RANK[g.lv]>LEVEL_RANK[b]?g.lv:b,'neutral');
-  const alerts=`<div class="card alertsCard"><div class="cardHead"><span>${_t('Výstrahy')}</span></div>${first?`<div class="chips">${chip(first).replace('<button class="achip"','<button class="achip one"').replace(/onclick="[^"]*"/,`onclick="AL.sel=null;go('alerts')"`).replace('</button>',rest.length?`<em class="amore" style="color:${lvInk(restLv)};border-color:${lvInk(restLv)}">+${rest.length}</em></button>`:'</button>')}</div>`
-    :(alertSet(curSources().alertSource).length?_t('<div class="ts">Pre túto lokalitu nie sú aktívne výstrahy.</div>'):`<div class="ts">${_t('Nie je zapnutý žiadny zdroj výstrah. Zapni ho cez ceruzku.')}</div>`)}</div>`;
+  const achip=first?chip(first).replace('<button class="achip"','<button class="achip one"').replace(/onclick="[^"]*"/,`onclick="AL.sel=null;go('alerts')"`).replace('</button>',rest.length?`<em class="amore" style="color:${lvInk(restLv)};border-color:${lvInk(restLv)}">+${rest.length}</em></button>`:'</button>'):'';
+  const hero=`<div class="hero"><div class="heroL"><div class="bigT goFc" onclick="S.fmode='Temp';go('forecast')">${deg(t)}</div><div class="cond goFc" onclick="S.fmode='Temp';go('forecast')">${CODE(code)}</div><div class="feels">${idot(tempDotColor(fe),feelsSummary(fe),'feels')}<button class="feelsGo" onclick="S.fmode='Temp';go('forecast')" data-tip="${_t('Otvoriť predpoveď teploty')}" style="color:${tempDotColor(fe)}">${_t('Pocitovo')} ${deg(fe)}</button></div></div><div class="heroR">${sym(code,150,isDay,true)}</div>${achip?`<div class="heroAlert">${achip}</div>`:''}</div>`;
   // day summary with white icons (SummaryGlyph)
   const tmin=mn(vals('temperature_2m',di)),tmax=mx(vals('temperature_2m',di)),liq=sum(vals('rain',di))+sum(vals('showers',di)),snow=sum(vals('snowfall',di)),wmax=mx(vals('wind_speed_10m',di)),gmax=mx(vals('wind_gusts_10m',di)),uvmax=mx(vals('uv_index',di));
   const wi=di.reduce((b,j)=>(V('wind_speed_10m',j)||0)>(V('wind_speed_10m',b)||0)?j:b,di[0]),wdir=V('wind_direction_10m',wi),hus=vals('relative_humidity_2m',di).filter(ok),hum=hus.length?sum(hus)/hus.length:null,pss=vals('pressure_msl',di).filter(ok),pmean=pss.length?sum(pss)/pss.length:null;
@@ -129,7 +129,7 @@ function renderNow(){const h=P.h,i=hourIndex(h.time,S.now),day=daysOf(h.time,day
     T.push(['pollen',tile({title:_t('Peľ aktuálne'),dot:POLLEN_C[Math.max(0,top)],tip:pl.length?POLLEN_N[top]+_t(' úroveň'):_t('Bez peľu'),help:'pollen',open:'air:Pollen',body:pl.length?pl.map(([pp,v])=>`<div class="ts" style="color:${POLLEN_C[pollenLevel(pp,v)]}"><b>${pp[1]}</b> ${num(v)} ${_t('zŕn/m³')}</div>`).join(''):vu('0',_t('zŕn/m³'))+sub(_t('Žiadny peľ v dostupných údajoch')),g:`<svg width="40" height="40" viewBox="2.1 2.1 19.8 19.8"><circle cx="12" cy="12" r="3" fill="${POLLEN_C[Math.max(0,top)]}"/>${[0,1,2,3,4,5].map(k=>`<circle cx="${12+7.5*Math.cos(k*Math.PI/3)}" cy="${12+7.5*Math.sin(k*Math.PI/3)}" r="2.4" fill="${POLLEN_C[Math.max(0,top)]}" opacity=".75"/>`).join('')}</svg>`})])}
   T.push(...seaTiles());
   const TL=tileLayout(T);
-  $('content').innerHTML=`<div class="nowGrid"><div class="nowL">${hero}${alerts}${summary}${nowcastTile(i)}${stormTile()}</div><div class="nowR"><div class="tiles">${TL.join('')}</div></div></div>`;
+  $('content').innerHTML=`<div class="nowGrid"><div class="nowL">${hero}${summary}${nowcastTile(i)}${stormTile()}</div><div class="nowR"><div class="tiles">${TL.join('')}</div></div></div>`;
   hookOpen()}
 const riseArrow=up=>`<svg width="12" height="15" aria-hidden="true"><path d="M6 ${up?1:14}V${up?14:1}M6 ${up?1:14}l-3.5 ${up?3.5:-3.5}M6 ${up?1:14}l3.5 ${up?3.5:-3.5}" stroke="${up?'#66D17A':'#FF8F6B'}" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>`;
 const moonPhaseName=k=>[_t('Nov'),_t('Dorastajúci kosáčik'),_t('Prvá štvrť'),_t('Dorastajúci Mesiac'),_t('Spln'),_t('Cúvajúci Mesiac'),_t('Posledná štvrť'),_t('Cúvajúci kosáčik')][((k%8)+8)%8];
@@ -206,7 +206,8 @@ const FMODES=[
 function fcAgg(d,m){const ix=d.idx,v=k=>vals(k,ix);switch(m){case'Cloud':return median(ix.filter(i=>V('is_day',i)===1).map(i=>V('cloud_cover',i)));case'Rain':return sum(v('precipitation'));case'Wind':return mx(v('wind_speed_10m'));case'Uv':return mx(v('uv_index'));
   case'Humidity':return mean(v('relative_humidity_2m'));case'Visibility':return mean(v('visibility'));case'Pressure':return mean(v('pressure_msl'));default:return mean(v('temperature_2m'))}}
 function renderForecastView(){const days=daysOf(P.h.time,dayStart(S.now));if(!S.fday||!days.find(d=>d.start===S.fday))S.fday=days[0].start;const m=S.fmode;
-  $('content').innerHTML=`<div class="toolbar">${modeBtns(FMODES,m,'fm')}<h2>${FMODES.find(x=>x.id===m).label}</h2></div><div class="fcGrid"><div class="dayList">${days.map(d=>fcCard(d,days,m)).join('')}</div><div class="card dayDetail" id="fcDetail"></div></div><div class="foot2">${_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.')}</div>`;
+  $('content').innerHTML=`<div class="toolbar">${modeBtns(FMODES,m,'fm')}<h2>${FMODES.find(x=>x.id===m).label}</h2><span class="grow"></span>${info(_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.'),'fcrange')}</div><div class="fcGrid"><div class="dayList">${days.map(d=>fcCard(d,days,m)).join('')}</div><div class="card dayDetail" id="fcDetail"></div></div>`;
+  HELP.fcrange=[_t('Predpoveď'),htext(_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.'))];
   document.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{S.fmode=b.dataset.fm;renderForecastView()});
   document.querySelectorAll('[data-fd]').forEach(b=>b.onclick=()=>{S.fday=+b.dataset.fd;renderForecastView()});
   fcDetail(days)}
@@ -331,7 +332,7 @@ function renderAir(){if(!P.air){$('content').innerHTML=_t('<div class="empty">Ú
     const partial=d.idx.length<24;
     return `<button class="card fcard${d.start===S.aday?' on':''}" data-ad="${d.start}"><div class="fcTitle"><span><b>${dayName(d.start+43200,S.now)}</b> <small>· ${dmy(d.start+43200)}</small></span>${partial?_t('<span class="inc" data-tip="Neúplné údaje">•</span>'):''}<svg width="20" height="20" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" stroke="${C.blue}" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
      <div class="fcBody"><div class="fcText"><div class="fv" style="color:${col}"><b>${val}</b> ${unit}</div><div class="fscale"><i style="left:0;width:${Math.max(0,Math.min(1,frac))*100}%;background:${col}"></i></div><div class="fb" style="color:${col}">${label}</div></div><div class="fcG">${gl}</div></div></button>`};
-  $('content').innerHTML=`<div class="toolbar">${modeBtns(AMODES,m.id,'am')}<h2>${m.id==='Index'?m.label+' · '+(AQUS()?'US AQI':'EU AQI'):m.label}</h2></div><div class="fcGrid"><div class="dayList">${days.map(card).join('')}</div><div class="card dayDetail" id="aqDetail"></div></div><div class="foot2">${(AQUS()?_t('Ovzdušie: Open-Meteo, CAMS/Copernicus. Americký AQI; čiastkové indexy určujú farbu látok.'):_t('Ovzdušie: Open-Meteo, CAMS/Copernicus. Európsky AQI; čiastkové indexy určujú farbu látok.'))}</div>`;
+  $('content').innerHTML=`<div class="toolbar">${modeBtns(AMODES,m.id,'am')}<h2>${m.id==='Index'?m.label+' · '+(AQUS()?'US AQI':'EU AQI'):m.label}</h2></div><div class="fcGrid"><div class="dayList">${days.map(card).join('')}</div><div class="card dayDetail" id="aqDetail"></div></div>`;
   document.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>{S.amode=b.dataset.am;renderAir()});document.querySelectorAll('[data-ad]').forEach(b=>b.onclick=()=>{S.aday=+b.dataset.ad;renderAir()});
   const k=days.findIndex(d=>d.start===S.aday),d=days[k];
   const rows=m.id==='Pollen'?POLLEN.map(p=>({icon:c=>glyph(p[4],c,22),label:p[1]+_t(' · zŕn/m³'),zero:true,max:p[2]*2,vals:A[p[0]]||[],color:i=>{const l=pollenLevel(p,A[p[0]]?.[i]);return l<0?'#8294AD':POLLEN_C[l]},fmt:(i,ch)=>ok(A[p[0]]?.[i])?num(A[p[0]][i])+(ch?_t(' zŕn/m³'):''):null}))
@@ -415,16 +416,15 @@ function seaSave(){saveUi()}
 function renderSea(){const M=P.seaH,G=cursorGroup('sea'),on=!!APP.state.marine_enabled;
   const btns=Object.keys(SM).map(id=>`<button class="mode${S.seaShow.has(id)?' on':''}" data-sm="${id}" data-tip="${esc(SM[id].label)}" aria-label="${esc(SM[id].label)}">${glyph(SM[id].g,S.seaShow.has(id)?'#101F39':C.text,22)}</button>`).join('');
   let body='';
-  if(!on)body=`<div class="empty">${_t('Zapni morské údaje pre zvolenú lokalitu. Pri vypnutí sa Marine API nenačítava.')}</div>`;
+  if(!on)body=`<div class="empty">${_t('Morské údaje sú vypnuté. Zapneš ich v Nastavenia → Zdroje údajov.')}</div>`;
   else if(APP.payload&&APP.payload.marine_error&&!M)body=`<div class="empty">${_t('Načítanie zlyhalo: ')}${esc(APP.payload.marine_error)}</div>`;
   else if(!M||!P.seaRelevant)body=`<div class="empty">${_t('Pre túto lokalitu nie sú dostupné použiteľné morské údaje do 30 km. Vyber pobrežnú alebo morskú lokalitu.')}</div>`;
   const graphs=on&&M&&P.seaRelevant?[...Object.keys(SM).filter(id=>S.seaShow.has(id)).map(id=>({id,title:SM[id].label,metrics:[id]})),...S.seaCustom.filter(g=>g.visible!==false).map(g=>({id:'c'+g.id,title:g.title,metrics:g.metrics}))]:[];
   if(on&&M&&P.seaRelevant&&!graphs.length)body=`<div class="empty small">${_t('Vyber aspoň jeden graf.')}</div>`;
-  $('content').innerHTML=`<div class="toolbar">${btns}<button class="pill" id="seaCustomBtn">${nav('Settings',18)} ${_t('Vlastné')} (${S.seaCustom.length}/3)</button><span class="grow"></span><span class="mutedSmall">${_t('Morské údaje')}</span>${segs([['0',_t('Vypnuté')],['1',_t('Zapnuté')]],on?'1':'0','sen')}</div>
+  $('content').innerHTML=`<div class="toolbar">${btns}<button class="pill" id="seaCustomBtn">${nav('Settings',18)} ${_t('Vlastné')} (${S.seaCustom.length}/3)</button></div>
    ${body}<div class="chartGrid">${graphs.map(g=>`<div class="card chart"><div class="chHead"><b>${esc(g.title)}</b><div class="legend" id="lg_s${g.id}"></div></div><div class="chBox" id="ch_s${g.id}"></div>${info(g.metrics.map(m=>SM[m].tip).join(' '),'seaChart_'+g.id)}</div>`).join('')}</div>
-   <div class="foot2">${_t('More: Open-Meteo Marine (Copernicus Marine, MeteoFrance). Modelové hodnoty, nie merania; nie sú určené na navigáciu.')}${M&&ok(P.seaDist)?' '+_t('Morský bod modelu je vzdialený')+' '+num(P.seaDist,P.seaDist<10?1:0)+' km.':''}</div>`;
+   `;
   document.querySelectorAll('[data-sm]').forEach(b=>b.onclick=()=>{const id=b.dataset.sm;S.seaShow.has(id)?S.seaShow.delete(id):S.seaShow.add(id);seaSave();renderSea()});
-  document.querySelectorAll('[data-sen]').forEach(b=>b.onclick=()=>{const v=b.dataset.sen==='1';if(v===on)return;APP.state.marine_enabled=v;setSetting('marine_enabled',v?'true':'false');if(!v){P.seaH=null}renderSea()});
   $('seaCustomBtn').onclick=()=>customDialog({list:S.seaCustom,cat:Object.fromEntries(Object.entries(SM).map(([k,v])=>[k,[v.label,v.color]])),title:_t('Vlastné morské grafy'),intro:_t('Najviac tri grafy, každý s jednou až štyrmi veličinami.'),edit:_t('Upraviť morský graf'),def:_t('Môj morský graf'),first:'Temperature',rerender:renderSea});
   if(!graphs.length)return;
   const start=dayStart(M.time.find(t=>t>=dayStart(S.now))??M.time[0]),end=M.time[M.time.length-1]+3600,ext=seaExtremes(M.sea_level_height_msl);
