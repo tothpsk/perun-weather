@@ -57,7 +57,7 @@ const EN={
 "Večer: predpoveď na zajtrajší deň.":"Evening: the forecast for tomorrow.",
 "Prehľad sa doručí v prvých dvoch hodinách od zvoleného času, ak je aplikácia spustená. Načíta sa nezávisle od intervalu obnovovania.":"A summary is delivered within two hours of the chosen time while the app is running. It is loaded independently of the refresh interval.",
 "Ukázať prehľad teraz":"Show a summary now",
-"Zvolená hodnota sa ukáže pri ikone aplikácie na paneli namiesto teploty.":"The chosen value is shown next to the app icon in the panel instead of the temperature.",
+"Na paneli sa namiesto ikony aplikácie ukáže ikona zvolenej veličiny a jej hodnota s jednotkou, pri vetre aj šípka smeru. Vypnuté: iba ikona aplikácie.":"The panel shows the symbol of the chosen quantity and its value with the unit instead of the app icon, with an arrow of the direction for wind. Off: only the app icon.",
 "Zobrazený parameter":"Displayed parameter",
 "Na GNOME ikonu na paneli zobrazí rozšírenie AppIndicator; text pri ikone ukazuje GNOME aj KDE. Na Windows je hodnota v popise ikony.":"On GNOME the panel icon is shown by the AppIndicator extension; GNOME and KDE show the text next to the icon. On Windows the value is in the icon tooltip.",
 "Ikona na paneli je len pri behu na pozadí; zapneš ho v Nastavenia → Obnovovanie.":"The panel icon is only there while running in the background; turn it on in Settings → Refresh.",

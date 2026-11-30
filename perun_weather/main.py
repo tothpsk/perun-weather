@@ -214,10 +214,13 @@ class App(Adw.Application):
         place = self.settings.locations[self.settings.selected].name
         st = getattr(self, "status_value", None)
         if st:
-            self.tray.set_label(st[0], st[1])
+            self.tray.set_symbol(st["param"])
+            self.tray.set_label(st["label"], st["tooltip"])
             return False
+        # Without the status value only the app glyph; the temperature stays in the tooltip.
+        self.tray.set_symbol("")
         t = autostart.current_temperature(payload, self.settings.unit_temp or "c")
-        self.tray.set_label(t, place + (" · " + t if t else ""))
+        self.tray.set_label("", place + (" · " + t if t else ""))
         return False
 
     def show_window(self):

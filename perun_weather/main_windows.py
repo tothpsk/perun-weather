@@ -312,8 +312,12 @@ class App(QObject):
             return
         place = self.settings.locations[self.settings.selected].name
         st = getattr(self, "status_value", None)
+        text = st["short"] if st else ""
+        if text != getattr(self, "tray_text", ""):
+            self.tray_text = text
+            self.tray.setIcon(self._tray_icon())
         if st:
-            self.tray.setToolTip("Perun Weather · " + st[1])
+            self.tray.setToolTip("Perun Weather · " + st["tooltip"])
             return
         t = autostart.current_temperature(payload, self.settings.unit_temp or "c")
         self.tray.setToolTip("Perun Weather · " + place + (" · " + t if t else ""))
@@ -338,11 +342,38 @@ class App(QObject):
         except (ImportError, OSError):
             pass
         from .tray_svg import TRAY_SVG, TRAY_COLORS
+        self.tray_light = light
+        text = getattr(self, "tray_text", "")
+        if text:
+            return self._text_icon(text, TRAY_COLORS["light" if light else "dark"])
         pix = QPixmap()
         pix.loadFromData(QByteArray(TRAY_SVG.format(c=TRAY_COLORS["light" if light else "dark"]).replace(
             'width="16" height="16"', 'width="64" height="64"').encode()), "SVG")
-        self.tray_light = light
         return QIcon(pix) if not pix.isNull() else self.app_icon
+
+    def _text_icon(self, text: str, color: str) -> QIcon:
+        """The status value written into the tray icon (the small icon of the Android status bar, textIcon)."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QFont, QFontMetricsF, QPainter
+        size = 64
+        pix = QPixmap(size, size)
+        pix.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pix)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        font = QFont("Segoe UI")
+        font.setBold(True)
+        px = 48
+        while px > 14:
+            font.setPixelSize(px)
+            if QFontMetricsF(font).horizontalAdvance(text) <= size - 2:
+                break
+            px -= 2
+        p.setFont(font)
+        p.setPen(QColor(color))
+        p.drawText(pix.rect(), int(Qt.AlignmentFlag.AlignCenter), text)
+        p.end()
+        return QIcon(pix)
 
     def _ensure_tray(self):
         """The icon in the notification area: the background mode and the notifications go through it."""

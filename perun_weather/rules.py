@@ -41,7 +41,7 @@ WEATHER_HOURLY = {"temp": "temperature_2m", "feels": "apparent_temperature", "pr
                   "prob": "precipitation_probability", "wind": "wind_speed_10m", "gust": "wind_gusts_10m", "cloud": "cloud_cover",
                   "uv": "uv_index", "humidity": "relative_humidity_2m", "dew": "dew_point_2m", "visibility": "visibility",
                   "pressure": "pressure_msl"}
-STATUS_OPTIONS = ["feels", "precip", "snow", "prob", "wind", "gust", "cloud", "uv", "humidity", "dew", "pressure", "visibility",
+STATUS_OPTIONS = ["temp", "feels", "precip", "snow", "prob", "wind", "gust", "cloud", "uv", "humidity", "dew", "pressure", "visibility",
                   "aqi", "pm2_5", "pm10", "nitrogen_dioxide", "ozone", "sulphur_dioxide", "carbon_monoxide", "alder_pollen",
                   "birch_pollen", "grass_pollen", "mugwort_pollen", "ragweed_pollen", "olive_pollen"]
 DAILY_HOURS = [5, 6, 7, 8, 9]
@@ -111,7 +111,7 @@ def normalize(raw: dict) -> dict:
     return {"rules": rules, "daily": bool(raw.get("daily", False)), "dailyHour": hour("dailyHour", 7, DAILY_HOURS),
             "tomorrow": bool(raw.get("tomorrow", False)), "tomorrowHour": hour("tomorrowHour", 18, TOMORROW_HOURS),
             "status": bool(raw.get("status", False)),
-            "statusParam": raw.get("statusParam") if raw.get("statusParam") in STATUS_OPTIONS else "feels",
+            "statusParam": raw.get("statusParam") if raw.get("statusParam") in STATUS_OPTIONS else "temp",
             "statusLoc": str(raw.get("statusLoc") or "active"), "dailyLoc": str(raw.get("dailyLoc") or "active"),
             "tomorrowLoc": str(raw.get("tomorrowLoc") or "active")}
 
@@ -206,7 +206,7 @@ def series_of_payload(payload) -> dict | None:
 def fetch_series(loc, model: str, need_air: bool) -> dict | None:
     """Three days of the hourly series of a place that is not on screen (RuleForecast.kt loadRuleSeries)."""
     q = {"latitude": loc.latitude, "longitude": loc.longitude, "timezone": "auto", "timeformat": "unixtime", "forecast_days": 3,
-         "hourly": ",".join(list(WEATHER_HOURLY.values()) + ["weather_code"])}
+         "hourly": ",".join(list(WEATHER_HOURLY.values()) + ["weather_code", "wind_direction_10m"])}
     if model and model != "best_match":
         q["models"] = model
     try:
@@ -420,8 +420,29 @@ def status_text(key: str, v, u: dict, lang: str) -> str:
     return _num(x, 0, lang)
 
 
+ARROWS = "↑↗→↘↓↙←↖"
+
+
+def wind_arrow(direction) -> str:
+    """The arrow of the direction the wind blows to (the arrow of the app turns by direction + 180°)."""
+    if not isinstance(direction, (int, float)):
+        return ""
+    return ARROWS[int(((direction + 180) % 360 + 22.5) // 45) % 8]
+
+
+def direction_now(series, now: float):
+    w = series.get("w") or {}
+    times, vals = w.get("time") or [], w.get("wind_direction_10m") or []
+    i = _index(times, now)
+    if i < 0 or i >= len(vals) or not isinstance(vals[i], (int, float)):
+        return None
+    return float(vals[i])
+
+
 def status(settings, payload, lang: str, now: float | None = None):
-    """(label, tooltip) of the panel icon when the status value is on, otherwise None."""
+    """What the panel icon shows when the status value is on, otherwise None:
+    {"label": icon text (number, unit, wind arrow), "short": the number for a small icon,
+     "tooltip": place · name: value, "param": the quantity (its symbol replaces the app glyph)}."""
     from .notify import place_key, settings_of
     raw = getattr(settings, "notifications", None) or {}
     n = normalize(raw)
@@ -444,10 +465,13 @@ def status(settings, payload, lang: str, now: float | None = None):
     if not series:
         return None
     key = n["statusParam"]
-    v = value_now(series, "feels" if key == "feels" else key, u["aqi"], now)
-    short = status_text(key, v, u, lang)
-    full = NAMES[lang][key] + ": " + (value_text(key, v, u, lang) if v is not None else "–")
-    return short, loc.name + " · " + full
+    v = value_now(series, key, u["aqi"], now)
+    text = value_text(key, v, u, lang) if v is not None else "–"
+    if v is not None and key in ("wind", "gust"):
+        arrow = wind_arrow(direction_now(series, now))
+        text += (" " + arrow) if arrow else ""
+    return {"label": text, "short": status_text(key, v, u, lang), "param": key,
+            "tooltip": loc.name + " · " + NAMES[lang][key] + ": " + text}
 
 
 _STATUS_CACHE: dict = {}

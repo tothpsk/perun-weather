@@ -56,7 +56,7 @@ class Settings:
     units: str = "metric"
     smoothing: int = 0
     auto: bool = True
-    lang: str = "sk"
+    lang: str = "en"
     marine_enabled: bool = False
     aqi_scale: str = "eu"
     radar_enabled: bool = False

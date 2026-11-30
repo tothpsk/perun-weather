@@ -1,8 +1,9 @@
 """Icon in the panel on Linux: a StatusNotifierItem with a small dbusmenu, written with Gio only.
 
 GNOME shows it with the AppIndicator extension (Fedora, Ubuntu); KDE Plasma, Cinnamon, Xfce and others show it
-natively. Without a StatusNotifierWatcher on the bus nothing is shown and the app works as before. The label
-beside the icon (XAyatanaLabel) carries the temperature of the active place.
+natively. Without a StatusNotifierWatcher on the bus nothing is shown and the app works as before. With the
+status value on, the symbol of the chosen quantity replaces the app glyph and the label beside it
+(XAyatanaLabel, GNOME) carries the value with its unit; panels without labels (KDE) show it in the tooltip.
 """
 from __future__ import annotations
 
@@ -84,6 +85,7 @@ MENU_XML = """
 </node>"""
 
 
+from .tray_glyphs import glyph_svg  # noqa: E402
 from .tray_svg import TRAY_COLORS, TRAY_SVG  # noqa: E402
 
 
@@ -100,6 +102,21 @@ def tray_icon_dir() -> str:
     except OSError:
         return ""
     return str(d)
+
+
+def symbol_icon(tray_dir: str, param: str, mode: str) -> str:
+    """Writes the symbol of a quantity for the panel into the tray folder and returns its icon name, or ""."""
+    svg = glyph_svg(param, TRAY_COLORS.get(mode, TRAY_COLORS["dark"]))
+    if not tray_dir or not svg:
+        return ""
+    name = f"perun-weather-tray-{param.replace('_', '-')}-{mode}"
+    f = Path(tray_dir) / f"{name}.svg"
+    try:
+        if not f.exists() or f.read_text(encoding="utf-8") != svg:
+            f.write_text(svg, encoding="utf-8")
+    except OSError:
+        return ""
+    return name
 
 
 def _icon_dir() -> str:
@@ -156,6 +173,7 @@ class LinuxTray:
         self.mode = "dark"
         self.tray_dir = tray_icon_dir()
         self.icon_dir = self.tray_dir or _icon_dir()
+        self.symbol = ""       # the quantity whose symbol replaces the app glyph (the status value), "" for none
         self.icon_name = f"perun-weather-tray-{self.mode}" if self.tray_dir else APP_ID
         self.pixmaps = self._glyph_pixmaps()
         self.portal_sub = 0
@@ -183,21 +201,37 @@ class LinuxTray:
 
     def _glyph_pixmaps(self):
         if self.tray_dir:
-            px = _pixmaps(path=os.path.join(self.tray_dir, f"perun-weather-tray-{self.mode}.svg"))
+            px = _pixmaps(path=os.path.join(self.tray_dir, f"{self.icon_name}.svg"))
             if px:
                 return px
         return _pixmaps()
+
+    def _choose_icon(self):
+        name = symbol_icon(self.tray_dir, self.symbol, self.mode) if self.symbol else ""
+        if name:
+            self.icon_name = name
+        elif self.tray_dir:
+            self.icon_name = f"perun-weather-tray-{self.mode}"
+        else:
+            self.icon_name = APP_ID
+        self.pixmaps = self._glyph_pixmaps()
+        if self.bus:
+            self._emit(ITEM_PATH, "org.kde.StatusNotifierItem", "NewIcon", None)
 
     def set_mode(self, mode: str):
         """'dark' (white glyph) or 'light' (dark glyph), after the colour scheme of the desktop."""
         if mode not in TRAY_COLORS or mode == self.mode:
             return
         self.mode = mode
-        if self.tray_dir:
-            self.icon_name = f"perun-weather-tray-{mode}"
-        self.pixmaps = self._glyph_pixmaps()
-        if self.bus:
-            self._emit(ITEM_PATH, "org.kde.StatusNotifierItem", "NewIcon", None)
+        self._choose_icon()
+
+    def set_symbol(self, param: str):
+        """The symbol of the quantity shown at the icon (the status value), or "" for the app glyph."""
+        param = param or ""
+        if param == self.symbol:
+            return
+        self.symbol = param
+        self._choose_icon()
 
     def follow_theme(self):
         """The colour scheme from the desktop portal (GNOME, KDE and others): 1 dark, 2 light, 0 no preference."""

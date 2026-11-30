@@ -129,7 +129,7 @@ const scard=(title,body,inf='')=>`<div class="card scard"><div class="scTitle"><
 const sgroup=(label,body,inf='')=>`<div class="sgroup"><div class="sgHead"><span>${label}</span>${inf}</div>${body}</div>`;
 // ---------- notifications (Android Notifications.kt; on the desktop they come while the app runs) ----------
 const NT_DEF={enabled:false,alerts:true,alertLevel:'yellow',alertScope:'active',alertLocations:[],rules:[],daily:false,dailyHour:7,tomorrow:false,tomorrowHour:18,
-  status:false,statusParam:'feels',statusLoc:'active',dailyLoc:'active',tomorrowLoc:'active'};
+  status:false,statusParam:'temp',statusLoc:'active',dailyLoc:'active',tomorrowLoc:'active'};
 const ntGet=()=>({...NT_DEF,...(APP.state.notifications||{})});
 function ntSet(ch){const n={...ntGet(),...ch};APP.state.notifications=n;setSetting('notifications',JSON.stringify(n));renderSettings()}
 // Quantities of the custom rules (Notifications.kt Specs): key, group, kind; thresholds stay in °C, km/h, mm, cm, hPa, m, µg/m³.
@@ -140,7 +140,7 @@ const NT_SPECS=[['temp','weather','temp'],['feels','weather','temp'],['precip','
   ['grass_pollen','pollen','pollen'],['mugwort_pollen','pollen','pollen'],['ragweed_pollen','pollen','pollen'],['olive_pollen','pollen','pollen'],
   ['ev_storm','events','event'],['ev_hail','events','event'],['ev_fog','events','event'],['ev_snow','events','event'],['ev_freezing','events','event'],['ev_heavy','events','event']];
 const NT_KIND=Object.fromEntries(NT_SPECS.map(x=>[x[0],x[2]]));
-const NT_STATUS=['feels','precip','snow','prob','wind','gust','cloud','uv','humidity','dew','pressure','visibility','aqi','pm2_5','pm10','nitrogen_dioxide','ozone',
+const NT_STATUS=['temp','feels','precip','snow','prob','wind','gust','cloud','uv','humidity','dew','pressure','visibility','aqi','pm2_5','pm10','nitrogen_dioxide','ozone',
   'sulphur_dioxide','carbon_monoxide','alder_pollen','birch_pollen','grass_pollen','mugwort_pollen','ragweed_pollen','olive_pollen'];
 const ntName=k=>({temp:_t('Teplota'),feels:_t('Pocitová teplota'),precip:_t('Zrážky'),snow:_t('Sneh'),prob:_t('Pravdepodobnosť zrážok'),wind:_t('Vietor'),
   gust:_t('Nárazy vetra'),cloud:_t('Oblačnosť'),uv:_t('UV index'),humidity:_t('Vlhkosť'),dew:_t('Rosný bod'),visibility:_t('Viditeľnosť'),pressure:_t('Tlak vzduchu'),
@@ -193,7 +193,7 @@ function ntPage(head){const n=ntGet(),s=APP.state,keys=s.location_keys||[];
     ${tg('tomorrow',_t('Počasie na zajtra'),_t('Večer: predpoveď na zajtrajší deň.'),n.tomorrow)}
     ${n.tomorrow?sgroup(_t('Čas'),hours('nttm',[17,18,19,20,21],n.tomorrowHour))+row(_t('Lokalita'),ntLocSelect('nttl',n.tomorrowLoc)):''}
     ${n.daily||n.tomorrow?`<div class="aboutBtns"><button class="pill" id="ntSumTest">${_t('Ukázať prehľad teraz')}</button></div>`:''}</div>
-  <div class="card scard">${T(_t('Stavový riadok'))}${tg('status',_t('Hodnota pri ikone na paneli'),_t('Zvolená hodnota sa ukáže pri ikone aplikácie na paneli namiesto teploty.'),n.status)}
+  <div class="card scard">${T(_t('Stavový riadok'))}${tg('status',_t('Hodnota pri ikone na paneli'),_t('Na paneli sa namiesto ikony aplikácie ukáže ikona zvolenej veličiny a jej hodnota s jednotkou, pri vetre aj šípka smeru. Vypnuté: iba ikona aplikácie.'),n.status)}
     ${n.status?row(_t('Zobrazený parameter'),`<select data-ntsp>${statusOpts}</select>`)+row(_t('Lokalita'),ntLocSelect('ntsl',n.statusLoc))
       +`<div class="ts ntNote">${s.background?_t('Na GNOME ikonu na paneli zobrazí rozšírenie AppIndicator; text pri ikone ukazuje GNOME aj KDE. Na Windows je hodnota v popise ikony.'):_t('Ikona na paneli je len pri behu na pozadí; zapneš ho v Nastavenia → Obnovovanie.')}</div>`:''}</div>`}
 // ---------- rule editor (Android NotificationsScreen RuleSheet) ----------
