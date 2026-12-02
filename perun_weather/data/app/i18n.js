@@ -4,6 +4,7 @@
 const LANG=new URLSearchParams(location.search).get('lang')==='en'?'en':'sk';
 document.documentElement.lang=LANG;
 const EN={
+"Odstrániť lokalitu?":"Remove location?",
 "chýbajúce hodiny doplnené z Best match":"missing hours filled in from Best match",
 "Morské údaje sú vypnuté. Zapneš ich v Nastavenia → Zdroje údajov.":"Sea data are off. Turn them on in Settings → Data sources.",
 "Zapnúť notifikácie":"Turn on notifications",

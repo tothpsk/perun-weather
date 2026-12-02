@@ -150,6 +150,13 @@ document.addEventListener('mouseover',e=>{const d=e.target.closest('[data-tip]')
 document.addEventListener('mouseout',e=>{const d=e.target.closest('[data-tip]');if(d&&!d.contains(e.relatedTarget))tipTimer=setTimeout(hideTip,80)});
 document.addEventListener('click',e=>{const d=e.target.closest('[data-help]');if(d){e.stopPropagation();hideTip();openHelp(d.dataset.help)}});
 // Re-renders a screen without moving it: the scroll positions of the main area survive the new HTML.
+// A question in the style of the app instead of the browser's confirm() (Android AlertDialog): resolves true for OK.
+function askConfirm(title,text,ok=_t('Odstrániť'),cancel=_t('Zrušiť')){return new Promise(res=>{let d=document.getElementById('askDlg');
+  if(!d){d=document.createElement('dialog');d.id='askDlg';d.className='help ask';document.body.appendChild(d)}
+  d.innerHTML=`<h3>${esc(title)}</h3>${text?`<p>${esc(text)}</p>`:''}<div class="askBtns"><button class="pill" data-a="0">${esc(cancel)}</button><button class="pill danger" data-a="1">${esc(ok)}</button></div>`;
+  let done=false;const close=v=>{if(done)return;done=true;if(d.open)d.close();res(v)};
+  d.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>close(b.dataset.a==='1'));d.oncancel=e=>{e.preventDefault();close(false)};
+  d.onclick=e=>{if(e.target===d)close(false)};d.showModal();d.querySelector('[data-a="1"]').focus()})}
 const keepScroll=f=>{const els=[...document.querySelectorAll('.main,.dayList')],t=els.map(e=>e.scrollTop);f();const n=[...document.querySelectorAll('.main,.dayList')];n.forEach((e,i)=>{if(t[i]!=null)e.scrollTop=t[i]})};
 const idot=(color,tip,help,ring=false)=>`<button class="idot" data-tip="${esc(tip)}" data-help="${help}" aria-label="${_t('Informácie')}: ${esc(tip)}"><i style="${ring?`border:1.6px solid ${color}`:`background:${color}`}"></i></button>`;
 const INFO_SVG='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="7.6" r="1.25" fill="currentColor"/><path d="M12 10.8v6.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
