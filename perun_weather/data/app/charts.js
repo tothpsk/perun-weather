@@ -47,7 +47,9 @@ function timeChart(el,cfg){
     let o=`<svg width="${W}" height="${H}" class="tc" role="img" aria-label="${esc(cfg.title||'')}"><defs><clipPath id="cp${el.id}"><rect x="${left}" y="${top}" width="${wd}" height="${bottom-top}"/></clipPath></defs>`;
     o+=`<g clip-path="url(#cp${el.id})">`;
     // Daylight as one band per day (hour rectangles side by side show seams).
-    if(cfg.isDay){let a=null,b=null;const flush=()=>{if(a!=null)o+=`<rect x="${x(a).toFixed(1)}" y="${top}" width="${Math.max(0,x(b)-x(a)).toFixed(1)}" height="${bottom-top}" fill="#FFFFFF0C"/>`;a=null};
+    const spans=cfg.daylight||(cfg.isDay?daylight(start,end):null);
+    if(spans)spans.forEach(([a,b])=>{o+=`<rect x="${x(a).toFixed(1)}" y="${top}" width="${Math.max(0,x(b)-x(a)).toFixed(1)}" height="${bottom-top}" fill="#FFFFFF0C"/>`});
+    else if(cfg.isDay){let a=null,b=null;const flush=()=>{if(a!=null)o+=`<rect x="${x(a).toFixed(1)}" y="${top}" width="${Math.max(0,x(b)-x(a)).toFixed(1)}" height="${bottom-top}" fill="#FFFFFF0C"/>`;a=null};
       idx.forEach(i=>{if(cfg.isDay(i)){if(a==null)a=cfg.times[i];b=cfg.times[i]+step}else flush()});flush()}
     for(let k=0;k<=4;k++){const yy=top+(bottom-top)*k/4;o+=`<line x1="${left}" x2="${right}" y1="${yy}" y2="${yy}" stroke="${C.edge}" stroke-opacity=".5" stroke-width=".5"/>`}
     if(cfg.zeroLine){const m=shown[0],yy=y(m,0);o+=`<line x1="${left}" x2="${right}" y1="${yy}" y2="${yy}" stroke="#BBC4D2" stroke-opacity=".7"/>`}
@@ -103,10 +105,13 @@ function meteogram(el,cfg){let sel=null;
   function render(){const W=Math.max(420,el.clientWidth),rh=cfg.rowH||44,rows=cfg.rows,left=40,right=W-12,wd=right-left,top=cfg.symbols?68:44,bottom=top+rows.length*rh,H=bottom+26;
     const {start,end,idx}=cfg.day,times=cfg.times,x=t=>left+(t-start)/(end-start)*wd;const now=cfg.now;
     let o=`<svg width="${W}" height="${H}" class="mg" role="img" aria-label="${esc(cfg.title||_t('Hodinový prehľad'))}">`;
-    if(cfg.symbols){idx.forEach(i=>{o+=`<rect x="${x(times[i])}" y="40" width="${x(Math.min(times[i]+3600,end))-x(times[i])+.3}" height="28" fill="${cfg.isDay(i)?'#25303C':'#202833'}"/>`});
+    const spans=cfg.daylight||(cfg.isDay?daylight(start,end):null);
+    const dayRects=(y,h,fill)=>spans?spans.map(([a,b])=>`<rect x="${x(a).toFixed(1)}" y="${y}" width="${Math.max(0,x(b)-x(a)).toFixed(1)}" height="${h}" fill="${fill}"/>`).join('')
+      :cfg.isDay?idx.filter(i=>cfg.isDay(i)).map(i=>`<rect x="${x(times[i])}" y="${y}" width="${x(Math.min(times[i]+3600,end))-x(times[i])+.3}" height="${h}" fill="${fill}"/>`).join(''):'';
+    if(cfg.symbols){o+=`<rect x="${left}" y="40" width="${wd}" height="28" fill="#202833"/>`+dayRects(40,28,'#25303C');
       idx.forEach(i=>{if(hourOf(times[i])%3===1)o+=at(sym(cfg.symbols[i],24,cfg.isDay(i)),x(times[i])+(x(times[i]+3600)-x(times[i]))/2-12,42)})}
     rows.forEach((r,ri)=>{const y0=top+ri*rh,y1=y0+rh;o+=`<rect x="0" y="${y0}" width="${W}" height="${rh}" fill="${ri%2?C.alt:C.panel}"/>`;
-      if(cfg.isDay)idx.forEach(i=>{if(cfg.isDay(i))o+=`<rect x="${x(times[i])}" y="${y0}" width="${x(Math.min(times[i]+3600,end))-x(times[i])+.3}" height="${rh}" fill="#FFFFFF06"/>`});
+      o+=dayRects(y0,rh,'#FFFFFF06');
       o+=`<rect x="0" y="${y0}" width="${W}" height="1" fill="${C.line}"/>`;
       o+=`<g class="rowIcon" data-tip="${esc(r.label)}">${at(r.icon('#FFFFFF'),9,y0+rh/2-11)}<rect x="0" y="${y0}" width="${left-2}" height="${rh}" fill="transparent"/></g>`;
       const vs=idx.map(i=>r.vals[i]).filter(ok);let lo=r.zero?0:Math.min(...vs),hi=Math.max(...vs);if(!vs.length){lo=0;hi=1}

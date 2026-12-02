@@ -221,6 +221,62 @@ def fetch_weather(location, units: str, hours: int, model: str = "best_match") -
             raise NoModelData(str(exc)) from exc
         raise
 
+# Quantities of the Charts screen that are completed from Best match when the chosen model leaves them empty.
+FILL_VARS = [v for v in WEATHER_VARS.split(",") if v != "is_day"] + ["precipitation_probability"]
+
+
+def fill_from_best_match(location, weather: dict, model: str) -> None:
+    """LongForecastScreen.kt longLoad: the hours up to the last temperature that the chosen model leaves empty are
+    taken from best_match. They are kept apart in weather["fill"] (only the filled hours), so that the Charts screen
+    uses them and the other screens keep the model's own data."""
+    if not model or model == "best_match":
+        return
+    h = weather.get("hourly") or {}
+    times = h.get("time") or []
+    temps = h.get("temperature_2m") or []
+    last = max((i for i, v in enumerate(temps) if v is not None), default=-1)
+    if last < 0:
+        return
+
+    def missing(key):
+        col = h.get(key) or []
+        return [i for i in range(last + 1) if i >= len(col) or col[i] is None]
+
+    gaps = {k: missing(k) for k in FILL_VARS}
+    gaps = {k: v for k, v in gaps.items() if v}
+    if not gaps:
+        return
+    params = {
+        "latitude": location.latitude,
+        "longitude": location.longitude,
+        "hourly": ",".join(gaps),
+        "forecast_days": WEATHER_MAX_DAYS,
+        "past_days": 1,
+        "timezone": location.timezone,
+        "temperature_unit": "celsius",
+        "wind_speed_unit": "kmh",
+        "precipitation_unit": "mm",
+    }
+    if location.elevation is not None:
+        params["elevation"] = location.elevation
+    best = request(FORECAST, params).get("hourly") or {}
+    index = {t: j for j, t in enumerate(best.get("time") or [])}
+    out = {}
+    for key, hours in gaps.items():
+        col = best.get(key) or []
+        filled = [None] * len(times)
+        n = 0
+        for i in hours:
+            j = index.get(times[i])
+            if j is not None and j < len(col) and col[j] is not None:
+                filled[i] = col[j]
+                n += 1
+        if n:
+            out[key] = filled
+    if out:
+        weather["fill"] = {"model": "best_match", "hourly": {"time": times, **out}}
+
+
 def fetch_gfs_uv(location, hours: int) -> dict:
     """Fetch only UV index from GFS Seamless for an optional fallback."""
     return request(FORECAST, {

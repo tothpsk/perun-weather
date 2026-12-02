@@ -1,3 +1,14 @@
+perun-weather (6.0.2-1) unstable; urgency=medium
+
+  * New upstream release 6.0.2.
+  * Daylight band from sunrise to sunset in all charts and day graphs.
+  * Forecast and air quality list only days with data; orange dot for
+    incomplete days.
+  * Charts fill hours missing in the chosen model from Best match.
+  * The day list keeps its position when a day is chosen.
+
+ -- Peter Tóth <tothpsk@users.noreply.github.com>  Wed, 02 Dec 2026 09:00:00 +0100
+
 perun-weather (6.0.1-1) unstable; urgency=medium
 
   * New upstream release 6.0.1.

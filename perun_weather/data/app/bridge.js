@@ -25,6 +25,12 @@ function adapt(d){const off=Number(d.utc_offset_seconds)||0,p={name:d.name,lat:+
   h.precipitation=h.precipitation.map((v,i)=>ok(v)?v:(ok(h.rain[i])||ok(h.showers[i])||ok(h.snowfall[i]))?(h.rain[i]||0)+(h.showers[i]||0)+(h.snowfall[i]||0)/0.7:null);
   h.is_day=h.is_day.map((v,i)=>ok(v)?v:(AS.sunAlt(h.time[i]+1800,p.lat,p.lon)>-0.833?1:0));
   const pr=h.pressure_msl;h.pressure_trend=h.time.map((_,i)=>i>=3&&ok(pr[i])&&ok(pr[i-3])?pr[i]-pr[i-3]:null);
+  // Charts: hours the chosen model leaves empty come from Best match (api.fill_from_best_match); P.filled names them.
+  const F=d.fill&&d.fill.hourly;p.hc=h;p.filled=new Set();
+  if(F&&Array.isArray(F.time)&&F.time.length===n){const hc={...h};
+    Object.keys(F).forEach(k=>{if(k==='time'||!Array.isArray(F[k])||!Array.isArray(h[k]))return;let c=0;
+      hc[k]=h[k].map((v,i)=>{if(!ok(v)&&ok(F[k][i])){c++;return F[k][i]}return v});if(c)p.filled.add(k)});
+    if(p.filled.size)p.hc=hc}
   const air=d.air&&d.air.hourly;p.air=air&&air.european_aqi&&air.european_aqi.some(ok)?series(air,off):null;
   const m=d.marine;p.seaH=m&&m.hourly&&((m.hourly.wave_height||[]).some(ok)||(m.hourly.sea_surface_temperature||[]).some(ok))?series(m.hourly,Number(m.utc_offset_seconds)||off):null;
   if(p.seaH){const M=p.seaH;['wave_height','wave_direction','wave_period','sea_surface_temperature','sea_level_height_msl'].forEach(k=>{if(!M[k])M[k]=M.time.map(()=>null)});
