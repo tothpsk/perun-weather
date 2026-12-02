@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">Perun Weather</h1>
-<p align="center">Version 6.0.1</p>
+<p align="center">Version 6.0.2</p>
 <p align="center"><em>Weather, made visible.</em></p>
 
 Perun Weather is a weather application for Linux and Windows built around interactive charts.
@@ -52,7 +52,7 @@ Maps, nowcasts and local estimates supplement forecasts and official warnings; t
 
 ## Release notes
 
-Version 6.0.1 · 2026-11-30: [English](docs/release-notes-6.0.1.md) · [Slovensky](docs/release-notes-6.0.1.sk.md)
+Version 6.0.2 · 2026-12-02: [English](docs/release-notes-6.0.2.md) · [Slovensky](docs/release-notes-6.0.2.sk.md)
 
 Older versions: [5.2.0](docs/release-notes-5.2.0.md) · [5.1.0](docs/release-notes-5.1.0.md) ·
 [5.0.0](docs/release-notes-5.0.0.md) · [4.6.0](docs/release-notes-4.6.0.md) · [4.5.1](docs/release-notes-4.5.1.md)
@@ -100,7 +100,7 @@ The packages are on the [Releases](https://github.com/tothpsk/perun-weather/rele
 Choose the package for your Fedora version (`fc45` for Fedora 45, `fc44` for Fedora 44):
 
 ```bash
-sudo dnf install ./perun-weather-6.0.1-1.fc45.noarch.rpm
+sudo dnf install ./perun-weather-6.0.2-1.fc45.noarch.rpm
 ```
 
 `dnf` installs the required dependencies automatically.
@@ -108,7 +108,7 @@ sudo dnf install ./perun-weather-6.0.1-1.fc45.noarch.rpm
 ### Debian (DEB)
 
 ```bash
-sudo apt install ./perun-weather_6.0.1-1_all.deb
+sudo apt install ./perun-weather_6.0.2-1_all.deb
 ```
 
 Use `apt install` with the `./` prefix rather than `dpkg -i`, so that `apt` installs the dependencies for you.
@@ -118,7 +118,7 @@ Built for Debian 13 (trixie); the application requires Python 3.12 or newer.
 
 ```bash
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user ./PerunWeather-6.0.1.flatpak
+flatpak install --user ./PerunWeather-6.0.2.flatpak
 ```
 
 The Flatpak uses the GNOME 49 runtime from Flathub. Start after login is not available in the Flatpak yet.
@@ -159,7 +159,7 @@ Local builds:
 
 ```bash
 # Fedora
-git archive --format=tar.gz --prefix=perun-weather-6.0.1/ -o ~/rpmbuild/SOURCES/perun-weather-6.0.1.tar.gz HEAD
+git archive --format=tar.gz --prefix=perun-weather-6.0.2/ -o ~/rpmbuild/SOURCES/perun-weather-6.0.2.tar.gz HEAD
 rpmbuild -ba packaging/perun-weather.spec
 
 # Debian
@@ -181,8 +181,8 @@ Planned ideas, in no particular order:
 - ~~Further weather models~~ (4.5)
 - ~~.deb version~~ (4.0.1)
 - ~~A mobile app~~ ([Android](https://github.com/tothpsk/perun-weather-android))
-- ~~Notifications and running in the background~~ (6.0.1)
-- ~~Flatpak~~ (6.0.1)
+- ~~Notifications and running in the background~~ (6.0.0)
+- ~~Flatpak~~ (6.0.0)
 - Historical weather
 - A gardening and agriculture panel (soil moisture and drought information)
 - Themes

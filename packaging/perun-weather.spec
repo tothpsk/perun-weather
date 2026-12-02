@@ -1,5 +1,5 @@
 Name:           perun-weather
-Version:        6.0.1
+Version:        6.0.2
 Release:        1%{?dist}
 Summary:        Weather, made visible - interactive charts powered by Open-Meteo
 
@@ -60,6 +60,11 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.tothpsk.Per
 %{_datadir}/icons/hicolor/symbolic/apps/io.github.tothpsk.PerunWeather-symbolic.svg
 
 %changelog
+* Wed Dec 02 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 6.0.2-1
+- Daylight band from sunrise to sunset in all charts and day graphs
+- Forecast and air quality list only days with data; orange dot for incomplete days
+- Charts fill hours missing in the chosen model from Best match
+- The day list keeps its position when a day is chosen
 * Mon Nov 30 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 6.0.1-1
 - New interface based on the Perun Weather Android app 1.5.0
 - Per-place models, ensemble, nowcast and alert sources; Android backup format
