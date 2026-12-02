@@ -165,6 +165,8 @@ def prepare(location, weather, air, units: str = "metric", official_alerts: list
         "utc_offset_seconds": weather.get("utc_offset_seconds", 0),
         "timezone": weather.get("timezone"),
         "uv_sources": weather.get("uv_sources", []),
+        # Hours the chosen model leaves empty, from Best match, for the Charts screen (api.fill_from_best_match).
+        "fill": weather.get("fill"),
         "alerts": alerts,
         "daily": {
             "time": _get(d, "time"),

@@ -208,3 +208,13 @@ const AS=(()=>{const R=Math.PI/180,nm=v=>((v%360)+360)%360,sin=Math.sin,cos=Math
   // Phase of a day from its local noon; waxing when the illumination grows over the 24 h around noon.
   const moonDay=(noon,lat,lon)=>{const p=pos(noon,lat,lon),ch=pos(noon+43200,lat,lon).illum-pos(noon-43200,lat,lon).illum;return{frac:Math.max(0,Math.min(100,Math.round(p.illum)))/100,idx:p.phase,waxing:ch>=0}};
   return{pos,sunAlt,moonAlt,sunDay,moonEvents,moonUp,moonDay}})();
+// Daylight between start and end as [sunrise, sunset] spans: the Sun above -0.833°, found in 5-minute steps with
+// linear interpolation (AirQualityScreen.kt daylight), so the band follows the real sunrise and sunset, not whole hours.
+const _daylight=new Map();
+function daylight(start,end,lat=P&&P.lat,lon=P&&P.lon){if(!ok(start)||!ok(end)||!ok(lat)||!ok(lon)||end<=start)return null;
+  const key=start+','+end+','+lat+','+lon;if(_daylight.has(key))return _daylight.get(key);
+  const out=[];let pt=start,pv=AS.sunAlt(start,lat,lon)+.833,a=pv>=0?start:null;
+  for(let t=start+300;;t+=300){const tt=Math.min(t,end),v=AS.sunAlt(tt,lat,lon)+.833;
+    if((pv<0)!==(v<0)){const c=pt+(-pv/(v-pv))*(tt-pt);if(v>=0)a=c;else{out.push([a,c]);a=null}}
+    pt=tt;pv=v;if(tt>=end)break}
+  if(a!=null)out.push([a,end]);if(_daylight.size>200)_daylight.clear();_daylight.set(key,out);return out}

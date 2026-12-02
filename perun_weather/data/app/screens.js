@@ -205,14 +205,22 @@ const FMODES=[
  {id:'Uv',label:'UV',icon:c=>glyph('Uv',c,22)},{id:'Humidity',label:_t('Vlhkosť'),icon:c=>glyph('Humidity',c,22)},{id:'Visibility',label:_t('Viditeľnosť'),icon:c=>glyph('Visibility',c,22)},{id:'Pressure',label:_t('Tlak vzduchu'),icon:c=>glyph('Pressure',c,22)}];
 function fcAgg(d,m){const ix=d.idx,v=k=>vals(k,ix);switch(m){case'Cloud':return median(ix.filter(i=>V('is_day',i)===1).map(i=>V('cloud_cover',i)));case'Rain':return sum(v('precipitation'));case'Wind':return mx(v('wind_speed_10m'));case'Uv':return mx(v('uv_index'));
   case'Humidity':return mean(v('relative_humidity_2m'));case'Visibility':return mean(v('visibility'));case'Pressure':return mean(v('pressure_msl'));default:return mean(v('temperature_2m'))}}
-function renderForecastView(){const days=daysOf(P.h.time,dayStart(S.now));if(!S.fday||!days.find(d=>d.start===S.fday))S.fday=days[0].start;const m=S.fmode;
+// The days of the forecast end with the last hour that has a temperature (ForecastScreen.kt): days the model
+// does not cover are not shown.
+function fcDays(){const t=P.h.temperature_2m;let last=-1;t.forEach((v,i)=>{if(ok(v))last=i});return daysOf(P.h.time.slice(0,last+1),dayStart(S.now))}
+// Quantities of each view; a day is incomplete when it lacks hours with a temperature or any value of these (ForecastDayRow).
+const FKEYS={Temp:['temperature_2m','apparent_temperature'],Rain:['precipitation','precipitation_probability'],Wind:['wind_speed_10m','wind_gusts_10m','wind_direction_10m'],
+  Cloud:['cloud_cover'],Uv:['uv_index'],Humidity:['relative_humidity_2m','dew_point_2m'],Visibility:['visibility'],Pressure:['pressure_msl','pressure_trend']};
+const fcIncomplete=(d,m)=>{const ix=d.idx,full=Math.round((d.end-d.start)/3600),n=k=>ix.filter(i=>ok(V(k,i))).length;return n('temperature_2m')<full||FKEYS[m].some(k=>n(k)<ix.length)};
+function renderForecastView(){const days=fcDays();if(!days.length){$('content').innerHTML=_t('<div class="empty">Pre túto lokalitu nie sú dostupné údaje predpovede.</div>');return}
+  if(!S.fday||!days.find(d=>d.start===S.fday))S.fday=days[0].start;const m=S.fmode;
   $('content').innerHTML=`<div class="toolbar">${modeBtns(FMODES,m,'fm')}<h2>${FMODES.find(x=>x.id===m).label}</h2><span class="grow"></span>${info(_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.'),'fcrange')}</div><div class="fcGrid"><div class="dayList">${days.map(d=>fcCard(d,days,m)).join('')}</div><div class="card dayDetail" id="fcDetail"></div></div>`;
   HELP.fcrange=[_t('Predpoveď'),htext(_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.'))];
-  document.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{S.fmode=b.dataset.fm;renderForecastView()});
-  document.querySelectorAll('[data-fd]').forEach(b=>b.onclick=()=>{S.fday=+b.dataset.fd;renderForecastView()});
+  document.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{S.fmode=b.dataset.fm;keepScroll(renderForecastView)});
+  document.querySelectorAll('[data-fd]').forEach(b=>b.onclick=()=>{S.fday=+b.dataset.fd;keepScroll(renderForecastView)});
   fcDetail(days)}
 function fcCard(d,days,m){const ix=d.idx,a=fcAgg(d,m),dew=mean(vals('dew_point_2m',ix)),trend=mean(vals('pressure_trend',ix)),w=mx(vals('wind_speed_10m',ix)),g=mx(vals('wind_gusts_10m',ix));
-  const noon=ix.reduce((b,i)=>Math.abs(hourOf(P.h.time[i])-12)<Math.abs(hourOf(P.h.time[b])-12)?i:b,ix[0]),partial=ix.length<24;
+  const noon=ix.reduce((b,i)=>Math.abs(hourOf(P.h.time[i])-12)<Math.abs(hourOf(P.h.time[b])-12)?i:b,ix[0]),partial=fcIncomplete(d,m);
   // scale bar over all days (ForecastDayScale)
   const all=days.flatMap(x=>vals({Temp:'temperature_2m',Rain:'precipitation',Wind:'wind_speed_10m',Cloud:'cloud_cover',Uv:'uv_index',Humidity:'relative_humidity_2m',Visibility:'visibility',Pressure:'pressure_msl'}[m],x.idx)).filter(ok);
   const lo=['Temp','Pressure'].includes(m)?Math.min(...all):0,hi=m==='Wind'?Math.max(...days.flatMap(x=>vals('wind_gusts_10m',x.idx).concat(vals('wind_speed_10m',x.idx))).filter(ok)):m==='Rain'?Math.max(1,...days.map(x=>sum(vals('precipitation',x.idx)))):['Cloud','Humidity'].includes(m)?100:m==='Uv'?11:Math.max(...all),sp=Math.max(1e-6,hi-lo),ext=x=>Math.max(0,Math.min(1,(x-lo)/sp))*100;
@@ -250,7 +258,7 @@ function fcDetail(days){const k=days.findIndex(d=>d.start===S.fday),d=days[k],h=
    {icon:c=>glyph('Visibility',c,22),label:_t('Viditeľnosť · km'),vals:h.visibility.map(v=>ok(v)?v/1000:v),zero:true,color:i=>(visibilityBand(h.visibility[i])||{c:C.muted}).c,fmt:(i,ch)=>ok(h.visibility[i])?u(h.visibility[i]/1000,1)+(ch?' km':''):null},
    {icon:c=>glyph('Pressure',c,22),label:_t('Tlak vzduchu · ')+uP(),vals:h.pressure_msl.map(cP),color:()=>'#BA9EDB',fmt:F('pressure_msl',dP(),uP(),cP),noLabels:true}];
   $('fcDetail').innerHTML=`<div class="ddHead"><button class="iconBtn" id="ddPrev" ${k?'':'disabled'} aria-label="${_t('Predchádzajúci deň')}">${nav('Back',20)}</button><span><b>${dayName(d.start+43200,S.now)}</b> <small>· ${dmy(d.start+43200)}</small></span><button class="iconBtn flip" id="ddNext" ${k<days.length-1?'':'disabled'} aria-label="${_t('Nasledujúci deň')}">${nav('Back',20)}</button><span class="grow"></span>${info(_t('Graf dňa'),'fcday')}</div><div id="mg"></div>`;
-  $('ddPrev').onclick=()=>{S.fday=days[k-1].start;renderForecastView()};$('ddNext').onclick=()=>{S.fday=days[k+1].start;renderForecastView()};
+  $('ddPrev').onclick=()=>{S.fday=days[k-1].start;keepScroll(renderForecastView)};$('ddNext').onclick=()=>{S.fday=days[k+1].start;keepScroll(renderForecastView)};
   meteogram($('mg'),{times:h.time,day:d,now:S.now,rows,symbols:h.weather_code,isDay:i=>h.is_day[i]===1,rowH:46})}
 
 // ---------- CHARTS (LongForecastScreen.kt) ----------
@@ -266,7 +274,7 @@ function ensNote(){const src=curSources(),m=resolveEnsemble(src.weatherModel,src
     if(miss.length)t+=' '+_t('Bez dostatočných členov: ')+miss.map(nm).join(', ')+'.';
     if(P.ensFailed&&P.ensFailed.length)t+=' '+_t('Požiadavka zlyhala alebo ju API odmietlo: ')+P.ensFailed.map(nm).join(', ')+'.'}
   return t}
-function metricCfg(id){const [label,key,axis,unit0,col]=LM[id],h=P.h,ens=S.band&&ensBands(P)&&P.ens[key];const conv={visibility:v=>ok(v)?v/1000:v,temp:cT,wind:cW,rain:cR,pressure:cP}[axis]||(v=>v);
+function metricCfg(id){const [label,key,axis,unit0,col]=LM[id],h=P.hc||P.h,ens=S.band&&ensBands(P)&&P.ens[key];const conv={visibility:v=>ok(v)?v/1000:v,temp:cT,wind:cW,rain:cR,pressure:cP}[axis]||(v=>v);
   const unit={temp:uT(),wind:uW(),rain:uR(),pressure:uP()}[axis]||unit0;
   let vs=h[key].map(conv),band=null;if(ens){const idxMap=new Map(P.ens.time.map((t,i)=>[t,i]));const g=(arr,i)=>{const j=idxMap.get(h.time[i]);return j==null?null:conv(arr[j])};
     if(id!=='Prob'){band=[h.time.map((_,i)=>g(ens[0],i)),h.time.map((_,i)=>g(ens[2],i))];if(id!=='Rain'&&id!=='Uv')vs=h.time.map((_,i)=>{const v=g(ens[1],i);return ok(v)?v:null})}}
@@ -274,28 +282,33 @@ function metricCfg(id){const [label,key,axis,unit0,col]=LM[id],h=P.h,ens=S.band&
     barColor:id==='Rain'?(i=>{const sn=h.snowfall[i]>0,r=h.rain[i]>0||h.showers[i]>0;return sn&&r?'#BA68C8':sn?'#FFFFFF':C.blue}):id==='Uv'?(i=>uvColor(h.uv_index[i])):null}}
 const AXES={rain:{zero:true},wind:{zero:true},percent:{zero:true,pct:true},uv:{zero:true},visibility:{zero:true}};
 // Next to the chart title: quantities the chosen model does not give and what replaces them (Android LongForecastScreen notes).
-function chartNote(metrics){const h=P.h,out=[];
+function chartNote(metrics){const h=P.hc||P.h,out=[];
   metrics.forEach(m=>{const key=LM[m][1],v=h[key]||[],name=LM[m][0];
     if(!v.some(ok)){out.push(name+': '+_t('model neposkytuje údaj'));return}
+    if(P.filled&&P.filled.has(key))out.push(name+': '+_t('chýbajúce hodiny doplnené z Best match'));
     if(m==='Uv'&&P.uvSrc&&P.uvSrc.includes('gfs')){const first=P.uvSrc.indexOf('gfs');out.push(_t('UV doplnené z GFS')+(first>0?' '+_t('od')+' '+dmy(h.time[first])+' '+hhmm(h.time[first]):''))}
     else{const gap=v.map((x,i)=>!ok(x)&&ok(h.temperature_2m[i])),last=v.reduce((b,x,i)=>ok(x)?i:b,-1);
       if(gap.slice(last+1).some(Boolean)&&!gap.slice(0,last).some(Boolean))out.push(name+': '+_t('údaje len do')+' '+dmy(h.time[last]));
       else if(gap.some(Boolean))out.push(name+': '+_t('niektoré hodiny chýbajú'))}
     if(S.band&&m!=='Prob'&&P.ensM&&!P.ensM.v[key])out.push(name+': '+_t('bez ensemble, zobrazený je model'))});
   return out.length?`<span class="chNote" data-tip="${esc(out.join('\n'))}">${esc(out.join(' · '))}</span>`:''}
+// Any quantity of the chart completed from Best match: the title says "· Best match" (LongForecastScreen.kt).
+const chartFilled=metrics=>!!(P.filled&&metrics.some(m=>P.filled.has(LM[m][1])));
+// The charts end with the last hour that has a temperature (longLoad).
+const chartEnd=()=>{const t=P.h.temperature_2m;let last=-1;t.forEach((v,i)=>{if(ok(v))last=i});return last<0?P.h.time[P.h.time.length-1]+3600:P.h.time[last]+3600};
 function renderCharts(){const graphs=[...['Temp','Rain','Wind','Cloud','Uv','Humidity','Visibility','Pressure'].filter(m=>S.enabled.has(m)).map(m=>({id:m,title:LM[m][0],metrics:SERIES[m]})),...S.custom.filter(g=>g.visible!==false).map(g=>({id:'c'+g.id,title:g.title,metrics:g.metrics,custom:true}))];
   const G=cursorGroup('charts');
   $('content').innerHTML=`<div class="toolbar">${modeBtns(FMODES.map(m=>({...m})),null,'cm').replace(/class="mode"/g,'class="mode"')}<button class="pill" id="customBtn">${nav('Settings',18)} ${_t('Vlastné')} (${S.custom.length}/3)</button><span class="grow"></span><span class="mutedSmall">${_t('Obálka')}</span>${segs([['0',_t('Vypnutá')],['1',_t('Zapnutá')]],S.band?'1':'0','bd')}</div>
-   <div class="chartGrid">${graphs.map(g=>`<div class="card chart"><div class="chHead"><b>${esc(g.title)}${S.band&&g.metrics.some(m=>m!=='Prob')?_t(' <small class="mutedSmall">· medián ensemble</small>'):''}</b>${chartNote(g.metrics)}<div class="legend" id="lg_${g.id}"></div></div><div class="chBox" id="ch_${g.id}"></div>${info(g.metrics.map(m=>LTIP[m]).join(' ')+(S.band?envText(_t(' Zobrazený je medián ensemble (P50), pásmo P10–P90.')):''),'chart_'+g.id)}</div>`).join('')}</div>
-   <div class="foot2">${_t('Rozsah: všetky dostupné dni modelu')} (${daysOf(P.h.time,dayStart(S.now)).length} ${_t('dní). Prejdi myšou nad graf pre hodnoty vo všetkých grafoch naraz; kliknutím kurzor ukotvíš.')}${S.band?' '+ensNote():''}</div>`;
+   <div class="chartGrid">${graphs.map(g=>`<div class="card chart"><div class="chHead"><b>${esc(g.title)}${S.band&&g.metrics.some(m=>m!=='Prob')?_t(' <small class="mutedSmall">· medián ensemble</small>'):''}${chartFilled(g.metrics)?' <small class="mutedSmall">· Best match</small>':''}</b>${chartNote(g.metrics)}<div class="legend" id="lg_${g.id}"></div></div><div class="chBox" id="ch_${g.id}"></div>${info(g.metrics.map(m=>LTIP[m]).join(' ')+(S.band?envText(_t(' Zobrazený je medián ensemble (P50), pásmo P10–P90.')):''),'chart_'+g.id)}</div>`).join('')}</div>
+   <div class="foot2">${_t('Rozsah: všetky dostupné dni modelu')} (${daysOf(P.h.time.filter(t=>t<chartEnd()),dayStart(S.now)).length} ${_t('dní). Prejdi myšou nad graf pre hodnoty vo všetkých grafoch naraz; kliknutím kurzor ukotvíš.')}${S.band?' '+ensNote():''}</div>`;
   FMODES.forEach(m=>{const b=document.querySelector(`[data-cm="${m.id}"]`);if(!b)return;const on=S.enabled.has(m.id);b.classList.toggle('on',on);b.innerHTML=m.icon(on?'#101F39':C.text);b.onclick=()=>{on?S.enabled.delete(m.id):S.enabled.add(m.id);saveUi();renderCharts()}});
   document.querySelectorAll('[data-bd]').forEach(b=>b.onclick=async()=>{S.band=b.dataset.bd==='1';if(S.band){b.textContent=_t('Načítavam…');await loadEnsemble(P)}renderCharts()});
   $('customBtn').onclick=()=>customDialog();
-  const start=dayStart(P.h.time.find(t=>t>=dayStart(S.now))),end=P.h.time[P.h.time.length-1]+3600;
+  const start=dayStart(P.h.time.find(t=>t>=dayStart(S.now))),end=chartEnd();
   graphs.forEach(g=>{HELP['chart_'+g.id]=()=>[g.title,g.metrics.map(m=>hrow(typeof LM[m][4]==='string'?LM[m][4]:uvColor(5),LM[m][0]+' · '+LM[m][3],LTIP[m])).join('')+(g.metrics.includes('Rain')?hrow(C.blue,_t('Stĺpec dážď'))+hrow('#FFFFFF',_t('Stĺpec sneh'))+hrow('#BA68C8',_t('Dážď so snehom'),_t('Zmiešané zrážky.')):'')+
     htext(S.band?envText(_t('Obálka je zapnutá. Čiara ukazuje stredný scenár, medián (P50): polovica výpočtov ensemble vychádza vyššie a polovica nižšie. Pásmo okolo čiary siaha od P10 po P90; čím je širšie, tým je predpoveď neistejšia. Pravdepodobnosť zrážok zostáva predpoveďou modelu.')):_t('Obálka je vypnutá. Čiara ukazuje predpoveď zvoleného modelu. Po zapnutí obálky uvidíš stredný scenár z mnohých výpočtov ensemble a to, aká istá predpoveď je.'))+
     htext(_t('Ovládanie: prejdi myšou nad graf pre odčítanie hodnôt, kliknutím kurzor ukotvíš. Ak je v grafe viac premenných, kliknutím na legendu ich skryješ alebo zobrazíš.'))];
-    timeChart($('ch_'+g.id),{title:g.title,times:P.h.time,start,end,now:S.now,metrics:g.metrics.map(metricCfg),axes:AXES,isDay:i=>P.h.is_day[i]===1,windDir:g.metrics.some(m=>LM[m][2]==='wind')?P.h.wind_direction_10m:null,group:'charts',legendEl:$('lg_'+g.id)})})}
+    timeChart($('ch_'+g.id),{title:g.title,times:P.h.time,start,end,now:S.now,metrics:g.metrics.map(metricCfg),axes:AXES,isDay:i=>P.h.is_day[i]===1,windDir:g.metrics.some(m=>LM[m][2]==='wind')?(P.hc||P.h).wind_direction_10m:null,group:'charts',legendEl:$('lg_'+g.id)})})}
 // Custom charts (LongCustomGraphs.kt): up to three, each with 1–4 quantities; used by the Charts and Sea screens.
 function customDialog(o=null){o=o||{list:S.custom,cat:Object.fromEntries(Object.entries(LM).map(([k,v])=>[k,[v[0],typeof v[4]==='string'?v[4]:uvColor(5)]])),title:_t('Vlastné grafy'),intro:_t('Najviac 3 grafy, každý s 1 až 4 premennými. Prepínač určuje zobrazenie grafu.'),edit:_t('Upraviť vlastný graf'),def:_t('Môj graf'),first:'Temp',rerender:renderCharts};
   const L=o.list,save=()=>{saveUi();o.rerender()};
@@ -322,25 +335,29 @@ const AMODES=[{id:'Index',label:_t('Index kvality ovzdušia'),sym:'AQI',key:'eur
  {id:'No2',label:_t('Oxid dusičitý NO₂'),sym:'NO₂',key:'nitrogen_dioxide',g:'AqNo2',unit:'µg/m³',lim:40},{id:'O3',label:_t('Ozón O₃'),sym:'O₃',key:'ozone',g:'AqO3',unit:'µg/m³',lim:120},{id:'So2',label:_t('Oxid siričitý SO₂'),sym:'SO₂',key:'sulphur_dioxide',g:'AqSo2',unit:'µg/m³',lim:100},
  {id:'Co',label:_t('Oxid uhoľnatý CO'),sym:'CO',key:'carbon_monoxide',g:'AqCo',unit:'µg/m³',lim:4000},{id:'Pollen',label:_t('Peľ'),sym:_t('Peľ'),g:'AqPollen'}].map(m=>({...m,icon:c=>glyph(m.g,c,22)}));
 function renderAir(){if(!P.air){$('content').innerHTML=_t('<div class="empty">Údaje o ovzduší nie sú dostupné. To neznamená dobrú kvalitu ovzdušia.</div>');return}
-  const A=P.air,AK=AQKEY(),days=daysOf(A.time,dayStart(S.now));if(!S.aday||!days.find(d=>d.start===S.aday))S.aday=days[0].start;const m=AMODES.find(x=>x.id===S.amode);
+  const A=P.air,AK=AQKEY(),aqKeys=[AK,...AMODES.filter(x=>x.key).map(x=>x.key),...POLLEN.map(p=>p[0])];
+  // Days after the last hour with any air or pollen value are not shown (the API returns empty days at the end).
+  let aqLast=-1;A.time.forEach((t,i)=>{if(aqKeys.some(k=>ok(A[k]?.[i])))aqLast=i});const days=daysOf(A.time.slice(0,aqLast+1),dayStart(S.now));
+  if(!days.length){$('content').innerHTML=_t('<div class="empty">Údaje o ovzduší nie sú dostupné. To neznamená dobrú kvalitu ovzdušia.</div>');return}if(!S.aday||!days.find(d=>d.start===S.aday))S.aday=days[0].start;const m=AMODES.find(x=>x.id===S.amode);
   const subKey=k=>AK+'_'+k,colAt=(k,i)=>{const s=A[subKey(k)];return s&&ok(s[i])?aqColor(s[i]):'#8294AD'};
   const card=d=>{let val,unit='',col,frac,label,gl;if(m.id==='Pollen'){const dom=POLLEN.map(p=>[p,mx(d.idx.map(i=>A[p[0]]?.[i]))]).filter(([,v])=>ok(v)&&v>0).sort((a,b)=>b[1]-a[1])[0];
       if(!dom){val='0';unit=_t('zŕn/m³');col=POLLEN_C[0];frac=0;label=_t('Žiadny peľ v dostupných údajoch')}else{const l=pollenLevel(dom[0],dom[1]);val=num(dom[1]);unit=_t('zŕn/m³');col=POLLEN_C[l];frac=dom[1]/dom[0][3];label=dom[0][1]+' · '+POLLEN_N[l]}gl=glyph(dom?dom[0][4]:'AqPollen',col,40)}
     else{const mk=m.id==='Index'?AK:m.key,vs=d.idx.map(i=>gasConv(mk,A[mk]?.[i])),pk=vs.reduce((b,v,j)=>ok(v)&&(b<0||v>vs[b])?j:b,-1);if(pk<0){val='—';col='#8294AD';frac=0;label=_t('Údaj nie je dostupný')}else{const v=vs[pk],hi=d.idx[pk];
       if(m.id==='Index'){col=aqColor(v);frac=v/(AQUS()?300:100);label=aqLabel(aqLevel(v))}else{col=colAt(m.key,hi);unit=gasUnit(m.key);const wk=mx(A[m.key].map(x=>gasConv(m.key,x)));frac=wk>0?v/wk:0;const s=A[subKey(m.key)];label=s&&ok(s[hi])?aqLabel(aqLevel(s[hi])):_t('Bez čiastkového indexu')}
       val=num(v,m.id==='Index'?0:gasDec(m.key,v))}gl=glyph(m.g,col,40)}
-    const partial=d.idx.length<24;
+    // AqSummary.complete: every hour of the day has the values of the view.
+    const need=m.id==='Pollen'?POLLEN.map(p=>p[0]):[m.id==='Index'?AK:m.key],partial=d.idx.length<Math.round((d.end-d.start)/3600)||need.some(k=>d.idx.some(i=>!ok(A[k]?.[i])));
     return `<button class="card fcard${d.start===S.aday?' on':''}" data-ad="${d.start}"><div class="fcTitle"><span><b>${dayName(d.start+43200,S.now)}</b> <small>· ${dmy(d.start+43200)}</small></span>${partial?_t('<span class="inc" data-tip="Neúplné údaje">•</span>'):''}<svg width="20" height="20" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" stroke="${C.blue}" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
      <div class="fcBody"><div class="fcText"><div class="fv" style="color:${col}"><b>${val}</b> ${unit}</div><div class="fscale"><i style="left:0;width:${Math.max(0,Math.min(1,frac))*100}%;background:${col}"></i></div><div class="fb" style="color:${col}">${label}</div></div><div class="fcG">${gl}</div></div></button>`};
   $('content').innerHTML=`<div class="toolbar">${modeBtns(AMODES,m.id,'am')}<h2>${m.id==='Index'?m.label+' · '+(AQUS()?'US AQI':'EU AQI'):m.label}</h2></div><div class="fcGrid"><div class="dayList">${days.map(card).join('')}</div><div class="card dayDetail" id="aqDetail"></div></div>`;
-  document.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>{S.amode=b.dataset.am;renderAir()});document.querySelectorAll('[data-ad]').forEach(b=>b.onclick=()=>{S.aday=+b.dataset.ad;renderAir()});
+  document.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>{S.amode=b.dataset.am;keepScroll(renderAir)});document.querySelectorAll('[data-ad]').forEach(b=>b.onclick=()=>{S.aday=+b.dataset.ad;keepScroll(renderAir)});
   const k=days.findIndex(d=>d.start===S.aday),d=days[k];
   const rows=m.id==='Pollen'?POLLEN.map(p=>({icon:c=>glyph(p[4],c,22),label:p[1]+_t(' · zŕn/m³'),zero:true,max:p[2]*2,vals:A[p[0]]||[],color:i=>{const l=pollenLevel(p,A[p[0]]?.[i]);return l<0?'#8294AD':POLLEN_C[l]},fmt:(i,ch)=>ok(A[p[0]]?.[i])?num(A[p[0]][i])+(ch?_t(' zŕn/m³'):''):null}))
     :[{icon:c=>glyph('AqIndex',c,22),label:AQUS()?_t('Americký AQI'):_t('Európsky AQI'),zero:true,max:AQUS()?150:60,vals:A[AK]||[],color:i=>aqColor(A[AK]?.[i]),fmt:(i,ch)=>ok(A[AK]?.[i])?num(A[AK][i]):null},
       ...AMODES.filter(x=>x.unit).map(x=>({icon:c=>glyph(x.g,c,22),label:x.sym+' · '+gasUnit(x.key),zero:true,max:gasConv(x.key,x.lim),vals:A[x.key].map(v=>gasConv(x.key,v)),color:i=>colAt(x.key,i),fmt:(i,ch)=>{const v=gasConv(x.key,A[x.key][i]);return ok(v)?num(v,gasDec(x.key,v))+(ch?' '+gasUnit(x.key):''):null}}))];
   $('aqDetail').innerHTML=`<div class="ddHead"><button class="iconBtn" id="adPrev" ${k?'':'disabled'}>${nav('Back',20)}</button><span><b>${dayName(d.start+43200,S.now)}</b> <small>· ${dmy(d.start+43200)}</small></span><button class="iconBtn flip" id="adNext" ${k<days.length-1?'':'disabled'}>${nav('Back',20)}</button><span class="grow"></span>${info(_t('Graf dňa'),'aqday')}</div><div id="aqMg"></div>`;
   HELP.aqday=[_t('Graf dňa'),htext(_t('Farba riadku podľa čiastkového indexu látky'))];
-  $('adPrev').onclick=()=>{S.aday=days[k-1].start;renderAir()};$('adNext').onclick=()=>{S.aday=days[k+1].start;renderAir()};
+  $('adPrev').onclick=()=>{S.aday=days[k-1].start;keepScroll(renderAir)};$('adNext').onclick=()=>{S.aday=days[k+1].start;keepScroll(renderAir)};
   const hi=i=>{const j=hourIndex(P.h.time,A.time[i]);return P.h.is_day[j]===1};
   meteogram($('aqMg'),{times:A.time,day:d,now:S.now,rows,isDay:hi,rowH:50})}
 

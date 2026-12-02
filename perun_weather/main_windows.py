@@ -875,6 +875,10 @@ class App(QObject):
                     print(f"Optional GFS UV fallback unavailable: {exc}")
 
             weather["uv_sources"] = uv_sources
+            try:
+                api.fill_from_best_match(location, weather, model)
+            except Exception as exc:  # noqa: BLE001 - the charts then show only the model's own data
+                print(f"Optional Best match fill unavailable: {exc}")
 
             marine = None
             marine_error = None
