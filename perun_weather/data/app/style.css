@@ -125,10 +125,12 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .stBody>div{display:flex;flex-direction:column;gap:6px}
 .radar .sweep{animation:sweep 6s linear infinite}
 .radar .mv{animation:mv 3.4s ease-in-out infinite}
-.radar .bolt{animation:flash 2.2s steps(1) infinite}
+.radar .bolt{animation:bolt 2.4s linear infinite}
+.radar .halo{opacity:0;animation:halo 2.4s linear infinite}
 @keyframes sweep{to{transform:rotate(360deg)}}
 @keyframes mv{0%{transform:translate(0,0);opacity:1}100%{transform:translate(34px,-22px);opacity:0}}
-@keyframes flash{0%,70%{opacity:1}75%,100%{opacity:0}}
+@keyframes bolt{0%{opacity:1.000} 10%{opacity:0.858} 20%{opacity:0.730} 30%{opacity:0.617} 40%{opacity:0.520} 50%{opacity:0.438} 60%{opacity:0.370} 70%{opacity:0.318} 80%{opacity:0.280} 90%{opacity:0.258} 100%{opacity:0.250}}
+@keyframes halo{0%{opacity:.28}20%,100%{opacity:0}}
 .wsym.anim .rays{transform-origin:50px 50px;animation:spin 8s linear infinite}
 .wsym.anim .drift{animation:drift 8s ease-in-out infinite}
 .wsym.anim .fall{animation:fall 2s linear infinite}
@@ -385,3 +387,7 @@ select option,select optgroup{background:#202833;color:var(--text)}
 .ruleTh{display:flex;align-items:center;gap:8px;color:var(--muted)}
 .ruleChips .chipRow>button{min-height:32px;font-size:13px}
 .toolbar>.iinfo{margin-right:11px}
+
+/* A confirmation in the style of the app (askConfirm) */
+.help.ask{width:min(400px,90vw);padding:20px 22px 18px}.help.ask h3{margin:0 0 8px;font-size:19px;font-weight:600}.help.ask p{margin:0 0 18px;color:var(--muted);font-size:14.5px}
+.askBtns{display:flex;justify-content:flex-end;gap:10px}.pill.danger{background:#C62828;border-color:#C62828;color:#fff;font-weight:600}.pill.danger:hover:not(:disabled){border-color:#EF5350;background:#D32F2F}

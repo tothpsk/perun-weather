@@ -111,7 +111,7 @@ function renderPlaces(){hookSideGrip();const L=APP.state.locations||[],sel=APP.s
     el.onclick=e=>{if(e.target.closest('.del')||e.target.closest('.phandle'))return;if(k!==APP.state.selected){APP.state.selected=k;renderPlaces();$('content').innerHTML=_t('<div class="empty">Načítavam údaje…</div>');native('select',{index:k})}};
     el.onkeydown=e=>{if(e.key==='Enter')el.click();if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){const t=k+(e.key==='ArrowUp'?-1:1);if(t<0||t>=L.length)return;const o=[...L.keys()];o.splice(t,0,o.splice(k,1)[0]);native('reorder',{order:JSON.stringify(o)})}};
     el.querySelector('.phandle').onpointerdown=e=>placeDrag(e,el,k,L.length)});
-  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del;if(confirm(_t('Odstrániť lokalitu ')+L[k].name+'?'))native('delete',{index:k})})}
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const k=+b.dataset.del;if(await askConfirm(_t('Odstrániť lokalitu?'),L[k].name))native('delete',{index:k})})}
 // Drag by the handle: the card follows the pointer, the others slide aside; the order is saved on release.
 function placeDrag(e,el,from,n){e.preventDefault();const cards=[...document.querySelectorAll('.place')],rects=cards.map(c=>c.getBoundingClientRect()),y0=e.clientY,h=rects[from].height+6;let to=from;
   el.classList.add('drag');el.setPointerCapture(e.pointerId);cards.forEach(c=>{if(c!==el)c.style.transition='transform .18s'});

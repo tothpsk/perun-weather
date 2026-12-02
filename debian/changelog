@@ -1,3 +1,12 @@
+perun-weather (6.0.3-1) unstable; urgency=medium
+
+  * New upstream release 6.0.3.
+  * In-app confirmation for removing places and custom charts.
+  * Storm radar animated as in the Android app: bolts flash on their own
+    phase.
+
+ -- Peter Tóth <tothpsk@users.noreply.github.com>  Wed, 02 Dec 2026 11:30:00 +0100
+
 perun-weather (6.0.2-1) unstable; urgency=medium
 
   * New upstream release 6.0.2.
