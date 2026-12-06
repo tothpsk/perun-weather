@@ -15,7 +15,10 @@ const DANGER_DAYS=6;
 const DANGER_CACHE_S=6*3600;
 const FIRE_GLYPH_D='M 12,21.5 C 8.4,21.5 5.8,18.9 5.8,15.4 C 5.8,11.6 8.7,9.6 9.6,5.2 C 11.6,6.8 12.6,8.5 12.8,10.6 C 13.9,9.7 14.5,8.4 14.6,7 C 17,8.9 18.2,12 18.2,15.4 C 18.2,18.9 15.6,21.5 12,21.5 Z';
 // The flame of Android PerunGlyphs (Glyph.Fire) with its tile bounds (OverviewTileGraphics tileBounds).
-GL.Fire=[1,[{d:FIRE_GLYPH_D}]];BOUNDS.Fire=[5.8,5.2,18.2,21.5];
+/** The same flame centred on 12,12 (its drawing spans y 5.2–21.5): an icon beside a title then sits on the title's middle like the
+ *  hazard icons of an alert header. The tile fits it by these (shifted) bounds, so it does not change. */
+const FIRE_ICON_D=FIRE_GLYPH_D.replace(/(-?[\d.]+),(-?[\d.]+)/g,(m,x,y)=>x+','+(+(+y-1.35).toFixed(2)));
+GL.Fire=[1,[{d:FIRE_ICON_D}]];BOUNDS.Fire=[5.8,3.85,18.2,20.15];
 
 // The six EFFIS danger classes of the FWI with their official colours; a value on a boundary belongs to the higher class.
 const FD_CLASSES=[
