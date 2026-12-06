@@ -140,7 +140,7 @@ function nbEnsure(){if(!P||!P.h)return;const s=nbSettings(),now=Date.now()/1000,
   const key=[lat.toFixed(4),lon.toFixed(4),s.radiusKm,s.minMagnitude,s.days].join('|');
   const stale=NB.data&&now-NB.data.now>NB_CACHE_S;
   if(NB.key===key&&!NB.force&&!stale)return;if(NB.loading&&NB.key===key&&!NB.force)return;
-  const force=NB.force;if(NB.key!==key){NB.data=null;NB.sel=null;NB.outside=null;NB.tapped=null}
+  const force=NB.force;if(NB.key!==key){NB.data=null;NB.sel=null;NB.outside=null;nbPopClose()}
   NB.key=key;NB.force=false;NB.loading=true;nbMapLoading(true);
   const src=quakeSourceFor(lat,lon),parse=x=>x===EMSC?parseEmsc:parseUsgs;
   const europe=nbFetch(europeUrl(s,now),force).then(j=>selectEvents(parseEmsc(j,lat,lon).filter(e=>inEurope(e.lat,e.lon)),{...s,radiusKm:Infinity},now)).catch(()=>null);
@@ -221,6 +221,11 @@ function nbQuakeClass(){if(NbQuake||!window.L)return NbQuake;
     nbClean(ctx,o.opacity);ctx.beginPath();ctx.arc(p.x,p.y,s,0,Math.PI*2);ctx.fillStyle=o.color;ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(16,19,26,.6)';ctx.stroke();
     ctx.beginPath();NB_SEIS.forEach((q,i)=>{const x=p.x+(q[0]-12)/12*half,y=p.y+(q[1]-12)/12*half;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
     ctx.lineWidth=Math.max(1.5,s*.2);ctx.strokeStyle=o.glyph;ctx.stroke();ctx.restore()}});return NbQuake}
+/** OSM tiles drawn 1 px larger than their grid: at the half zoom steps (zoomSnap .5, as Android) the scaled tiles meet at
+ *  fractional pixels and WebKitGTK and Chromium leave thin dark seams of the map background between them; the overlap hides them. */
+let NbTile=null;
+function nbTileClass(){if(NbTile)return NbTile;const T=window.L.TileLayer;
+  NbTile=T.extend({_initTile(t){T.prototype._initTile.call(this,t);const s=this.getTileSize();t.style.width=(s.x+1)+'px';t.style.height=(s.y+1)+'px'}});return NbTile}
 /** The map box, created once and moved into each render of the tab (the tiles and the view stay). */
 function nbMapBox(){if(NB.map)return NB.map;const Lf=window.L;const box=document.createElement('div');box.className='nbMapBox';
   const tool=(id,label)=>`<button class="nbBubble" id="${id}" aria-label="${esc(label)}" data-tip="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true">${NB_TOOL_SVG[id.slice(2).toLowerCase()]}</svg></button>`;
@@ -232,7 +237,7 @@ function nbMapBox(){if(NB.map)return NB.map;const Lf=window.L;const box=document
   const map=Lf.map($b('nbMapEl'),{center:[48.7,19.1],zoom:5,minZoom:1,maxZoom:12,zoomSnap:.5,worldCopyJump:true,renderer:Lf.canvas({tolerance:8})});M.map=map;
   map.attributionControl.setPrefix('Leaflet');
   // Only the required credit "Leaflet | © OpenStreetMap contributors"; the event sources are in the source line under the list.
-  Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,maxNativeZoom:12,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  new (nbTileClass())('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,maxNativeZoom:12,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   Lf.control.scale({position:'bottomleft',metric:true,imperial:false}).addTo(map);
   M.dots=Lf.layerGroup().addTo(map);
   map.on('mousedown',()=>{M.touched=true});map.on('click',()=>{$b('nbLegend').hidden=true});
@@ -258,13 +263,14 @@ function nbMapPlace(){const M=nbMapBox(),Lf=window.L;if(!M.map)return;const s=nb
   const icon=Lf.divIcon({className:'nbPin',iconSize:[26,35],iconAnchor:[13,34],html:'<svg xmlns="http://www.w3.org/2000/svg" width="26" height="35" viewBox="0 0 36 48" aria-hidden="true" style="display:block;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))"><path d="M18 46C15 42 2 28 2 18a16 16 0 0 1 32 0c0 10-13 24-16 28Z" fill="#e53935" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="18" cy="18" r="6" fill="#fff"/></svg>'});
   if(M.pin)M.pin.setLatLng(M.loc);else M.pin=Lf.marker(M.loc,{icon,keyboard:false,interactive:false,zIndexOffset:1000}).addTo(M.map);
   M.box.querySelector('#nbMapEl').setAttribute('aria-label',_t('Mapa udalostí v okolí, okruh $1 km').replace('$1',M.km));
-  if(moved){M.touched=false;nbHome(false)}}
+  if(moved){nbPopClose();M.touched=false;nbHome(false)}}
 /** The dots: inside the radius last (drawn on top), each list by time; outside grey and faded. */
 function nbMapData(){const M=NB.map,Q=nbQuakeClass();if(!M||!M.map||!Q)return;const d=NB.data,all=d?d.mapEvents:[];if(M.drawn&&M.drawnFrom===d)return;
   const inside=new Set(d?d.events.map(e=>e.id):[]);
   const items=[...all].sort((a,b)=>(inside.has(a.id)-inside.has(b.id))||(a.time-b.time)).map(e=>{const on=inside.has(e.id),c=on?magColor(e.mag):NB_OUTSIDE;
     return {id:e.id,lat:e.lat,lon:e.lon,r:quakeDotPx(e.mag),c,g:glyphOn(c),in:on}});
-  M.dots.clearLayers();M.drawn=items;M.drawnFrom=d;
+  // New data (place, radius, period, a reload): the bubble of the old point closes, its point may be gone or moved.
+  nbPopClose();M.dots.clearLayers();M.drawn=items;M.drawnFrom=d;
   items.forEach(q=>{const m=new Q([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g,weight:0,opacity:q.in?1:.7});m.on('click',ev=>{window.L.DomEvent.stopPropagation(ev);nbTap(q.id)});M.dots.addLayer(m)});
   if(M.sel&&!all.some(e=>e.id===M.sel.id))nbSelect(null);else if(M.sel)nbSelect({...M.sel,zoom:0})}
 function nbSelect(q){const M=NB.map;if(!M||!M.map)return;if(M.ring){M.ring.remove();M.ring=null}M.sel=q;if(!q)return;const at=[q.lat,q.lon];
@@ -277,6 +283,8 @@ function nbLegend(){const M=NB.map,el=M.box.querySelector('#nbLegend'),km=nbSett
     <div class="lw">${_t('Svet: zemetrasenia od M 4,5 z celého sveta.')}</div>`;el.setAttribute('aria-label',_t('Legenda mapy'));el.hidden=false}
 // The bubble of a clicked dot: place with the muted country (or the source region), the seismogram, "M 4,6" and the time.
 let nbPop=null;
+/** Closes the bubble and forgets its point (a place name arriving later does not open it again). */
+function nbPopClose(){if(nbPop){nbPop.remove();nbPop=null}NB.tapped=null}
 function nbPopup(e,update){const M=NB.map;if(!M||!M.map)return;const p=placeOf(e),t=quakeTitle(e,p),c=popupCountry(t,quakeCountry(e,p)),col=magColor(e.mag);
   const el=document.createElement('div');el.className='qp';el.setAttribute('role','button');
   el.innerHTML=`<div class="qt">${esc(t)}${c?`<span class="qc"> · ${esc(c)}</span>`:''}</div><div class="ql"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="${QUAKE_GLYPH_D}" fill="none" stroke="${col}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><b style="color:${col}">${esc(magPill(e))}</b> · ${esc(nbTime(e.time))}</div>`;
