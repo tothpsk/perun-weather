@@ -122,7 +122,7 @@ function alertDetail(a,rows,now){const [bg,bd]=ALERT_S[a.lv],c=ALERT_C[a.lv],ink
   const srcs=[...new Set(a.sources.map(s=>s.source))].sort((x,y)=>{const i=n=>{const k=SOURCE_ORDER.indexOf(n);return k<0?9:k};return i(x)-i(y)});
   const web=/^https?:\/\//.test(a.web)?a.web:'';
   return `<div class="adetail" style="background:${bg};border-color:${bd}">
-   <div class="adHead" data-aclose="1">${hzIcons(a.hzs,ink,22)}<b>${esc(a.name)}</b><span class="lvPill" style="color:${ink};border-color:${c};background:${c}2e">${LEVEL_NAMES[a.lv]}</span><button class="adX" data-aclose="1" aria-label="${_t('Zavrieť podrobnosti')}" data-tip="${_t('Zavrieť podrobnosti')}">✕</button></div>
+   <div class="adHead" data-aclose="1" role="button" tabindex="0" aria-expanded="true" aria-description="${_t('Zavrieť podrobnosti')}">${hzIcons(a.hzs,ink,22)}<b>${esc(a.name)}</b><span class="lvPill" style="color:${ink};border-color:${c};background:${c}2e">${LEVEL_NAMES[a.lv]}</span></div>
    ${a.local?`<div class="mutedSmall">${_t('Odhad aplikácie z predpovede počasia, nie oficiálna výstraha.')}</div>`:''}
    ${!a.local&&a.estimated?`<div class="mutedSmall">${_t('Druh javu je odhadnutý z názvu výstrahy.')}</div>`:''}
    ${sec(_t('Platnosť'),`<div class="aprog" style="background:${c}4d"><i style="width:${done*100}%;background:${c}"></i>${done>0&&done<1?`<em style="left:${done*100}%"></em>`:''}</div><div>${rangeTxt(a,true)}</div><div class="mutedSmall">${stateOf(a,now)}</div>`)}
@@ -137,7 +137,8 @@ function alertDetail(a,rows,now){const [bg,bd]=ALERT_S[a.lv],c=ALERT_C[a.lv],ink
    ${!a.local?`<div class="mutedSmall">${_t('Aktualizované ')}${dmy(a.sent)} ${hhmm(a.sent)}</div>`:''}</div>`}
 function bindAlerts(rows,from,total,gut){const c=$('content');
   c.querySelectorAll('[data-aopen]').forEach(b=>b.onclick=()=>{AL.sel=b.dataset.aopen;renderAlerts();const d=c.querySelector('.adetail');d&&d.scrollIntoView({block:'nearest',behavior:'smooth'})});
-  c.querySelectorAll('[data-aclose]').forEach(b=>b.onclick=e=>{e.stopPropagation();AL.sel=null;renderAlerts()});
+  // A click on the header of the opened alert closes it (no close cross, Android 1.6.0); the level stays at its end.
+  c.querySelectorAll('[data-aclose]').forEach(b=>{b.onclick=e=>{e.stopPropagation();AL.sel=null;renderAlerts()};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.onclick(e)}}});
   c.querySelectorAll('[data-aref]').forEach(b=>b.onclick=()=>{AL.sel=AL.sel===b.dataset.aref?null:b.dataset.aref;renderAlerts();const d=c.querySelector('.adetail');d&&d.scrollIntoView({block:'nearest',behavior:'smooth'})});
   c.querySelectorAll('[data-alang]').forEach(b=>b.onclick=()=>{AL.lang=+b.dataset.alang;renderAlerts()});
   // Cursor: the warnings valid at the time under the mouse (the finger cursor of the Android chart).

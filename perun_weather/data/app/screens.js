@@ -17,13 +17,31 @@ function shell(){
   $('railMain').innerHTML=NAVS.map(([id,l,ic])=>`<button class="railBtn" data-v="${id}">${nav(ic)}<span>${l}</span></button>`).join('');
   $('railFoot').innerHTML=`<button class="railBtn" data-v="settings">${nav('Settings')}<span>${_t('Nastavenia')}</span></button>`;
   document.querySelectorAll('.railBtn').forEach(b=>b.onclick=()=>go(b.dataset.v));
-  $('helpClose').onclick=()=>$('help').close();$('help').addEventListener('click',e=>{const d=$('help');if(e.target!==d||!e.clientX&&!e.clientY)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});
+  // The sources editor guards its unsaved changes (dlg._guard); everything else in this dialog just closes.
+  const helpDone=()=>{const d=$('help');if(d._guard)d._guard();else d.close()};
+  $('helpClose').onclick=helpDone;$('help').addEventListener('click',e=>{const d=$('help');if(e.target!==d||!e.clientX&&!e.clientY)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)helpDone()});
+  $('help').addEventListener('cancel',e=>{if($('help')._guard){e.preventDefault();helpDone()}});$('help').addEventListener('close',()=>{$('help')._guard=null});
 }
 const lvN=l=>({red:3,orange:2,yellow:1}[l]||0);
 let mapInit=false;
-function go(v){S.view=v;if(P)OFF=P.off;document.querySelectorAll('.railBtn').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='settings'){$('viewTitle').textContent=_t('Nastavenia');$('viewSub').textContent='';Object.values(CUR).forEach(g=>g.charts.clear());renderSettings();return}if(!P||!P.h)return;
+function go(v){S.view=v;if(P)OFF=P.off;document.querySelectorAll('.railBtn').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='settings'){renderFoot(v);$('viewTitle').textContent=_t('Nastavenia');$('viewSub').textContent='';Object.values(CUR).forEach(g=>g.charts.clear());renderSettings();return}if(!P||!P.h)return;
   const n=NAVS.find(x=>x[0]===v);$('viewTitle').textContent=S.place.name+(v==='now'||!n?'':' · '+n[1]);$('viewSub').textContent=longDate(S.now)+' · '+hhmm(S.now);
-  Object.values(CUR).forEach(g=>g.charts.clear());const R={now:renderNow,forecast:renderForecastView,charts:renderCharts,maps:renderMaps,alerts:renderAlerts,air:renderAir,sky:renderSky,sea:renderSea,settings:renderSettings}[v];R()}
+  renderFoot(v);  Object.values(CUR).forEach(g=>g.charts.clear());const R={now:renderNow,forecast:renderForecastView,charts:renderCharts,maps:renderMaps,alerts:renderAlerts,air:renderAir,sky:renderSky,sea:renderSea,settings:renderSettings}[v];R()}
+// ---------- footer (AttributionFooter.kt, Android 1.6.0) ----------
+// The short names of the sources the screen shows, then More: Open-Meteo (on Alerts only with the local estimates,
+// which are computed from its forecast), MeteoAlarm on Now and Alerts when the place has MeteoAlarm alerts. The
+// licences and full credits are in About (More opens them). Maps credits its own sources under the map.
+function footSources(v){if(v==='maps')return null;const set=alertSet(curSources().alertSource),meteo=set.includes('meteo')&&!!(P&&P.alertInfo&&P.alertInfo.meteo);
+  return [(v!=='alerts'||set.includes('local'))&&['Open-Meteo','https://open-meteo.com/'],(v==='now'||v==='alerts')&&meteo&&['MeteoAlarm','https://meteoalarm.org/en/live/']].filter(Boolean)}
+// Packs items of the given widths into lines no wider than max: a separator goes between items on one line, an item
+// that does not fit starts a new line (no separator at the line ends). Returns the indices per line (footerLines).
+function footLines(widths,sep,max){const lines=[];let used=0;widths.forEach((w,i)=>{const l=lines[lines.length-1];if(l&&used+sep+w<=max){l.push(i);used+=sep+w}else{lines.push([i]);used=w}});return lines}
+function renderFoot(v){const f=$('foot');if(!f)return;const src=footSources(v);if(!src){f.hidden=true;f.innerHTML='';return}f.hidden=false;
+  const items=src.map(([l,u])=>`<a class="fi" href="${u}">${esc(l)}</a>`).concat([`<button class="fi" id="footMore">${_t('Viac')}</button>`]),sep='<span class="fs"> · </span>';
+  // Measure on one line, then lay out the centred lines.
+  f.innerHTML=`<div class="footLine">${items.join(sep)}</div>`;const el=[...f.querySelectorAll('.fi')],sw=(f.querySelector('.fs')||{offsetWidth:0}).offsetWidth;
+  const lines=footLines(el.map(e=>e.offsetWidth),sw,f.clientWidth||1e9);
+  f.innerHTML=lines.map(l=>`<div class="footLine">${l.map(i=>items[i]).join(sep)}</div>`).join('');$('footMore').onclick=()=>openAbout('lic')}
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S.view!=='maps')go(S.view)},150)});
 
 // ---------- common pieces ----------
@@ -220,7 +238,7 @@ const FKEYS={Temp:['temperature_2m','apparent_temperature'],Rain:['precipitation
 const fcIncomplete=(d,m)=>{const ix=d.idx,full=Math.round((d.end-d.start)/3600),n=k=>ix.filter(i=>ok(V(k,i))).length;return n('temperature_2m')<full||FKEYS[m].some(k=>n(k)<ix.length)};
 function renderForecastView(){const days=fcDays();if(!days.length){$('content').innerHTML=_t('<div class="empty">Pre túto lokalitu nie sú dostupné údaje predpovede.</div>');return}
   if(!S.fday||!days.find(d=>d.start===S.fday))S.fday=days[0].start;const m=S.fmode;
-  $('content').innerHTML=`<div class="toolbar">${modeBtns(FMODES,m,'fm')}<h2>${FMODES.find(x=>x.id===m).label}</h2><span class="grow"></span>${info(_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.'),'fcrange')}</div><div class="fcGrid"><div class="dayList">${days.map(d=>fcCard(d,days,m)).join('')}</div><div class="card dayDetail" id="fcDetail"></div></div>`;
+  $('content').innerHTML=`<div class="toolbar">${modeBtns(FMODES,m,'fm')}<h2>${m==='Humidity'?esc(_t('Vlhkosť a rosný bod')):FMODES.find(x=>x.id===m).label}</h2><span class="grow"></span>${info(_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.'),'fcrange')}</div><div class="fcGrid"><div class="dayList">${days.map(d=>fcCard(d,days,m)).join('')}</div><div class="card dayDetail" id="fcDetail"></div></div>`;
   HELP.fcrange=[_t('Predpoveď'),htext(_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.'))];
   document.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{S.fmode=b.dataset.fm;keepScroll(renderForecastView)});
   document.querySelectorAll('[data-fd]').forEach(b=>b.onclick=()=>{S.fday=+b.dataset.fd;keepScroll(renderForecastView)});
@@ -242,7 +260,9 @@ function fcCard(d,days,m){const ix=d.idx,a=fcAgg(d,m),dew=mean(vals('dew_point_2
     case'Wind':{const wi=ix.reduce((b,i)=>V('wind_speed_10m',i)>V('wind_speed_10m',b)?i:b,ix[0]);top=val(fW(a),uW(),fw(a));bottom=`<span style="color:${fw(g)}">${_t('Nárazy')} ${fW(g)} ${uW()}</span>`;gr=arrow(V('wind_direction_10m',wi),fw(w),40);break}
     case'Cloud':top=val(num(a),'%',C.text);bottom=`<span style="color:${C.text}">${cloudName(a)}</span>`;gr=fillGraphic('Cloud',a/100,'#8294AD');break;
     case'Uv':top=val(num(a),'',uvColor(a));bottom=`<span style="color:${uvColor(a)}">${uvLabel(a)}</span>`;gr=glyph('Uv',uvColor(a),40);break;
-    case'Humidity':{const hb=humidityBand(a,dew);top=`<div class="fv" style="color:${tintF}"><b>${num(a)}</b> % <small class="dew">${_t('Rosný bod')} ${deg(dew)}</small></div>`;bottom=`<span style="color:${tintF}">${hb?hb.n:_t('Údaj nedostupný')}</span>`;gr=fillGraphic('Rain',a/100,tintF,40,'%');break}
+    case'Humidity':{const hb=humidityBand(a,dew);// The dew point of the day: its glyph, the highest value in its colour and the lowest, as the temperature card.
+      const dh=mx(vals('dew_point_2m',ix)),dl=mn(vals('dew_point_2m',ix));
+      top=`<div class="fv" style="color:${tintF}"><b>${num(a)}</b> % <span class="dew" data-tip="${esc(_t('Rosný bod')+' '+deg(dh)+' / '+deg(dl))}" aria-label="${esc(_t('Rosný bod')+' '+deg(dh)+' / '+deg(dl))}">${glyph('Dew',C.muted,20)}<b style="color:${tempDotColor(dh)};font-size:20px">${deg(dh)}</b><span style="color:${C.text};font-size:15px"> / ${deg(dl)}</span></span></div>`;bottom=`<span style="color:${tintF}">${hb?hb.n:_t('Údaj nedostupný')}</span>`;gr=fillGraphic('Rain',a/100,tintF,40,'%');break}
     case'Visibility':{const vb=visibilityBand(a);top=val(num(a/1000,1),'km',tintF);bottom=`<span style="color:${tintF}">${vb?vb.n:'—'}</span>`;gr=glyph('EyeTile',tintF,44,{muted:'#BBC4D2'});break}
     case'Pressure':{const pb=pressureBand(trend);top=val(fP(a),uP(),'#BA9EDB');bottom=`<span style="color:${pb.c}">${pb.n}</span>`;gr=glyph('Trend',pb.c,44,{muted:'#8C9BB2',turn:Math.max(-60,Math.min(60,-trend/3*60))});break}}
   return `<button class="card fcard${d.start===S.fday?' on':''}" data-fd="${d.start}"><div class="fcTitle"><span><b>${dayName(d.start+43200,S.now)}</b> <small>· ${dmy(d.start+43200)}</small></span>${partial?_t('<span class="inc" data-tip="Neúplné údaje">•</span>'):''}${sym(V('weather_code',noon),24)}<svg width="20" height="20" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" stroke="${C.blue}" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
@@ -265,7 +285,8 @@ function fcDetail(days){const k=days.findIndex(d=>d.start===S.fday),d=days[k],h=
    {icon:c=>glyph('Pressure',c,22),label:_t('Tlak vzduchu · ')+uP(),vals:h.pressure_msl.map(cP),color:()=>'#BA9EDB',fmt:F('pressure_msl',dP(),uP(),cP),noLabels:true}];
   $('fcDetail').innerHTML=`<div class="ddHead"><button class="iconBtn" id="ddPrev" ${k?'':'disabled'} aria-label="${_t('Predchádzajúci deň')}">${nav('Back',20)}</button><span><b>${dayName(d.start+43200,S.now)}</b> <small>· ${dmy(d.start+43200)}</small></span><button class="iconBtn flip" id="ddNext" ${k<days.length-1?'':'disabled'} aria-label="${_t('Nasledujúci deň')}">${nav('Back',20)}</button><span class="grow"></span>${info(_t('Graf dňa'),'fcday')}</div><div id="mg"></div>`;
   $('ddPrev').onclick=()=>{S.fday=days[k-1].start;keepScroll(renderForecastView)};$('ddNext').onclick=()=>{S.fday=days[k+1].start;keepScroll(renderForecastView)};
-  meteogram($('mg'),{times:h.time,day:d,now:S.now,rows,symbols:h.weather_code,isDay:i=>h.is_day[i]===1,rowH:46})}
+  // The first hour of the next day closes the curves at 24:00.
+  meteogram($('mg'),{times:h.time,day:d,next:days[k+1]?days[k+1].idx[0]:null,now:S.now,rows,symbols:h.weather_code,isDay:i=>h.is_day[i]===1,rowH:46})}
 
 // ---------- CHARTS (LongForecastScreen.kt) ----------
 const LM={Temp:[_t('Teplota'),'temperature_2m','temp','°C','#EF5350'],Feels:[_t('Pocitová'),'apparent_temperature','temp','°C','#FF8A80'],Rain:[_t('Zrážky'),'precipitation','rain','mm',C.blue],Prob:[_t('Pravdepodobnosť'),'precipitation_probability','percent','%','#9EA7B5'],
@@ -365,7 +386,8 @@ function renderAir(){if(!P.air){$('content').innerHTML=_t('<div class="empty">Ú
   HELP.aqday=[_t('Graf dňa'),htext(_t('Farba riadku podľa čiastkového indexu látky'))];
   $('adPrev').onclick=()=>{S.aday=days[k-1].start;keepScroll(renderAir)};$('adNext').onclick=()=>{S.aday=days[k+1].start;keepScroll(renderAir)};
   const hi=i=>{const j=hourIndex(P.h.time,A.time[i]);return P.h.is_day[j]===1};
-  meteogram($('aqMg'),{times:A.time,day:d,now:S.now,rows,isDay:hi,rowH:50})}
+  // 24:00 (the first hour of the next day), when known: the curves run on to it and the cursor can reach it.
+  meteogram($('aqMg'),{times:A.time,day:d,next:d.idx.length?d.idx[d.idx.length-1]+1:null,now:S.now,rows,isDay:hi,rowH:50})}
 
 // ---------- SUN AND MOON (SunMoonScreen.kt) ----------
 // Main phases on the moon curve (skyMain): new and full moon at the extremes of the illumination, quarters at 50 %.

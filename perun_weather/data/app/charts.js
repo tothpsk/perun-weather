@@ -101,9 +101,12 @@ function timeChart(el,cfg){
 
 // ---------- day meteogram ----------
 // rows: [{icon:color=>svg,label,kind:'line'|'bar'|'dir',vals,color(i),fmt(i,chosen),zero,minSpan,every3:true,noLabels}]
+// next: index of the first hour of the next day (at day.end), when known: the curves run on to it (without its dot)
+// and the cursor can reach it as 24:00 (ForecastMeteogram and AqExpandedDay, Android 1.6.0).
 function meteogram(el,cfg){let sel=null;
   function render(){const W=Math.max(420,el.clientWidth),rh=cfg.rowH||44,rows=cfg.rows,left=40,right=W-12,wd=right-left,top=cfg.symbols?68:44,bottom=top+rows.length*rh,H=bottom+26;
     const {start,end,idx}=cfg.day,times=cfg.times,x=t=>left+(t-start)/(end-start)*wd;const now=cfg.now;
+    const nx=cfg.next!=null&&times[cfg.next]===end?cfg.next:null,pts=nx!=null?idx.concat([nx]):idx;
     let o=`<svg width="${W}" height="${H}" class="mg" role="img" aria-label="${esc(cfg.title||_t('Hodinový prehľad'))}">`;
     const spans=cfg.daylight||(cfg.isDay?daylight(start,end):null);
     const dayRects=(y,h,fill)=>spans?spans.map(([a,b])=>`<rect x="${x(a).toFixed(1)}" y="${y}" width="${Math.max(0,x(b)-x(a)).toFixed(1)}" height="${h}" fill="${fill}"/>`).join('')
@@ -114,14 +117,17 @@ function meteogram(el,cfg){let sel=null;
       o+=dayRects(y0,rh,'#FFFFFF06');
       o+=`<rect x="0" y="${y0}" width="${W}" height="1" fill="${C.line}"/>`;
       o+=`<g class="rowIcon" data-tip="${esc(r.label)}">${at(r.icon('#FFFFFF'),9,y0+rh/2-11)}<rect x="0" y="${y0}" width="${left-2}" height="${rh}" fill="transparent"/></g>`;
-      const vs=idx.map(i=>r.vals[i]).filter(ok);let lo=r.zero?0:Math.min(...vs),hi=Math.max(...vs);if(!vs.length){lo=0;hi=1}
+      const vs=(r.kind==='bar'||r.kind==='dir'?idx:pts).map(i=>r.vals[i]).filter(ok);let lo=r.zero?0:Math.min(...vs),hi=Math.max(...vs);if(!vs.length){lo=0;hi=1}
       if(r.minSpan&&hi-lo<r.minSpan){const m=(hi+lo)/2;lo=m-r.minSpan/2;hi=m+r.minSpan/2}if(r.max!=null)hi=Math.max(hi,r.max);if(!(hi>lo))hi=lo+1;
       const base=r.kind==='bar'&&r.snowMarks?15:3,y=v=>y1-base-(v-lo)/(hi-lo)*Math.max(1,rh-base-16);
       if(r.kind==='bar'){const bw=(x(start+3600)-x(start))*.7,b0=y(0);idx.forEach(i=>{const v=r.vals[i];if(ok(v)&&v>0){const l=Math.max(left,x(times[i])-bw/2),rr=Math.min(right,x(times[i])+bw/2),yy=Math.min(y(v),b0-1);o+=`<rect x="${l}" y="${yy}" width="${Math.max(0,rr-l)}" height="${b0-yy}" fill="${r.color(i)}"/>`}})}
-      else if(r.kind!=='dir'){let p=null;idx.forEach(i=>{const v=r.vals[i];if(ok(v)){if(p!=null&&times[i]-times[p]===3600)o+=`<line x1="${x(times[p])}" y1="${y(r.vals[p])}" x2="${x(times[i])}" y2="${y(v)}" stroke="${r.color(i)}" stroke-width="1.4"/>`;o+=`<circle cx="${x(times[i])}" cy="${y(v)}" r="1.3" fill="${r.color(i)}"/>`;p=i}else p=null})}
+      else if(r.kind!=='dir'){let p=null;idx.forEach(i=>{const v=r.vals[i];if(ok(v)){if(p!=null&&times[i]-times[p]===3600)o+=`<line x1="${x(times[p])}" y1="${y(r.vals[p])}" x2="${x(times[i])}" y2="${y(v)}" stroke="${r.color(i)}" stroke-width="1.4"/>`;o+=`<circle cx="${x(times[i])}" cy="${y(v)}" r="1.3" fill="${r.color(i)}"/>`;p=i}else p=null});
+        // 23:00 to 24:00: on to the first hour of the next day, without its dot.
+        if(nx!=null&&p!=null&&times[nx]-times[p]===3600&&ok(r.vals[nx]))o+=`<line x1="${x(times[p])}" y1="${y(r.vals[p])}" x2="${x(times[nx])}" y2="${y(r.vals[nx])}" stroke="${r.color(nx)}" stroke-width="1.4"/>`}
       // labels every 3 h, the selected hour in RainBlue; labels never overlap the selected one
-      const selI=sel!=null?idx.find(i=>times[i]===sel):null;const chosen=selI!=null?r.fmt(selI,true):null,cw=chosen?textW(chosen,9.5):0,cx=selI!=null?Math.min(x(times[selI]),right-cw):null;let lastEnd=-1e9;
-      idx.forEach(i=>{const isSel=i===selI;if(!(isSel||hourOf(times[i])%3===0))return;if(r.noLabels&&!isSel)return;const s=isSel?chosen:r.fmt(i,false);if(s==null)return;const w=textW(s,9.5),a=Math.min(x(times[i]),right-w);
+      const selI=sel!=null?pts.find(i=>times[i]===sel):null;const chosen=selI!=null?r.fmt(selI,true):null,cw=chosen?textW(chosen,9.5):0,cx=selI!=null?Math.min(x(times[selI]),right-cw):null;let lastEnd=-1e9;
+      // The first hour of the next day (24:00) gets its value only at the cursor.
+      pts.forEach(i=>{const isSel=i===selI;if(!(isSel||(hourOf(times[i])%3===0&&times[i]<end)))return;if(r.noLabels&&!isSel)return;const s=isSel?chosen:r.fmt(i,false);if(s==null)return;const w=textW(s,9.5),a=Math.min(x(times[i]),right-w);
         if(!isSel&&cx!=null&&a<cx+cw+3&&a+w>cx-3)return;if(!isSel&&a<=lastEnd+3)return;
         if(r.kind==='dir'&&ok(r.vals[i])){const ang=(r.vals[i]+180)*Math.PI/180,vx=Math.sin(ang),vy=-Math.cos(ang),c0x=Math.max(left+6,Math.min(right-6,x(times[i]))),c0y=y0+rh/2,tpx=c0x+vx*7,tpy=c0y+vy*7,bx=tpx-vx*4,by=tpy-vy*4,sx=-vy*3,sy=vx*3;
           o+=`<path d="M${c0x-vx*7} ${c0y-vy*7}L${tpx} ${tpy}M${tpx} ${tpy}L${bx+sx} ${by+sy}M${tpx} ${tpy}L${bx-sx} ${by-sy}" stroke="${isSel?C.blue:C.green}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;if(isSel)o+=tx(s,a,y0+11,C.blue,'font-size="9.5"')}
@@ -131,9 +137,9 @@ function meteogram(el,cfg){let sel=null;
     for(let k=0;k<=4;k++){const xx=x(start+k*6*3600);o+=tx(k===4?'24:00':two(k*6)+':00',Math.min(right-28,Math.max(left,xx-14)),bottom+16,C.muted)}
     const marker=(t,c,s,by)=>{const xx=x(t),w=textW(s,9.5)+6,bx=Math.max(left,Math.min(right-w,xx-w/2));return `<line x1="${xx}" x2="${xx}" y1="${by+15}" y2="${bottom}" stroke="${c}"/><rect x="${bx}" y="${by}" width="${w}" height="${15*FSK()}" rx="3" fill="${C.badge}"/><text x="${bx+3}" y="${by+11*FSK()}" fill="${c}" font-size="9.5">${s}</text>`};
     if(now>=start&&now<end)o+=marker(now,'#FFFFFF',_t('Teraz ')+hhmm(now),2);
-    if(sel!=null)o+=marker(sel,C.blue,hhmm(sel),20);
+    if(sel!=null)o+=marker(sel,C.blue,sel>=end?'24:00':hhmm(sel),20);
     o+=`<rect class="hit" x="${left}" y="40" width="${wd}" height="${bottom-40}" fill="transparent"/></svg>`;el.innerHTML=scaleFonts(o);
     const svg=el.querySelector('svg'),hit=svg.querySelector('.hit');
-    const pick=e=>{const b=svg.getBoundingClientRect(),t=start+(e.clientX-b.left-left)/wd*(end-start);let bi=idx[0],bd=1e12;idx.forEach(i=>{const d=Math.abs(times[i]-t);if(d<bd){bd=d;bi=i}});return times[bi]};
+    const pick=e=>{const b=svg.getBoundingClientRect(),t=start+(e.clientX-b.left-left)/wd*(end-start);let bi=pts[0],bd=1e12;pts.forEach(i=>{const d=Math.abs(times[i]-t);if(d<bd){bd=d;bi=i}});return times[bi]};
     hit.onmousemove=e=>{const t=pick(e);if(t!==sel){sel=t;render()}};hit.onmouseleave=()=>{sel=el._pin??null;render()};hit.onclick=e=>{el._pin=el._pin===pick(e)?null:pick(e)}}
   render();el._render=render;return el}

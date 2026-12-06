@@ -788,11 +788,17 @@ const EN={
 "Zavrieť": "Close",
 "Hľadať": "Search",
 "Obec alebo súradnice (48.15, 17.11)": "Place or coordinates (48.15, 17.11)",
-"Počasie: Open-Meteo (CC BY 4.0) · Ovzdušie: CAMS/Copernicus cez Open-Meteo · Výstrahy: MeteoAlarm, LibreWXR, FOSS Public Alert Server · Mapy: LibreWXR, © OpenStreetMap": "Weather: Open-Meteo (CC BY 4.0) · Air: CAMS/Copernicus via Open-Meteo · Alerts: MeteoAlarm, LibreWXR, FOSS Public Alert Server · Maps: LibreWXR, © OpenStreetMap",
 "Jazyk": "Language",
 "Jazyk rozhrania. Po zmene sa okno znovu načíta.": "Interface language. The window reloads after a change.",
 "Jednotky": "Units",
-"Pre lokalitu": "The location"
+"Pre lokalitu": "The location",
+"Viac": "More",
+"Vlhkosť a rosný bod": "Humidity & dew point",
+"Neuložené zmeny": "Unsaved changes",
+"Zmeny zdrojov tejto lokality ešte nie sú uložené.": "The changes to the sources of this location are not saved yet.",
+"Uložiť a zavrieť": "Save and close",
+"Zavrieť bez uloženia": "Close without saving",
+"Uložené": "Saved"
 };
 const MISSING=new Set();
 function _t(s){if(LANG!=='en'||s==null)return s;const m=String(s).match(/^(\s*)([\s\S]*?)(\s*)$/),v=EN[m[2]];if(v==null){if(m[2])MISSING.add(m[2]);return s}return m[1]+v+m[3]}
