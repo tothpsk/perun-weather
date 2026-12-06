@@ -404,11 +404,11 @@ function nbPillsHtml(){const t=nbTypes(),q=nbQuakes(),l=nbLight();
     return `<button class="nbPill${on?' on':''}" data-nbtype="${k}" role="checkbox" aria-checked="${on}" aria-label="${esc(label)}" data-tip="${esc(en?label:name+' – '+_t('Pribudne neskôr'))}"${en?'':' aria-disabled="true"'}>${glyph(g,on?C.text:C.muted,16)}${count!=null?`<span>${count}</span>`:''}</button>`};
   return `<div class="nbPills">${pill('q','SetQuake',_t('Zemetrasenia'),q?q.events.length:null)}${pill('l','Bolt',_t('Blesky'),l?l.storms.length:null)}${pill('f','Fire',_t('Požiare'),null)}</div>`}
 
-/** The Nearby events tab: the map card with the type pills on the left, "Prehľad udalostí" on the right (one column on narrow windows). */
+/** The Nearby events tab: the map with the type pills under it on the left, "Prehľad udalostí" on the right (one column on narrow windows). */
 function renderNearby(){nbEnsure();ltStart();PL.failed.clear();
   const failed=(nbOn('q')&&NB.failed)||(nbOn('l')&&LT.failed);
   $('content').innerHTML=`${failed?`<div class="nbFailed">${_t('Udalosti sa nepodarilo načítať. To neznamená, že žiadne neboli.')}</div>`:''}
-    <div class="alertsGrid nbGrid2"><div class="alCol"><div class="card nbMapCard"><div id="nbMapSlot"></div>${nbPillsHtml()}</div></div>
+    <div class="alertsGrid nbGrid2"><div class="alCol nbMapCol"><div class="card nbMapCard"><div id="nbMapSlot"></div></div>${nbPillsHtml()}</div>
     <div class="card"><div class="cardHead" style="margin-left:0"><span>${_t('Prehľad udalostí')}</span></div><div class="nbList" id="nbList">${nbListHtml()}</div></div></div>`;
   const M=nbMapBox();$('nbMapSlot').replaceWith(M.box);nbMapLoading(nbBusy());
   if(M.map){M.map.invalidateSize(false);nbMapPlace();nbMapData()}

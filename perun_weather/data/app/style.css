@@ -457,7 +457,8 @@ select option,select optgroup{background:#202833;color:var(--text)}
 .nbSources a{color:var(--muted);font-weight:600;text-decoration:none;padding:8px 0}.nbSources a:hover{color:var(--text)}
 .nbSources span{white-space:pre}
 /* Type pills under the events map (TypePills) */
-.nbPills{display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--edge)}
+.nbMapCol{gap:10px}
+.nbPills{display:flex;gap:8px}
 .nbPill{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border-radius:17px;border:1px solid #4B586C;background:transparent;color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
 .nbPill.on{background:#254459;border-color:#4FC3F7;color:var(--text)}
 .nbPill[aria-disabled="true"]{opacity:.45;cursor:default}
