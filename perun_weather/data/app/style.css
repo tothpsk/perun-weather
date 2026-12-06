@@ -42,8 +42,9 @@ h1{margin:0;font-size:26px;font-weight:500}
 h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .note{font-size:12px;color:#FFB74D;border:1px solid #ffb74d66;border-radius:999px;padding:4px 10px;white-space:nowrap}
 .view{display:flex;flex-direction:column;gap:14px;min-width:0}
-.foot{margin-top:auto;padding-top:8px;color:var(--muted);font-size:12px;text-align:center}
-.footLine{display:flex;justify-content:center;align-items:center;white-space:nowrap}.foot .fi{color:var(--muted);font-weight:600;padding:8px 0;text-decoration:none}.foot .fi:hover{color:var(--text);text-decoration:underline}.foot .fs{white-space:pre}
+/* The footer stays in view: at the end of short pages, pinned to the window bottom while a long page scrolls. */
+.foot{margin-top:auto;padding:6px 0 12px;margin-bottom:-12px;position:sticky;bottom:-12px;background:var(--bg);color:var(--muted);font-size:12px;line-height:17px;text-align:center;z-index:2}
+.footLine{display:flex;justify-content:center;align-items:center;white-space:nowrap}.foot .fi{color:var(--muted);font-weight:600;padding:0;text-decoration:none}.foot .fi:hover{color:var(--text);text-decoration:underline}.foot .fs{white-space:pre}
 .foot[hidden]{display:none}
 .foot2{color:var(--dim);font-size:12.5px}
 .empty{padding:40px;text-align:center;color:var(--muted);background:var(--panel);border:1px solid var(--edge);border-radius:16px}

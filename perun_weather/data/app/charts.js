@@ -104,7 +104,9 @@ function timeChart(el,cfg){
 // next: index of the first hour of the next day (at day.end), when known: the curves run on to it (without its dot)
 // and the cursor can reach it as 24:00 (ForecastMeteogram and AqExpandedDay, Android 1.6.0).
 function meteogram(el,cfg){let sel=null;
-  function render(){const W=Math.max(420,el.clientWidth),rh=cfg.rowH||44,rows=cfg.rows,left=40,right=W-12,wd=right-left,top=cfg.symbols?68:44,bottom=top+rows.length*rh,H=bottom+26;
+  function render(){const W=Math.max(420,el.clientWidth),rh=cfg.rowH||44,rows=cfg.rows,left=40,right=W-12,wd=right-left,
+      // cursor value: from the line to the right; near the right edge it flips to the left of the line
+      selX=(xx,w)=>xx+w>right?Math.max(left+2,xx-w-4):Math.max(left+2,xx),top=cfg.symbols?68:44,bottom=top+rows.length*rh,H=bottom+26;
     const {start,end,idx}=cfg.day,times=cfg.times,x=t=>left+(t-start)/(end-start)*wd;const now=cfg.now;
     const nx=cfg.next!=null&&times[cfg.next]===end?cfg.next:null,pts=nx!=null?idx.concat([nx]):idx;
     let o=`<svg width="${W}" height="${H}" class="mg" role="img" aria-label="${esc(cfg.title||_t('Hodinový prehľad'))}">`;
@@ -125,21 +127,24 @@ function meteogram(el,cfg){let sel=null;
         // 23:00 to 24:00: on to the first hour of the next day, without its dot.
         if(nx!=null&&p!=null&&times[nx]-times[p]===3600&&ok(r.vals[nx]))o+=`<line x1="${x(times[p])}" y1="${y(r.vals[p])}" x2="${x(times[nx])}" y2="${y(r.vals[nx])}" stroke="${r.color(nx)}" stroke-width="1.4"/>`}
       // labels every 3 h, the selected hour in RainBlue; labels never overlap the selected one
-      const selI=sel!=null?pts.find(i=>times[i]===sel):null;const chosen=selI!=null?r.fmt(selI,true):null,cw=chosen?textW(chosen,9.5):0,cx=selI!=null?Math.min(x(times[selI]),right-cw):null;let lastEnd=-1e9;
+      const selI=sel!=null?pts.find(i=>times[i]===sel):null;const chosen=selI!=null?r.fmt(selI,true):null,cw=chosen?textW(chosen,10):0,cx=selI!=null?selX(x(times[selI]),cw):null;let lastEnd=-1e9;
       // The first hour of the next day (24:00) gets its value only at the cursor.
-      pts.forEach(i=>{const isSel=i===selI;if(!(isSel||(hourOf(times[i])%3===0&&times[i]<end)))return;if(r.noLabels&&!isSel)return;const s=isSel?chosen:r.fmt(i,false);if(s==null)return;const w=textW(s,9.5),a=Math.min(x(times[i]),right-w);
+      pts.forEach(i=>{const isSel=i===selI;if(!(isSel||(hourOf(times[i])%3===0&&times[i]<end)))return;if(r.noLabels&&!isSel)return;const s=isSel?chosen:r.fmt(i,false);if(s==null)return;const w=textW(s,9.5),a=isSel?cx:Math.min(x(times[i]),right-w);
         if(!isSel&&cx!=null&&a<cx+cw+3&&a+w>cx-3)return;if(!isSel&&a<=lastEnd+3)return;
         if(r.kind==='dir'&&ok(r.vals[i])){const ang=(r.vals[i]+180)*Math.PI/180,vx=Math.sin(ang),vy=-Math.cos(ang),c0x=Math.max(left+6,Math.min(right-6,x(times[i]))),c0y=y0+rh/2,tpx=c0x+vx*7,tpy=c0y+vy*7,bx=tpx-vx*4,by=tpy-vy*4,sx=-vy*3,sy=vx*3;
-          o+=`<path d="M${c0x-vx*7} ${c0y-vy*7}L${tpx} ${tpy}M${tpx} ${tpy}L${bx+sx} ${by+sy}M${tpx} ${tpy}L${bx-sx} ${by-sy}" stroke="${isSel?C.blue:C.green}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;if(isSel)o+=tx(s,a,y0+11,C.blue,'font-size="9.5"')}
-        else o+=tx(s,a,y0+12,isSel?C.blue:r.color(i),'font-size="9.5"');lastEnd=a+w})});
+          o+=`<path d="M${c0x-vx*7} ${c0y-vy*7}L${tpx} ${tpy}M${tpx} ${tpy}L${bx+sx} ${by+sy}M${tpx} ${tpy}L${bx-sx} ${by-sy}" stroke="${isSel?C.blue:C.green}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;if(isSel)o+=tx(s,a,y0+11,C.blue,'font-size="9.5" class="selLab"')}
+        else o+=tx(s,a,y0+12,isSel?C.blue:r.color(i),isSel?'font-size="9.5" class="selLab"':'font-size="9.5"');lastEnd=a+w})});
     for(let k=0;k<=8;k++){const xx=x(start+k*3*3600);o+=`<line x1="${xx}" x2="${xx}" y1="40" y2="${bottom}" stroke="${C.edge}" stroke-opacity=".23" stroke-width=".5"/>`}
     o+=`<rect x="0" y="${bottom}" width="${W}" height="1" fill="${C.line}"/>`;
     for(let k=0;k<=4;k++){const xx=x(start+k*6*3600);o+=tx(k===4?'24:00':two(k*6)+':00',Math.min(right-28,Math.max(left,xx-14)),bottom+16,C.muted)}
-    const marker=(t,c,s,by)=>{const xx=x(t),w=textW(s,9.5)+6,bx=Math.max(left,Math.min(right-w,xx-w/2));return `<line x1="${xx}" x2="${xx}" y1="${by+15}" y2="${bottom}" stroke="${c}"/><rect x="${bx}" y="${by}" width="${w}" height="${15*FSK()}" rx="3" fill="${C.badge}"/><text x="${bx+3}" y="${by+11*FSK()}" fill="${c}" font-size="9.5">${s}</text>`};
+    const marker=(t,c,s,by)=>{const xx=x(t),w=textW(s,9.5)+6,bx=Math.max(left,Math.min(right-w,xx-w/2));return `<line x1="${xx}" x2="${xx}" y1="${by+15}" y2="${bottom}" stroke="${c}"/><g class="mk" data-x="${xx}"><rect x="${bx}" y="${by}" width="${w}" height="${15*FSK()}" rx="3" fill="${C.badge}"/><text x="${bx+3}" y="${by+11*FSK()}" fill="${c}" font-size="9.5">${s}</text></g>`};
     if(now>=start&&now<end)o+=marker(now,'#FFFFFF',_t('Teraz ')+hhmm(now),2);
     if(sel!=null)o+=marker(sel,C.blue,sel>=end?'24:00':hhmm(sel),20);
     o+=`<rect class="hit" x="${left}" y="40" width="${wd}" height="${bottom-40}" fill="transparent"/></svg>`;el.innerHTML=scaleFonts(o);
     const svg=el.querySelector('svg'),hit=svg.querySelector('.hit');
+    // Fix the estimated text widths with real ones so cursor labels and badges stay inside the plot.
+    if(sel!=null){const sx=x(sel);svg.querySelectorAll('text.selLab').forEach(t=>{let w=0;try{w=t.getComputedTextLength()}catch(e){}if(w)t.setAttribute('x',selX(sx,w))})}
+    svg.querySelectorAll('g.mk').forEach(g=>{const t=g.querySelector('text'),r=g.querySelector('rect');let w=0;try{w=t.getComputedTextLength()+6}catch(e){}if(!w)return;const bx=Math.max(left,Math.min(right-w,+g.dataset.x-w/2));r.setAttribute('x',bx);r.setAttribute('width',w);t.setAttribute('x',bx+3)});
     const pick=e=>{const b=svg.getBoundingClientRect(),t=start+(e.clientX-b.left-left)/wd*(end-start);let bi=pts[0],bd=1e12;pts.forEach(i=>{const d=Math.abs(times[i]-t);if(d<bd){bd=d;bi=i}});return times[bi]};
     hit.onmousemove=e=>{const t=pick(e);if(t!==sel){sel=t;render()}};hit.onmouseleave=()=>{sel=el._pin??null;render()};hit.onclick=e=>{el._pin=el._pin===pick(e)?null:pick(e)}}
   render();el._render=render;return el}
