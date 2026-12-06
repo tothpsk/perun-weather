@@ -24,7 +24,7 @@ function shell(){
 }
 const lvN=l=>({red:3,orange:2,yellow:1}[l]||0);
 let mapInit=false;
-function go(v){S.view=v;if(v!=='alerts'){clearTimeout(ALT.timer);ALT.timer=null;ltStop()}if(P)OFF=P.off;document.querySelectorAll('.railBtn').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='settings'){renderFoot(v);$('viewTitle').textContent=_t('Nastavenia');$('viewSub').textContent='';Object.values(CUR).forEach(g=>g.charts.clear());renderSettings();return}if(!P||!P.h)return;
+function go(v){S.view=v;if(v!=='alerts'){clearTimeout(ALT.timer);ALT.timer=null;ltStop();frStop()}if(P)OFF=P.off;document.querySelectorAll('.railBtn').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='settings'){renderFoot(v);$('viewTitle').textContent=_t('Nastavenia');$('viewSub').textContent='';Object.values(CUR).forEach(g=>g.charts.clear());renderSettings();return}if(!P||!P.h)return;
   const n=NAVS.find(x=>x[0]===v);$('viewTitle').textContent=S.place.name+(v==='now'||!n?'':' · '+n[1]);$('viewSub').textContent=longDate(S.now)+' · '+hhmm(S.now);
   renderFoot(v);  Object.values(CUR).forEach(g=>g.charts.clear());const R={now:renderNow,forecast:renderForecastView,charts:renderCharts,maps:renderMaps,alerts:renderAlerts,air:renderAir,sky:renderSky,sea:renderSea,settings:renderSettings}[v];R()}
 // ---------- footer (AttributionFooter.kt, Android 1.6.0) ----------

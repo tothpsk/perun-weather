@@ -890,8 +890,23 @@ const EN={
 "V okruhu $1 km nebol za posledných $2 min zaznamenaný žiadny blesk.": "No lightning recorded within $1 km in the last $2 min.",
 "Pribudne neskôr": "Coming later",
 "Požiare": "Fires",
-"Blesky sa načítajú len okolo miesta (najviac 2000 km).": "Lightning is loaded only around the place (up to 2000 km).",
-"Blesky zaznamenávajú satelity (EUMETSAT MTG LI nad Európou a Afrikou, NOAA GOES GLM nad Amerikou) vrátane bleskov v oblakoch. Poloha je približná (niekoľko km) a údaje môžu meškať niekoľko minút až asi pol hodiny (Meteosat posiela blesky v dávkach); farby ukazujú vek každého blesku od jeho času: červená – posledných 15 min, žltá – 15 až 30 min, sivá – staršie ako 30 min. Nie je to včasné varovanie.": "Lightning is detected by satellites (EUMETSAT MTG LI over Europe and Africa, NOAA GOES GLM over the Americas), including flashes within clouds. Positions are approximate (a few km) and the data may be delayed by a few minutes, up to about half an hour (Meteosat sends strikes in batches); the colours show the age of each strike from its own time: red – the last 15 min, yellow – 15 to 30 min, grey – older than 30 min. It is not an early warning."
+"Blesky a požiare sa načítajú len okolo miesta (najviac 2000 km).": "Lightning and fires are loaded only around the place (up to 2000 km).",
+"Blesky zaznamenávajú satelity (EUMETSAT MTG LI nad Európou a Afrikou, NOAA GOES GLM nad Amerikou) vrátane bleskov v oblakoch. Poloha je približná (niekoľko km) a údaje môžu meškať niekoľko minút až asi pol hodiny (Meteosat posiela blesky v dávkach); farby ukazujú vek každého blesku od jeho času: červená – posledných 15 min, žltá – 15 až 30 min, sivá – staršie ako 30 min. Nie je to včasné varovanie.": "Lightning is detected by satellites (EUMETSAT MTG LI over Europe and Africa, NOAA GOES GLM over the Americas), including flashes within clouds. Positions are approximate (a few km) and the data may be delayed by a few minutes, up to about half an hour (Meteosat sends strikes in batches); the colours show the age of each strike from its own time: red – the last 15 min, yellow – 15 to 30 min, grey – older than 30 min. It is not an early warning.",
+"Požiar": "Fire",
+"požiar": "fire",
+"Požiar (satelitná detekcia), farba podľa veku": "Fire (satellite detection), colour by age",
+"do 6 h": "up to 6 h",
+"nad 24 h": "over 24 h",
+"Aktívny požiar zachytený satelitom – posledná detekcia $1": "Active fire seen by satellite – last detection $1",
+"$1 (najvyššia $2 MW)": "$1 (max $2 MW)",
+"Detekcie": "Detections",
+"Prvá": "First",
+"Posledná": "Last",
+"V okruhu $1 km nebol za zvolené obdobie ($2) zachytený žiadny požiar.": "No fire was detected within $1 km in the chosen period ($2).",
+"Detekcií je viac ako 5000; zobrazené sú najnovšie, staršie chýbajú.": "There are more than 5000 detections; the newest are shown, older ones are missing.",
+"Požiare sú aktívne ohniská zachytené satelitmi (VIIRS a MODIS z NASA FIRMS, Sentinel-3), ktoré zbiera Copernicus EFFIS/GWIS. Detekcie bližšie ako asi 3 km (pri MODIS 5 km) tvoria jeden požiar. Satelit vidí len pri prelete a cez oblačnosť nie, údaje meškajú asi 3 hodiny a detekcia môže byť aj pálenie, priemyselný zdroj tepla alebo omyl. Farby ukazujú vek detekcie: oranžová – posledných 6 h, jantárová – 6 až 24 h, sivá – staršie. Nie je to hlásenie požiaru ani včasné varovanie; pri požiari volaj 150 alebo 112.": "Fires are active hotspots detected by satellites (VIIRS and MODIS from NASA FIRMS, Sentinel-3), collected by Copernicus EFFIS/GWIS. Detections closer than about 3 km (5 km with MODIS) form one fire. A satellite only sees during its pass and not through clouds, data are about 3 hours behind and a detection can also be a burn-off, an industrial heat source or a false alarm. Colours show the age of a detection: orange – last 6 h, amber – 6 to 24 h, grey – older. This is not a fire report nor an early warning; call 112 for a fire.",
+"Skryť detekcie s nízkou istotou": "Hide low-confidence detections",
+"6–24 h": "6–24 h",
 };
 const MISSING=new Set();
 function _t(s){if(LANG!=='en'||s==null)return s;const m=String(s).match(/^(\s*)([\s\S]*?)(\s*)$/),v=EN[m[2]];if(v==null){if(m[2])MISSING.add(m[2]);return s}return m[1]+v+m[3]}
