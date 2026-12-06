@@ -87,7 +87,7 @@ async function loadDangerDay(lat,lon,date,force){const url=fwiUrl(lat,lon,date);
     return {values:parseFwi(e.html),t:e.t}}catch(x){return {values:null,t:null}}}
 const isoDay=t=>{const d=lt(t);return d.getUTCFullYear()+'-'+two(d.getUTCMonth()+1)+'-'+two(d.getUTCDate())};
 // The state of the place: its band (six days from today in the place's time), the opened day and a focus from Now.
-const FD={key:'',band:null,failed:false,loading:false,day:null,focus:false,force:false};
+const FD={key:'',band:null,failed:false,loading:false,day:null,focus:false,force:false,want:null};
 /** Loads the band when the place or the day changed (or after the refresh button); re-renders Now or Alerts after. */
 function fdEnsure(){if(!P||!P.h)return;const today=dayStart(S.now),key=P.lat.toFixed(2)+','+P.lon.toFixed(2)+'|'+isoDay(today+43200);
   if(FD.key===key&&!FD.force)return;if(FD.key.split('|')[0]!==key.split('|')[0])FD.day=null;
@@ -114,7 +114,8 @@ function fireSection(){fdEnsure();const b=FD.band;
   const head=`<div class="cardHead" style="margin-left:0"><span>${_t('Požiarne nebezpečenstvo – model')}</span><span class="grow"></span><button class="iinfo" data-help="fireInfo" data-tip="${_t('Stručný popis')}" aria-label="${_t('Stručný popis')}">${INFO_SVG}</button></div>`;
   let body='';
   if(!b||FD.failed){if(FD.failed||(!FD.loading&&b))body=`<div class="mutedSmall fdFail">${_t('Požiarne nebezpečenstvo sa nepodarilo načítať.')}</div>`}
-  else{if(FD.day==='today')FD.day=b.today;if(FD.day!=null&&!b.days.some(d=>d.start===FD.day&&d.values))FD.day=null;
+  else{if(FD.want&&b.key===FD.key){const w=b.days.find(d=>d.values&&isoDay(d.start+43200)===FD.want);FD.day=w?w.start:null;FD.want=null}
+    if(FD.day==='today')FD.day=b.today;if(FD.day!=null&&!b.days.some(d=>d.start===FD.day&&d.values))FD.day=null;
     const from=b.days[0].start,to=b.days[b.days.length-1].end,total=to-from,fr=t=>Math.max(0,Math.min(1,(t-from)/total))*100,now=Date.now()/1000,gut=28;
     const top=b.days.map(d=>d.cls).filter(Boolean).reduce((m,c)=>!m||FD_CLASSES.indexOf(c)>FD_CLASSES.indexOf(m)?c:m,null);
     const caps=b.days.map(d=>{if(!d.cls)return '';const c=d.cls,o=fdOutline(c,FD_TRACK),sel=FD.day===d.start,dim=FD.day!=null&&!sel;
@@ -155,6 +156,9 @@ function bindFire(){const c=$('fdCard');if(!c)return;
   if(FD.focus){if(FD.band||FD.failed)FD.focus=false;setTimeout(()=>c.scrollIntoView({block:'center',behavior:'smooth'}),60)}}
 /** From the Now tile: Alerts with the panel in view and today open (once the band is there). */
 function openFireFocus(){FD.focus=true;FD.day='today';openAlertsOn(0)}
+/** From a fire danger notification ("danger:YYYY-MM-DD"): Alerts with the panel in view and that day open; a day no longer
+ *  in the band opens nothing (AlertsNavigation.kt DangerFocus). */
+function openDangerFocus(date){FD.focus=true;FD.want=/^\d{4}-\d\d-\d\d$/.test(date||'')?date:null;FD.day=null;openAlertsOn(0)}
 
 HELP.fire=()=>[_t('Riziko požiaru'),htext(_t('Dnešný index FWI a trieda požiarneho nebezpečenstva z modelovej predpovede EFFIS (ECMWF). Nie je to oficiálna výstraha. Kliknutie otvorí predpoveď na 6 dní vo Výstrahách.'))+FD_CLASSES.map(c=>hrow(c.color,capFirst(c.label),'FWI '+(c.from===-Infinity?'< '+indexFmt(FWI_INDEX[0],11.2):'≥ '+indexFmt(FWI_INDEX[0],c.from)))).join('')];
 HELP.fireInfo=()=>[_t('Požiarne nebezpečenstvo (EFFIS)'),fireDangerInfo()];

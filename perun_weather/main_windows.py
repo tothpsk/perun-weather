@@ -15,7 +15,7 @@ from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
-from . import autostart, cap, notify, places, qt_scheme, rules
+from . import autostart, cap, nearby, notify, places, qt_scheme, rules
 from . import api
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
 from . import __version__
@@ -226,7 +226,7 @@ class App(QObject):
         self.last_check = time.time()
         show, gone = [], []
         for work in (lambda: notify.check_places(self.settings, payload, lang), lambda: rules.check(self.settings, payload, lang),
-                     lambda: (rules.due_summaries(self.settings, lang), [])):
+                     lambda: (rules.due_summaries(self.settings, lang), []), lambda: nearby.check(self.settings, lang)):
             try:
                 s, g = work()
                 show += s
@@ -262,6 +262,19 @@ class App(QObject):
         n = notify.settings_of(self.settings.notifications)
         if not n["enabled"]:
             return
+        if nearby.has_rules(self.settings):
+            # Nearby events at most every 15 minutes per place, whatever the refresh interval (nearby.py).
+            lang = "en" if self.settings.lang == "en" else "sk"
+
+            def near():
+                try:
+                    s, _g = nearby.check(self.settings, lang)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"[Perun Weather] nearby: {exc}")
+                    return
+                if s:
+                    self.notifications_ready.emit(s, [])
+            threading.Thread(target=near, daemon=True).start()
         if self.settings.refresh_minutes <= 0 and time.time() - getattr(self, "last_check", 0) >= 30 * 60:
             self.refresh()
         elif n["daily"] or n["tomorrow"]:
@@ -398,8 +411,11 @@ class App(QObject):
         if tray is None:
             return
         for m in show:
+            # A tray balloon cannot be updated in place: the silent updates of a storm or a fire are not shown again.
+            if m.get("silent"):
+                continue
             pix = QPixmap()
-            pix.loadFromData(QByteArray(notify.hazard_svg(m["hazard"], m["level"], 96)), "SVG")
+            pix.loadFromData(QByteArray(notify.message_svg(m, 96)), "SVG")
             icon = QIcon(pix) if not pix.isNull() else QSystemTrayIcon.MessageIcon.Information
             self.last_notified_place = m.get("place", "")
             self.last_notified_view = m.get("view", "")
@@ -413,8 +429,7 @@ class App(QObject):
             if key and notify.place_key(loc) == key and i != self.settings.selected:
                 self.handle_action({"action": "select", "index": i})
                 break
-        view = getattr(self, "last_notified_view", "")
-        self.call_js("go('" + view + "')" if view in ("forecast", "air", "now") else "AL.sel=null;openAlertsOn(0)")
+        self.call_js("openNotified(" + json.dumps(getattr(self, "last_notified_view", "")) + ")")
 
     def start(self):
         if not (autostart.started_in_background() and self.settings.background):
