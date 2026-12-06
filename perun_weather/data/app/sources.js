@@ -32,12 +32,23 @@ function checkModel(pl,id,ens,done){if(availOf(pl,id)==='available'||availOf(pl,
   m[id]={status:'checking',time:Date.now()};done();probeModel(pl,id,ens).then(st=>{m[id]={status:st,time:Date.now()};done()})}
 
 // ---------- editor ----------
-function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;const saved=placeSources(k);const ed={...saved,section:null,note:null};
+// Save keeps the editor open (Android 1.5.1); closing it (a click outside, Escape or Close) with changes that are not
+// saved asks first, with Close without saving.
+function askUnsaved(valid){return new Promise(res=>{let d=document.getElementById('askDlg');
+  if(!d){d=document.createElement('dialog');d.id='askDlg';d.className='help ask';document.body.appendChild(d)}
+  d.innerHTML=`<h3>${esc(_t('Neuložené zmeny'))}</h3><p>${esc(_t('Zmeny zdrojov tejto lokality ešte nie sú uložené.'))}</p><div class="askBtns"><button class="pill" data-a="discard">${esc(_t('Zavrieť bez uloženia'))}</button><button class="pill on" data-a="save"${valid?'':' disabled'}>${esc(_t('Uložiť a zavrieť'))}</button></div>`;
+  let done=false;const close=v=>{if(done)return;done=true;if(d.open)d.close();res(v)};
+  d.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>close(b.dataset.a));d.oncancel=e=>{e.preventDefault();close(null)};
+  d.onclick=e=>{if(e.target===d)close(null)};d.showModal();(d.querySelector('[data-a="save"]:not([disabled])')||d.querySelector('[data-a="discard"]')).focus()})}
+function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;const saved=placeSources(k);const ed={...saved,section:null,note:null,savedNote:false};
+  // What was saved last in this editor, to tell whether the choices differ from it.
+  let baseline={...saved};const choices=()=>({weatherModel:ed.weatherModel,ensembleModel:ed.ensembleModel,alertSource:alertValue(alertSet(ed.alertSource)),nowcastSource:ed.nowcastSource});
+  const dirty=()=>{const c=choices();return c.weatherModel!==baseline.weatherModel||c.ensembleModel!==baseline.ensembleModel||c.alertSource!==alertValue(alertSet(baseline.alertSource))||c.nowcastSource!==baseline.nowcastSource};
   const dlg=$('help');
   const sw=(kind)=>kind==='w'?ed.weatherModel:ed.ensembleModel;
   const watch=(kind)=>{const id=sw(kind),st=availOf(pl,id);if(st==='nodata'||st==='failed'){ed.note=(st==='nodata'?_t('%1 nemá údaje pre túto lokalitu. Ponechaný je pôvodný výber.'):_t('%1 sa nepodarilo overiť (sieť). Ponechaný je pôvodný výber.')).replace('%1',kind==='w'?wLabel(id):eLabel(id));
-    if(kind==='w')ed.weatherModel=saved.weatherModel;else ed.ensembleModel=saved.ensembleModel}};
-  const render=()=>{if(!dlg.open)return;watch('w');watch('e');const ws=availOf(pl,ed.weatherModel),es=availOf(pl,ed.ensembleModel),valid=ws==='available'&&es==='available';
+    if(kind==='w')ed.weatherModel=baseline.weatherModel;else ed.ensembleModel=baseline.ensembleModel}};
+  const render=()=>{if(!dlg.open)return;watch('w');watch('e');const ws=availOf(pl,ed.weatherModel),es=availOf(pl,ed.ensembleModel),valid=ws==='available'&&es==='available',changed=dirty();if(changed)ed.savedNote=false;
     const spin='';
     const hub=(id,title,val,busy)=>`<button class="hubRow" data-sec="${id}"><span><b>${title}</b><small>${esc(val)}</small></span>${busy?spin:''}<i>›</i></button>`;
     const radio=(attr,v,label,on,busy)=>`<label class="srow"><input type="radio" name="${attr}" data-${attr}="${v}"${on?' checked':''}><span>${esc(label)}</span>${busy?spin:''}</label>`;
@@ -45,7 +56,7 @@ function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;cons
     if(!ed.section){title=_t('Zdroje · ')+pl.name;
       body=`<div class="srcHub">${hub('w',_t('Predpovedný model'),wLabel(ed.weatherModel),ws==='checking')}${hub('e',_t('Ensemble model'),eLabel(ed.ensembleModel)+(ed.ensembleModel==='auto'?' · '+eLabel(resolveEnsemble(ed.weatherModel,'auto')):''),es==='checking')}
         ${hub('n',_t('Nowcast zrážok'),(SRC_NOWCAST.find(c=>c[0]===ed.nowcastSource)||['',''])[1],false)}${hub('a',_t('Výstrahy'),ids.length?ids.map(srcShort).join(', '):_t('Žiadny zdroj'),false)}</div>
-        ${ed.note?`<div class="srcNote">${esc(ed.note)}</div>`:''}`}
+        ${ed.note?`<div class="srcNote">${esc(ed.note)}</div>`:''}${ed.savedNote?`<div class="srcNote" style="color:${C.blue}">${esc(_t('Uložené'))}</div>`:''}`}
     else if(ed.section==='w'){title=_t('Predpovedný model');body=`<div class="srcList">${CAT_W.map(([v,l])=>radio('wm',v,l,ed.weatherModel===v,ed.weatherModel===v&&ws==='checking')).join('')}</div>`}
     else if(ed.section==='e'){title=_t('Ensemble model');body=`<div class="srcList">${CAT_E.map(([v,l])=>radio('em',v,l,ed.ensembleModel===v,ed.ensembleModel===v&&es==='checking')).join('')}</div>`}
     else if(ed.section==='n'){title=_t('Nowcast zrážok');body=`<div class="srcList">${SRC_NOWCAST.map(([v,l])=>radio('nm',v,l,ed.nowcastSource===v,false)).join('')}</div>`}
@@ -53,7 +64,7 @@ function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;cons
       <div class="mutedSmall">${_t('V Európe svetové zdroje opakujú výstrahy MeteoAlarmu. Tá istá výstraha z viacerých zdrojov sa zobrazí raz, so všetkými zdrojmi.')}</div>`;
       Object.entries(SRC_ALERT_INFO).forEach(([v,t])=>HELP['src_'+v]=[SRC_ALERTS.find(a=>a[0]===v)[1],htext(t)])}
     $('helpTitle').innerHTML=(ed.section?`<button class="iconBtn" id="srcBack" aria-label="${_t('Späť')}">${nav('Back',20,C.blue)}</button>`:'')+esc(title);
-    $('helpBody').innerHTML=body+`<div class="aboutBtns srcBtns"><button class="pill" id="srcCancel">${_t('Zrušiť')}</button><button class="pill on" id="srcSave"${valid?'':' disabled'}>${_t('Uložiť')}</button></div>`;
+    $('helpBody').innerHTML=body+`<div class="aboutBtns srcBtns"><button class="pill" id="srcCancel">${_t('Zavrieť')}</button><button class="pill on" id="srcSave"${valid&&changed?'':' disabled'}>${_t('Uložiť')}</button></div>`;
     const q=(s,f)=>$('helpBody').querySelectorAll(s).forEach(f);
     if($('srcBack'))$('srcBack').onclick=()=>{ed.section=null;render()};
     q('[data-sec]',b=>b.onclick=()=>{ed.section=b.dataset.sec;render()});
@@ -61,9 +72,15 @@ function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;cons
     q('[data-em]',r=>r.onchange=()=>{ed.note=null;ed.ensembleModel=r.dataset.em;ed.section=null;render();checkModel(pl,ed.ensembleModel,true,render)});
     q('[data-nm]',r=>r.onchange=()=>{ed.nowcastSource=r.dataset.nm;ed.section=null;render()});
     q('[data-am]',c=>c.onchange=()=>{const s=new Set(alertSet(ed.alertSource));c.checked?s.add(c.dataset.am):s.delete(c.dataset.am);ed.alertSource=alertValue([...s]);render()});
-    $('srcCancel').onclick=()=>dlg.close();
-    $('srcSave').onclick=()=>{const v={version:1,weatherModel:ed.weatherModel,ensembleModel:ed.ensembleModel,alertSource:alertValue(alertSet(ed.alertSource)),nowcastSource:ed.nowcastSource};
-      dlg.close();const all=[...(APP.state.sources||[])];all[k]=v;APP.state.sources=all;if(k===APP.state.selected&&P){P.ensM=undefined;P.ens=null}
-      native('sources',{index:k,value:JSON.stringify(v)});updateFoot()}};
+    $('srcCancel').onclick=guard;
+    $('srcSave').onclick=()=>{save();render()}};
+  const isValid=()=>availOf(pl,ed.weatherModel)==='available'&&availOf(pl,ed.ensembleModel)==='available';
+  function save(){const v={version:1,...choices()};baseline={...v};ed.savedNote=true;
+    const all=[...(APP.state.sources||[])];all[k]=v;APP.state.sources=all;if(k===APP.state.selected&&P){P.ensM=undefined;P.ens=null}
+    native('sources',{index:k,value:JSON.stringify(v)});updateFoot()}
+  // Close, a click outside and Escape: with unsaved changes ask first.
+  async function guard(){if(!$('srcSave')||!dirty())return dlg.close();const a=await askUnsaved(isValid());
+    if(a==='save'&&isValid()){save();dlg.close()}else if(a==='discard')dlg.close()}
+  dlg._guard=guard;
   dlg.classList.remove('wide');dlg.showModal();render();
   checkModel(pl,saved.weatherModel,false,render);checkModel(pl,saved.ensembleModel,true,render)}

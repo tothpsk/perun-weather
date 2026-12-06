@@ -42,7 +42,10 @@ h1{margin:0;font-size:26px;font-weight:500}
 h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .note{font-size:12px;color:#FFB74D;border:1px solid #ffb74d66;border-radius:999px;padding:4px 10px;white-space:nowrap}
 .view{display:flex;flex-direction:column;gap:14px;min-width:0}
-.foot{margin-top:auto;padding-top:8px;color:var(--dim);font-size:12px}
+/* The footer stays in view: at the end of short pages, pinned to the window bottom while a long page scrolls. */
+.foot{margin-top:auto;padding:6px 0 12px;margin-bottom:-12px;position:sticky;bottom:-12px;background:var(--bg);color:var(--muted);font-size:12px;line-height:17px;text-align:center;z-index:2}
+.footLine{display:flex;justify-content:center;align-items:center;white-space:nowrap}.foot .fi{color:var(--muted);font-weight:600;padding:0;text-decoration:none}.foot .fi:hover{color:var(--text);text-decoration:underline}.foot .fs{white-space:pre}
+.foot[hidden]{display:none}
 .foot2{color:var(--dim);font-size:12.5px}
 .empty{padding:40px;text-align:center;color:var(--muted);background:var(--panel);border:1px solid var(--edge);border-radius:16px}
 .empty.small{padding:14px}
@@ -152,7 +155,7 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .fcBody{display:flex;align-items:center;gap:12px}
 .fcText{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .fv{font-size:15px;color:var(--muted);white-space:nowrap;height:30px;line-height:30px;display:flex;align-items:baseline;gap:2px}.fv b{font-size:23px;font-weight:700}
-.fv .dew{color:var(--muted);font-size:11px;margin-left:6px}
+.fv .dew{display:inline-flex;align-items:center;gap:3px;margin-left:auto;align-self:center;white-space:pre}.fv .dew svg{flex:none}
 .fscale{height:8px;border-radius:4px;background:var(--edge);position:relative;overflow:hidden}
 .fscale i{position:absolute;top:0;bottom:0;border-radius:4px}
 .fscale i.sq{border-radius:4px 0 0 4px}
@@ -216,7 +219,6 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .adetail{border:1px solid;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .adHead{display:flex;align-items:center;gap:8px;cursor:pointer}.adHead b{flex:1;font-size:17px}
 .lvPill{border:1px solid;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
-.adX{width:32px;height:32px;border-radius:50%;color:var(--muted);font-size:13px}.adX:hover{background:#ffffff14}
 .asec{display:flex;flex-direction:column;gap:3px;font-size:14px}
 .asecL{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 .aprog{position:relative;height:6px;border-radius:3px;margin:3px 0}.aprog i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
