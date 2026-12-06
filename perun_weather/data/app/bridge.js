@@ -10,7 +10,7 @@ function native(a,p={}){const b=window.qtBridge;
   if(b){switch(a){case'refresh':return b.refresh();case'select':return b.select(Number(p.index));case'delete':return b.delete(Number(p.index));
     case'reorder':return b.reorder(typeof p.order==='string'?p.order:JSON.stringify(p.order||[]));case'add':return b.add(String(p.query||''));
     case'add_confirm':return b.add_confirm(typeof p.location==='string'?p.location:JSON.stringify(p.location||{}));
-    case'setting':return b.setting(String(p.key||''),String(p.value??''));case'open_url':return b.open_url(String(p.url||''));case'sources':return b.sources(Number(p.index),String(p.value||'{}'));case'backup_export':return b.backup_export();case'backup_open':return b.backup_open();case'backup_apply':return b.backup_apply(String(p.mode||''));case'notify_test':return b.notify_test();default:return console.warn('Unknown native action:',a)}}
+    case'setting':return b.setting(String(p.key||''),String(p.value??''));case'open_url':return b.open_url(String(p.url||''));case'sources':return b.sources(Number(p.index),String(p.value||'{}'));case'backup_export':return b.backup_export();case'backup_open':return b.backup_open();case'backup_apply':return b.backup_apply(String(p.mode||''));case'notify_test':return b.notify_test();case'quake_place':return b.quake_place?b.quake_place(String(p.q||'{}')):setQuakePlace(null);default:return console.warn('Unknown native action:',a)}}
   const q=new URLSearchParams(p).toString();window.location.href='perunweather://'+a+(q?'?'+q:'')}
 const setSetting=(k,v)=>native('setting',{key:k,value:String(v)});
 
@@ -261,6 +261,7 @@ function setPages(){const s=APP.state,uiS=s.ui||{};
   ['units',_t('Jednotky a kvalita ovzdušia'),'SetUnits',`${uT()} · ${uW()} · ${uP()} · ${_t('AQI detailu: ')}${s.aqi_scale==='us'?'US AQI':'EU AQI'}`],
   ['tiles',_t('Dlaždice'),'SetOverview',tilesOn+_t(' z ')+tileDefaults().length+_t(' zapnutých')],
   ['forecast',_t('Grafy a predpoveď'),'SetForecast',_t('Percentily obálky ')+`P${envLo()}–P${envHi()} · `+_t('písmo ')+({s:_t('normálne'),m:_t('väčšie'),l:_t('najväčšie')})[(s.ui||{}).chartFont||'m']],
+  ['events',_t('Udalosti v okolí'),'SetQuake',nbSummary()],
   ['sources',_t('Zdroje údajov'),'Map',_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))+' · '+_t('more ')+(s.marine_enabled?_t('zap.'):_t('vyp.'))],
   ['backup',_t('Záloha a obnova'),'SetBackup',_t('Exportovať alebo obnoviť konfiguráciu')],
   ['about',_t('O aplikácii'),'SetAbout',_t('Verzia, autor, licencia a zdroje údajov')]]}
@@ -293,6 +294,9 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head='';
       setInfo('setChartFont',_t('Písmo v grafoch'),_t('Veľkosť popisov, hodnôt a kurzora vo všetkých grafoch aplikácie.')))}</div><div class="card scard"><div class="scTitle"><h3>${_t('Ensemble obálka')}</h3></div>${sgroup(_t('Percentily ensemble obálky'),`<div class="pctRow"><label class="fld"><span>${_t('Dolný percentil')}</span><input id="envLo" inputmode="numeric" maxlength="3" value="${envLo()}"></label><label class="fld"><span>${_t('Horný percentil')}</span><input id="envHi" inputmode="numeric" maxlength="3" value="${envHi()}"></label></div>
     <div class="err" id="envErr" hidden>${_t('Zadaj dve čísla od 0 do 100 v rastúcom poradí.')}</div><div class="aboutBtns"><button class="pill" id="envSave">${_t('Uložiť percentily')}</button><button class="pill" id="envReset">${_t('Obnoviť P10–P90')}</button></div>
     <div class="mutedSmall">${_t('Uložené pásmo: ')}P${envLo()}–P${envHi()}</div>`,setInfo('setEnv',_t('Percentily ensemble obálky'),_t('Rozsah 0–100. Dolný percentil musí byť menší než horný. P10–P90 je pásmo medzi 10. a 90. percentilom členov ensemble; minimum a maximum budú P0–P100. Obálku zapneš na obrazovke Grafy.')))}</div>`;
+  // Settings > Nearby events (AppSettingsScreen.kt NearbyEventsSettings): the area of all event types, then earthquakes.
+  if(id==='events'){const e=nbSettings();return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Udalosti v okolí')}</h3></div>${sgroup(_t('Oblasť'),chips('evr',NB_RADII.map(r=>[r,r+' km']),e.radiusKm))}</div>
+    <div class="card scard"><div class="scTitle"><h3>${_t('Zemetrasenia')}</h3></div>${sgroup(_t('Najmenšia magnitúda'),chips('evm',NB_MAGS.map(m=>[m,magText(m)]),e.minMagnitude))}${sgroup(_t('Obdobie'),chips('evd',NB_DAYS.map(d=>[d,nbPeriod(d)]),e.days))}</div>`}
   if(id==='sources')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Zdroje údajov')}</h3></div>
     ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}
     ${sw('marine_enabled',_t('Morské údaje'),_t('Teplota mora, hladina a vlny z Open-Meteo Marine pre pobrežné lokality do 30 km. Modelové hodnoty, nie merania; nie sú určené na navigáciu.'))}</div>`;
@@ -313,6 +317,9 @@ function hookSettings(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(
   ['unit_temp','unit_wind','unit_pressure','unit_precip'].forEach(k=>q(`[data-${k}]`,b=>b.onclick=()=>{s[k]=b.getAttribute('data-'+k);applyUnits();if(APP.payload)loadPayload(APP.payload);renderPlaces();setSetting(k,s[k]);renderSettings()}));
   q('[data-aqs]',b=>b.onclick=()=>{s.aqi_scale=b.dataset.aqs;setSetting('aqi_scale',s.aqi_scale);renderSettings()});
   q('[data-cfs]',b=>b.onclick=()=>{APP.state.ui={...(APP.state.ui||{}),chartFont:b.dataset.cfs};saveUi();renderSettings()});
+  q('[data-evr]',b=>b.onclick=()=>{nbWrite({radius_km:+b.dataset.evr});renderSettings()});
+  q('[data-evm]',b=>b.onclick=()=>{nbWrite({min_magnitude:+b.dataset.evm});renderSettings()});
+  q('[data-evd]',b=>b.onclick=()=>{nbWrite({days:+b.dataset.evd});renderSettings()});
   q('[data-gas]',b=>b.onclick=()=>{s.gas_unit=b.dataset.gas;setSetting('gas_unit',s.gas_unit);renderSettings()});
   q('[data-ton]',c=>c.onchange=()=>{const k=c.dataset.ton,m=k.startsWith('marine:');
     if(m){const cur=TILE_M.map(t=>t[0]).filter(x=>tileOn('marine:'+x));const x=k.slice(7);setUi('marineTiles',c.checked?[...new Set([...cur,x])]:cur.filter(y=>y!==x))}

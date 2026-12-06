@@ -138,6 +138,10 @@ class Bridge(QObject):
     def sources(self, index, value):
         self.app.handle_action({"action": "sources", "index": index, "value": value})
 
+    @Slot(str)
+    def quake_place(self, query_json):
+        self.app.handle_action({"action": "quake_place", "q": query_json})
+
     @Slot()
     def notify_test(self):
         self.app.handle_action({"action": "notify_test"})
@@ -410,7 +414,7 @@ class App(QObject):
                 self.handle_action({"action": "select", "index": i})
                 break
         view = getattr(self, "last_notified_view", "")
-        self.call_js("go('" + view + "')" if view in ("forecast", "air", "now") else "AL.sel=null;go('alerts')")
+        self.call_js("go('" + view + "')" if view in ("forecast", "air", "now") else "AL.sel=null;openAlertsOn(0)")
 
     def start(self):
         if not (autostart.started_in_background() and self.settings.background):
@@ -515,6 +519,10 @@ class App(QObject):
                 return
             if action == "backup_apply":
                 self.backup_apply(message.get("mode") == "replace")
+                return
+
+            if action == "quake_place":
+                threading.Thread(target=self._quake_place_worker, args=(message.get("q", "{}"),), daemon=True).start()
                 return
 
             if action == "open_url":
@@ -721,6 +729,21 @@ class App(QObject):
 
         except Exception as exc:
             print(f"Error handling action {message}: {exc}")
+
+    def _quake_place_worker(self, query):
+        """Place name of an earthquake for the Nearby events list (QuakePlaces.kt): Nominatim through api.quake_place
+        (the app's User-Agent, at most one request per second); the UI caches the answer."""
+        try:
+            q = json.loads(query)
+            lat, lon, lang, key = float(q["lat"]), float(q["lon"]), str(q.get("lang") or "sk"), str(q.get("key") or "")
+        except (KeyError, TypeError, ValueError):
+            return
+        try:
+            result = {"key": key, "lang": lang, "ok": True, "place": api.quake_place(lat, lon, lang)}
+        except Exception as exc:
+            print(f"Earthquake place failed: {exc}")
+            result = {"key": key, "lang": lang, "ok": False, "place": None}
+        self.places_ready.emit("setQuakePlace(" + json.dumps(result, ensure_ascii=False) + ")")
 
     def _search_worker(self, query):
         try:
