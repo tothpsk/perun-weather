@@ -154,7 +154,7 @@ function bindFire(){const c=$('fdCard');if(!c)return;
     atl.onmouseleave=()=>{cur.hidden=true}}
   if(FD.focus){if(FD.band||FD.failed)FD.focus=false;setTimeout(()=>c.scrollIntoView({block:'center',behavior:'smooth'}),60)}}
 /** From the Now tile: Alerts with the panel in view and today open (once the band is there). */
-function openFireFocus(){FD.focus=true;FD.day='today';go('alerts')}
+function openFireFocus(){FD.focus=true;FD.day='today';openAlertsOn(0)}
 
 HELP.fire=()=>[_t('Riziko požiaru'),htext(_t('Dnešný index FWI a trieda požiarneho nebezpečenstva z modelovej predpovede EFFIS (ECMWF). Nie je to oficiálna výstraha. Kliknutie otvorí predpoveď na 6 dní vo Výstrahách.'))+FD_CLASSES.map(c=>hrow(c.color,capFirst(c.label),'FWI '+(c.from===-Infinity?'< '+indexFmt(FWI_INDEX[0],11.2):'≥ '+indexFmt(FWI_INDEX[0],c.from)))).join('')];
 HELP.fireInfo=()=>[_t('Požiarne nebezpečenstvo (EFFIS)'),fireDangerInfo()];

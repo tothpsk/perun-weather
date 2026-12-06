@@ -82,7 +82,15 @@ const rangeTxt=(a,day)=>(day?wdS(a.start)+' ':'')+dmy(a.start)+' '+hhmm(a.start)
 function alertRange(items,now){const today=dayStart(now);let lo=dayStart(Math.min(now,...items.map(a=>a.start))),hi=dayStart(Math.max(now+6*3600,...items.map(a=>a.end)));
   if(lo<today-86400)lo=today-86400;if(hi<lo)hi=lo;if(hi>lo+4*86400)hi=lo+4*86400;return [lo,hi+86400]}
 const AL={sel:null};
-function renderAlerts(){const now=S.now,set=alertSet(curSources().alertSource),info=P.alertInfo,al=sortAlerts(P.alerts||[],now);
+// The two tabs of the Alerts screen (AlertsScreen.kt PerunSegments, equal width): Alerts and Nearby events with the
+// number of events in the radius. The remembered tab and its rules are in nearby.js (alShown, openAlertsOn, alertsRail).
+function renderAlerts(){const tab=alShown();if(tab===1)renderNearby();else renderWarningsTab();renderFoot('alerts');
+  const n=nbCount();$('content').insertAdjacentHTML('afterbegin',`<div class="seg alTabs" role="tablist">${[_t('Výstrahy'),_t('Udalosti v okolí')+(n>0?' · '+n:'')].map((l,i)=>
+    `<button role="tab" aria-selected="${i===tab}" class="${i===tab?'on':''}" data-altab="${i}">${esc(l)}</button>`).join('')}</div>`);
+  document.querySelectorAll('[data-altab]').forEach(b=>b.onclick=()=>{if(+b.dataset.altab!==alShown())alertsTab(+b.dataset.altab)});
+  // The count of the second tab needs the earthquakes, also while the Alerts tab shows.
+  if(tab===0)nbEnsure()}
+function renderWarningsTab(){const now=S.now,set=alertSet(curSources().alertSource),info=P.alertInfo,al=sortAlerts(P.alerts||[],now);
   const warn=s=>`<div class="awarn">${s}</div>`;let head='';
   // The EFFIS fire danger, under the alerts and also without them (FireDangerSection): not an official warning.
   const fire=`<div class="alertsGrid"><div class="alCol">${fireSection()}</div></div>`;

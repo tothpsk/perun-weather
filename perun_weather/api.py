@@ -1,5 +1,7 @@
 from __future__ import annotations
 import json
+import threading
+import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -135,9 +137,46 @@ def geocode(query: str) -> list[dict]:
 
 REVERSE_GEOCODE = "https://nominatim.openstreetmap.org/reverse"
 
+# Nominatim usage policy: at most one request per second for the whole app, with the app's User-Agent
+# (QuakePlaces.kt NominatimGate). The search of a place and the names of earthquakes share the gate.
+_NOMINATIM_LOCK = threading.Lock()
+_nominatim_last = 0.0
+
+
+def _nominatim_wait() -> None:
+    global _nominatim_last
+    with _NOMINATIM_LOCK:
+        wait = _nominatim_last + 1.1 - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        _nominatim_last = time.monotonic()
+
+
+def quake_place(lat: float, lon: float, language: str) -> dict | None:
+    """Place of an earthquake (QuakePlaces.kt parsePlace): locality (empty when there is none), region from the state
+    down to the county and country, in the app language; None when Nominatim has no place (open sea). Raises on a
+    network or server error, so the caller does not cache it."""
+    _nominatim_wait()
+    data = request(REVERSE_GEOCODE, {"lat": f"{lat:.4f}", "lon": f"{lon:.4f}", "format": "jsonv2", "zoom": 10,
+                                     "addressdetails": 1, "accept-language": "en" if language == "en" else "sk"})
+    if data.get("error"):
+        return None
+    a = data.get("address") or {}
+    if not isinstance(a, dict):
+        return None
+    text = lambda k: str(a.get(k) or "").strip()
+    name = next((text(k) for k in ("city", "town", "village", "municipality", "hamlet") if text(k)), "")
+    region = next((text(k) for k in ("state", "state_district", "county", "region") if text(k)), "")
+    country = text("country")
+    if not (name or region or country):
+        return None
+    return {"name": name, "region": region, "country": country}
+
+
 def reverse_geocode(lat: float, lon: float) -> dict | None:
     """Return location metadata for coordinates, or None if lookup fails."""
     try:
+        _nominatim_wait()
         data = request(REVERSE_GEOCODE, {
             "lat": lat,
             "lon": lon,

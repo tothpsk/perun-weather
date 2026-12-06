@@ -105,7 +105,7 @@ class App(Adw.Application):
                 self.redraw_from_cache()
                 self.refresh()
                 break
-        self.call_js("go('" + view + "')" if view in ("forecast", "air", "now") else "AL.sel=null;go('alerts')")
+        self.call_js("go('" + view + "')" if view in ("forecast", "air", "now") else "AL.sel=null;openAlertsOn(0)")
 
     def _check_notifications(self, payload):
         """Announce new warnings (notify.py) and custom rules (rules.py) from the refresh thread; the notifications
@@ -425,6 +425,10 @@ class App(Adw.Application):
                 self.open_external(message.get("url", ""))
                 return
 
+            if action == "quake_place":
+                threading.Thread(target=self._quake_place_worker, args=(message.get("q", "{}"),), daemon=True).start()
+                return
+
             if action == "sources":
                 index = int(message.get("index", -1))
                 if 0 <= index < len(self.settings.locations):
@@ -608,6 +612,21 @@ class App(Adw.Application):
 
         except Exception as exc:
             print(f"Error handling message {message}: {exc}")
+
+    def _quake_place_worker(self, query):
+        """Place name of an earthquake for the Nearby events list (QuakePlaces.kt): Nominatim through api.quake_place
+        (the app's User-Agent, at most one request per second); the UI caches the answer."""
+        try:
+            q = json.loads(query)
+            lat, lon, lang, key = float(q["lat"]), float(q["lon"]), str(q.get("lang") or "sk"), str(q.get("key") or "")
+        except (KeyError, TypeError, ValueError):
+            return
+        try:
+            result = {"key": key, "lang": lang, "ok": True, "place": api.quake_place(lat, lon, lang)}
+        except Exception as exc:
+            print(f"Earthquake place failed: {exc}")
+            result = {"key": key, "lang": lang, "ok": False, "place": None}
+        GLib.idle_add(self.call_js, "setQuakePlace(" + json.dumps(result, ensure_ascii=False) + ")")
 
     def _search_worker(self, query):
         try:

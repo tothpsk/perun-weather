@@ -403,3 +403,56 @@ select option,select optgroup{background:#202833;color:var(--text)}
 .fdIx{display:flex;align-items:flex-start;gap:10px}.fdIx b{font-size:14px;font-weight:600}.fdIx .mutedSmall{font-size:12px;line-height:15px;margin-top:1px}
 .fdPill{flex:none;min-width:56px;box-sizing:border-box;height:24px;padding:0 10px;border:1px solid;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;white-space:nowrap}
 .fdInfoRow{font-size:14px;margin:2px 0}
+/* ---------- Alerts tabs and Nearby events (Android 1.6.0 AlertsScreen.kt, AlertEvents.kt, events_map.html) ---------- */
+.seg.alTabs{display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:640px;margin:0 auto 14px;box-sizing:border-box}
+.seg.alTabs button{width:100%;text-align:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nbFailed{color:var(--text);font-size:16px;font-weight:600;margin:0 0 12px}
+.nbMapCard{padding:0;overflow:hidden;border-color:var(--edge);border-radius:15px}
+.nbMapBox{position:relative;height:clamp(420px,calc(100vh - 230px),680px)}
+.nbMap{position:absolute!important;inset:0;background:#1A1D24;border-radius:15px;overflow:hidden}
+.nbMap.leaflet-container{font:12px system-ui,sans-serif;background:#1A1D24}
+/* The tiles overlap by 1 px (nbTileClass); Leaflet's own seam fix, plus-lighter blending, would brighten the overlap into light lines. */
+.nbMap.leaflet-container img.leaflet-tile{mix-blend-mode:normal}
+.nbBubble{width:40px;height:40px;border:1px solid var(--edge);border-radius:50%;background:rgba(32,40,51,.92);box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:0;color:var(--text);cursor:pointer}
+.nbBubble:hover{border-color:var(--blue)}
+.nbBubble svg{width:20px;height:20px;fill:none;stroke:#E8EAF0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nbBubble.busy svg{animation:nbSpin 1s linear infinite}@keyframes nbSpin{to{transform:rotate(360deg)}}
+.nbTools{position:absolute;z-index:1000;top:8px;right:8px;display:flex;flex-direction:column;gap:8px}
+.nbMsg{position:absolute;z-index:1000;top:8px;left:52px;right:56px;padding:6px 10px;border-radius:10px;background:rgba(32,40,51,.92);border:1px solid var(--edge);color:#FFB74D;font-size:12px}
+.nbMap .leaflet-bottom{bottom:4px}.nbMap .leaflet-bottom.leaflet-left{left:8px}.nbMap .leaflet-bottom.leaflet-right{right:8px;max-width:calc(100% - 128px)}
+.nbMap .leaflet-control-scale{margin:0;max-width:104px}.nbMap .leaflet-control-scale-line{max-width:104px;box-sizing:border-box}
+.nbMap .leaflet-control-attribution{margin:0;float:none;max-width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;font-size:10px;line-height:1.3;border-radius:6px;padding:3px 5px}
+.nbPin{background:none;border:0}
+.qpop .leaflet-popup-content-wrapper{background:rgba(32,40,51,.96);color:#E8EAF0;border:1px solid var(--edge);border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.qpop .leaflet-popup-tip{background:#202833;border:1px solid var(--edge);box-shadow:none}
+.qpop .leaflet-popup-content{margin:8px 12px;font:13px/1.35 system-ui,sans-serif;min-width:120px}
+.qp{cursor:pointer}.qt{font-weight:700;font-size:14px}.qc{color:var(--muted);font-weight:400}.ql{margin-top:2px;display:flex;align-items:center;white-space:nowrap}.ql svg{flex:none;margin-right:4px}.ql b{margin-right:3px}
+.nbLegend{position:absolute;z-index:1001;top:8px;left:8px;right:56px;max-width:420px;max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;padding:8px 10px;border-radius:12px;background:rgba(32,40,51,.96);border:1px solid var(--edge);box-shadow:0 2px 6px rgba(0,0,0,.45);font-size:12px;color:var(--text)}
+.nbLegend h3{margin:0 0 4px;font-size:13px}.nbLegend .lg{display:flex;align-items:center;gap:6px;margin:3px 0}.nbLegend .lg svg{flex:none}
+.nbLegend .lb{display:flex;flex-wrap:wrap;gap:2px 8px;margin:0 0 4px 24px;color:var(--muted)}.nbLegend .lb span{display:inline-flex;align-items:center;gap:3px}.nbLegend .lw{margin:6px 0 0;color:var(--muted)}
+.nbList{display:flex;flex-direction:column;gap:10px}
+.nbCard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--edge);border-radius:15px;padding:12px;color:var(--text);cursor:pointer}
+.nbCard:hover{border-color:var(--blue)}
+.nbMark{flex:none}
+.nbCardT{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.nbCardT b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nbCardT small{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nbCard em{font-style:normal;font-size:17px;font-weight:700;flex:none}
+.nbDetail{border:1px solid;border-radius:15px;padding:12px;display:flex;flex-direction:column;gap:12px;color:var(--text)}
+.nbDHead{display:flex;align-items:center;gap:8px;width:100%;text-align:left;color:var(--text);cursor:pointer}
+.nbDHead b{flex:1;min-width:0;font-size:17px;font-weight:700}
+.nbDHead .lvPill{flex:none;padding:3px 10px}
+.nbClass{font-size:13px;color:var(--muted);margin-top:4px}
+.nbGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nbCol{display:flex;flex-direction:column;gap:12px;min-width:0}
+.nbCell{display:flex;gap:6px;align-items:flex-start}.nbCell svg{flex:none;margin-top:1px}
+.nbCell>div{display:flex;flex-direction:column;gap:2px;min-width:0}.nbCell span{font-size:12px;color:var(--muted);line-height:16px}.nbCell b{font-size:14px;font-weight:400;overflow-wrap:anywhere}
+.nbBtns{display:flex;gap:10px}
+.nbBtn{flex:1;min-width:0;height:40px;border:1px solid var(--blue);border-radius:999px;color:var(--blue);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 12px}
+.nbBtn:hover{background:#4fc3f714}
+.nbDetail a{color:var(--blue);text-decoration:none}.nbDetail a:hover{text-decoration:underline}
+.nbUpd{font-size:12px;color:var(--muted)}
+.nbEmpty{color:var(--text);font-size:16px;font-weight:600}
+.nbSources{display:flex;align-items:center;justify-content:center;gap:0;color:var(--muted);font-size:12px}
+.nbSources a{color:var(--muted);font-weight:600;text-decoration:none;padding:8px 0}.nbSources a:hover{color:var(--text)}
+.nbSources span{white-space:pre}

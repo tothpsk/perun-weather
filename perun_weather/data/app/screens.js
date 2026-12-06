@@ -16,7 +16,7 @@ const NAVS=[['now',_t('Teraz'),'Home'],['forecast',_t('Predpoveď'),'Detail'],['
 function shell(){
   $('railMain').innerHTML=NAVS.map(([id,l,ic])=>`<button class="railBtn" data-v="${id}">${nav(ic)}<span>${l}</span></button>`).join('');
   $('railFoot').innerHTML=`<button class="railBtn" data-v="settings">${nav('Settings')}<span>${_t('Nastavenia')}</span></button>`;
-  document.querySelectorAll('.railBtn').forEach(b=>b.onclick=()=>go(b.dataset.v));
+  document.querySelectorAll('.railBtn').forEach(b=>b.onclick=()=>b.dataset.v==='alerts'?alertsRail():go(b.dataset.v));
   // The sources editor guards its unsaved changes (dlg._guard); everything else in this dialog just closes.
   const helpDone=()=>{const d=$('help');if(d._guard)d._guard();else d.close()};
   $('helpClose').onclick=helpDone;$('help').addEventListener('click',e=>{const d=$('help');if(e.target!==d||!e.clientX&&!e.clientY)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)helpDone()});
@@ -24,14 +24,16 @@ function shell(){
 }
 const lvN=l=>({red:3,orange:2,yellow:1}[l]||0);
 let mapInit=false;
-function go(v){S.view=v;if(P)OFF=P.off;document.querySelectorAll('.railBtn').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='settings'){renderFoot(v);$('viewTitle').textContent=_t('Nastavenia');$('viewSub').textContent='';Object.values(CUR).forEach(g=>g.charts.clear());renderSettings();return}if(!P||!P.h)return;
+function go(v){S.view=v;if(v!=='alerts'){clearTimeout(ALT.timer);ALT.timer=null}if(P)OFF=P.off;document.querySelectorAll('.railBtn').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='settings'){renderFoot(v);$('viewTitle').textContent=_t('Nastavenia');$('viewSub').textContent='';Object.values(CUR).forEach(g=>g.charts.clear());renderSettings();return}if(!P||!P.h)return;
   const n=NAVS.find(x=>x[0]===v);$('viewTitle').textContent=S.place.name+(v==='now'||!n?'':' · '+n[1]);$('viewSub').textContent=longDate(S.now)+' · '+hhmm(S.now);
   renderFoot(v);  Object.values(CUR).forEach(g=>g.charts.clear());const R={now:renderNow,forecast:renderForecastView,charts:renderCharts,maps:renderMaps,alerts:renderAlerts,air:renderAir,sky:renderSky,sea:renderSea,settings:renderSettings}[v];R()}
 // ---------- footer (AttributionFooter.kt, Android 1.6.0) ----------
 // The short names of the sources the screen shows, then More: Open-Meteo (on Alerts only with the local estimates,
 // which are computed from its forecast), MeteoAlarm on Now and Alerts when the place has MeteoAlarm alerts. The
 // EFFIS on Alerts (fire danger panel) and on Now while its tile shows. The licences and full credits are in About (More opens them). Maps credits its own sources under the map.
-function footSources(v){if(v==='maps')return null;const set=alertSet(curSources().alertSource),meteo=set.includes('meteo')&&!!(P&&P.alertInfo&&P.alertInfo.meteo);
+function footSources(v){if(v==='maps')return null;
+  // The Nearby events tab names its sources in the line under the list (SourceLine), no footer.
+  if(v==='alerts'&&alShown()===1)return null;const set=alertSet(curSources().alertSource),meteo=set.includes('meteo')&&!!(P&&P.alertInfo&&P.alertInfo.meteo);
   return [(v!=='alerts'||set.includes('local'))&&['Open-Meteo','https://open-meteo.com/'],(v==='now'||v==='alerts')&&meteo&&['MeteoAlarm','https://meteoalarm.org/en/live/'],
     (v==='alerts'||(v==='now'&&tileOn('fire_danger')))&&['EFFIS','https://forest-fire.emergency.copernicus.eu/']].filter(Boolean)}
 // Packs items of the given widths into lines no wider than max: a separator goes between items on one line, an item
@@ -108,11 +110,11 @@ function renderNow(){const h=P.h,i=hourIndex(h.time,S.now),day=daysOf(h.time,day
   // hero
   // alerts
   const al=sortAlerts(P.alerts||[],S.now).sort((a,b)=>LEVEL_RANK[b.lv]-LEVEL_RANK[a.lv]),groups=groupAlerts(al);const chip=a=>{const [bg,bd]=ALERT_S[a.lv],c=lvInk(a.lv),when=a.start>S.now?_t('od ')+(dayStart(a.start)===dayStart(S.now)?'':dayName(a.start,S.now).toLowerCase()+' ')+hhmm(a.start):_t('do ')+(dayStart(a.end)===dayStart(S.now)?'':dmy(a.end)+' ')+hhmm(a.end);
-    return `<button class="achip" style="background:${bg};border-color:${bd}" data-tip="${esc(a.text||a.hzs.map(hzName).join(' · '))}" onclick="AL.sel='${esc(a.refs[0])}';go('alerts')"><span class="aicons">${hzIcons(a.hzs,c,22)}</span><span><b>${esc(a.name)}${a.items.length>1?' ×'+a.items.length:''}</b><small style="color:${c}">${ALERT_N[a.lv]}${a.local?_t(' · odhad'):''} · ${when}</small></span></button>`};
+    return `<button class="achip" style="background:${bg};border-color:${bd}" data-tip="${esc(a.text||a.hzs.map(hzName).join(' · '))}" onclick="AL.sel='${esc(a.refs[0])}';openAlertsOn(0)"><span class="aicons">${hzIcons(a.hzs,c,22)}</span><span><b>${esc(a.name)}${a.items.length>1?' ×'+a.items.length:''}</b><small style="color:${c}">${ALERT_N[a.lv]}${a.local?_t(' · odhad'):''} · ${when}</small></span></button>`};
   // One chip of the most severe alert and the number of the others under the weather symbol, as in Android
   // (Overview.kt AlertChips); nothing when there is no alert.
   const first=groups[0],rest=groups.slice(1),restLv=rest.reduce((b,g)=>LEVEL_RANK[g.lv]>LEVEL_RANK[b]?g.lv:b,'neutral');
-  const achip=first?chip(first).replace('<button class="achip"','<button class="achip one"').replace(/onclick="[^"]*"/,`onclick="AL.sel=null;go('alerts')"`).replace('</button>',rest.length?`<em class="amore" style="color:${lvInk(restLv)};border-color:${lvInk(restLv)}">+${rest.length}</em></button>`:'</button>'):'';
+  const achip=first?chip(first).replace('<button class="achip"','<button class="achip one"').replace(/onclick="[^"]*"/,`onclick="AL.sel=null;openAlertsOn(0)"`).replace('</button>',rest.length?`<em class="amore" style="color:${lvInk(restLv)};border-color:${lvInk(restLv)}">+${rest.length}</em></button>`:'</button>'):'';
   const hero=`<div class="hero"><div class="heroL"><div class="bigT goFc" onclick="S.fmode='Temp';go('forecast')">${deg(t)}</div><div class="cond goFc" onclick="S.fmode='Temp';go('forecast')">${CODE(code)}</div><div class="feels">${idot(tempDotColor(fe),feelsSummary(fe),'feels')}<button class="feelsGo" onclick="S.fmode='Temp';go('forecast')" aria-label="${_t('Otvoriť predpoveď teploty')}" style="color:${tempDotColor(fe)}">${_t('Pocitovo')} ${deg(fe)}</button></div></div><div class="heroR">${sym(code,150,isDay,true)}</div>${achip?`<div class="heroAlert">${achip}</div>`:''}</div>`;
   // day summary with white icons (SummaryGlyph)
   const tmin=mn(vals('temperature_2m',di)),tmax=mx(vals('temperature_2m',di)),liq=sum(vals('rain',di))+sum(vals('showers',di)),snow=sum(vals('snowfall',di)),wmax=mx(vals('wind_speed_10m',di)),gmax=mx(vals('wind_gusts_10m',di)),uvmax=mx(vals('uv_index',di));

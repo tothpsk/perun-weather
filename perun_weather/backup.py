@@ -19,7 +19,9 @@ from .catalogue import location_key, normalize_sources
 from .config import REFRESH_CHOICES, UNIT_CHOICES, Location, Settings
 
 BACKUP_VERSION = 1
-SKIP_STORES = {"perun_widget_alerts", "perun_model_availability", "perun_current_location", "perun_widget_restore"}
+SKIP_STORES = {"perun_widget_alerts", "perun_model_availability", "perun_current_location", "perun_widget_restore",
+               # The cache of earthquake place names (QuakePlaces.kt), not a setting.
+               "perun_quake_places"}
 SKIP_WORDS = ("apikey", "api_key", "token", "secret", "password")
 SKIP_KEYS = {"perun_background": {"lastAttempt", "lastSuccess", "lastSkipReason"}, "perun_notifications": {"sentAlerts"}}
 
@@ -57,6 +59,10 @@ PRECIP = {"mm": "Metric", "in": "Imperial"}
 UNIT_MAPS = {"unit_temp": ("temperatureUnit", TEMP), "unit_wind": ("windUnit", WIND),
              "unit_pressure": ("pressureUnit", PRESSURE), "unit_precip": ("precipitationUnit", PRECIP)}
 
+# Android EventsPrefs: Radii, MinMagnitudes, PeriodsDays.
+EVENT_RADII = (100, 300, 500, 1000, 2000)
+EVENT_MAGNITUDES = (2.0, 2.5, 3.0, 3.5, 4.0, 5.0)
+EVENT_DAYS = (1, 3, 7)
 WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen", "fire_danger"]
 MARINE_TILES = ["sea_surface_temperature", "sea_level_height_msl", "wave_height", "wave_period"]
 CHARTS = ["Temp", "Rain", "Wind", "Cloud", "Uv", "Humidity", "Visibility", "Pressure"]
@@ -205,6 +211,18 @@ def export(settings: Settings) -> str:
     put("perun_air_detail", "scale", "UnitedStates" if settings.aqi_scale == "us" else "European")
     put("perun_air_detail", "gasUnit", "Ppb" if settings.gas_unit == "ppb" else "Micrograms")
 
+    # Nearby events (Android EventsPrefs, store perun_events): area, earthquake filter and the remembered Alerts tab.
+    events = ui.get("events") if isinstance(ui.get("events"), dict) else {}
+    if events.get("radius_km") in EVENT_RADII:
+        put("perun_events", "radius_km", int(events["radius_km"]))
+    if isinstance(events.get("min_magnitude"), (int, float)) and not isinstance(events.get("min_magnitude"), bool) \
+            and any(abs(events["min_magnitude"] - m) < 1e-6 for m in EVENT_MAGNITUDES):
+        put("perun_events", "min_magnitude", float(events["min_magnitude"]))
+    if events.get("days") in EVENT_DAYS:
+        put("perun_events", "days", int(events["days"]))
+    if events.get("alertsTab") in (0, 1):
+        put("perun_events", "alertsTab", int(events["alertsTab"]))
+
     # Sources of each place (perun_location_preferences): the same entries as in Android, kept 1:1. Entries of places
     # that are not on the desktop (the Current location of the phone) stay as they came.
     prefs = stores.setdefault("perun_location_preferences", {})
@@ -342,6 +360,21 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
     gas = get("perun_air_detail", "gasUnit")
     if gas in ("Micrograms", "Ppb"):
         settings.gas_unit = "ppb" if gas == "Ppb" else "ugm3"
+
+    events = dict(ui.get("events") or {}) if isinstance(ui.get("events"), dict) else {}
+    radius, magnitude, days, tab = (get("perun_events", k) for k in ("radius_km", "min_magnitude", "days", "alertsTab"))
+    if isinstance(radius, int) and not isinstance(radius, bool) and radius in EVENT_RADII:
+        events["radius_km"] = radius
+    if isinstance(magnitude, (int, float)) and not isinstance(magnitude, bool):
+        near = [m for m in EVENT_MAGNITUDES if abs(m - magnitude) < 1e-6]
+        if near:
+            events["min_magnitude"] = near[0]
+    if isinstance(days, int) and not isinstance(days, bool) and days in EVENT_DAYS:
+        events["days"] = days
+    if tab in (0, 1) and not isinstance(tab, bool):
+        events["alertsTab"] = tab
+    if events:
+        ui["events"] = events
 
     # Sources of each place, 1:1 with Android.
     if replace:
