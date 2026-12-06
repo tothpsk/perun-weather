@@ -408,7 +408,7 @@ select option,select optgroup{background:#202833;color:var(--text)}
 .seg.alTabs button{width:100%;text-align:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nbFailed{color:var(--text);font-size:16px;font-weight:600;margin:0 0 12px}
 .nbMapCard{padding:0;overflow:hidden;border-color:var(--edge);border-radius:15px}
-.nbMapBox{position:relative;height:clamp(420px,calc(100vh - 230px),680px)}
+.nbMapBox{position:relative;height:clamp(370px,calc(100vh - 282px),628px)}
 .nbMap{position:absolute!important;inset:0;background:#1A1D24;border-radius:15px;overflow:hidden}
 .nbMap.leaflet-container{font:12px system-ui,sans-serif;background:#1A1D24}
 /* The tiles overlap by 1 px (nbTileClass); Leaflet's own seam fix, plus-lighter blending, would brighten the overlap into light lines. */
@@ -456,3 +456,10 @@ select option,select optgroup{background:#202833;color:var(--text)}
 .nbSources{display:flex;align-items:center;justify-content:center;gap:0;color:var(--muted);font-size:12px}
 .nbSources a{color:var(--muted);font-weight:600;text-decoration:none;padding:8px 0}.nbSources a:hover{color:var(--text)}
 .nbSources span{white-space:pre}
+/* Type pills under the events map (TypePills) */
+.nbPills{display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--edge)}
+.nbPill{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border-radius:17px;border:1px solid #4B586C;background:transparent;color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
+.nbPill.on{background:#254459;border-color:#4FC3F7;color:var(--text)}
+.nbPill[aria-disabled="true"]{opacity:.45;cursor:default}
+.nbPill:not([aria-disabled="true"]):hover{border-color:#4FC3F7}
+.nbCredit{margin-top:6px;font-size:11px;color:var(--muted)}

@@ -875,7 +875,23 @@ const EN={
 "pred $1 d": "$1 d ago",
 "pred $1 h": "$1 h ago",
 "pred $1 min": "$1 min ago",
-"práve teraz": "just now"
+"práve teraz": "just now",
+"blesky": "lightning",
+"blesk": "lightning",
+"Blesky": "Lightning",
+"$1 za $2 min": "$1 in $2 min",
+"Prvý": "First",
+"Posledný": "Last",
+"Blesk, farba podľa veku": "Lightning, colour by age",
+"do 15 min": "under 15 min",
+"15–30 min": "15–30 min",
+"nad 30 min": "over 30 min",
+"Búrka s bleskami – posledný blesk $1": "Thunderstorm – last strike $1",
+"V okruhu $1 km nebol za posledných $2 min zaznamenaný žiadny blesk.": "No lightning recorded within $1 km in the last $2 min.",
+"Pribudne neskôr": "Coming later",
+"Požiare": "Fires",
+"Blesky sa načítajú len okolo miesta (najviac 2000 km).": "Lightning is loaded only around the place (up to 2000 km).",
+"Blesky zaznamenávajú satelity (EUMETSAT MTG LI nad Európou a Afrikou, NOAA GOES GLM nad Amerikou) vrátane bleskov v oblakoch. Poloha je približná (niekoľko km) a údaje môžu meškať niekoľko minút až asi pol hodiny (Meteosat posiela blesky v dávkach); farby ukazujú vek každého blesku od jeho času: červená – posledných 15 min, žltá – 15 až 30 min, sivá – staršie ako 30 min. Nie je to včasné varovanie.": "Lightning is detected by satellites (EUMETSAT MTG LI over Europe and Africa, NOAA GOES GLM over the Americas), including flashes within clouds. Positions are approximate (a few km) and the data may be delayed by a few minutes, up to about half an hour (Meteosat sends strikes in batches); the colours show the age of each strike from its own time: red – the last 15 min, yellow – 15 to 30 min, grey – older than 30 min. It is not an early warning."
 };
 const MISSING=new Set();
 function _t(s){if(LANG!=='en'||s==null)return s;const m=String(s).match(/^(\s*)([\s\S]*?)(\s*)$/),v=EN[m[2]];if(v==null){if(m[2])MISSING.add(m[2]);return s}return m[1]+v+m[3]}

@@ -63,6 +63,8 @@ UNIT_MAPS = {"unit_temp": ("temperatureUnit", TEMP), "unit_wind": ("windUnit", W
 EVENT_RADII = (100, 300, 500, 1000, 2000)
 EVENT_MAGNITUDES = (2.0, 2.5, 3.0, 3.5, 4.0, 5.0)
 EVENT_DAYS = (1, 3, 7)
+EVENT_LIGHTNING_MINUTES = (15, 30, 60, 120)
+EVENT_TYPE_KEYS = ("showEarthquakes", "showLightning", "showFires")
 WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen", "fire_danger"]
 MARINE_TILES = ["sea_surface_temperature", "sea_level_height_msl", "wave_height", "wave_period"]
 CHARTS = ["Temp", "Rain", "Wind", "Cloud", "Uv", "Humidity", "Visibility", "Pressure"]
@@ -222,6 +224,12 @@ def export(settings: Settings) -> str:
         put("perun_events", "days", int(events["days"]))
     if events.get("alertsTab") in (0, 1):
         put("perun_events", "alertsTab", int(events["alertsTab"]))
+    # Lightning period and the types shown on the Nearby events tab (Lightning.kt: lightningMinutes, show*).
+    if events.get("lightningMinutes") in EVENT_LIGHTNING_MINUTES and not isinstance(events.get("lightningMinutes"), bool):
+        put("perun_events", "lightningMinutes", int(events["lightningMinutes"]))
+    for key in EVENT_TYPE_KEYS:
+        if isinstance(events.get(key), bool):
+            put("perun_events", key, events[key])
 
     # Sources of each place (perun_location_preferences): the same entries as in Android, kept 1:1. Entries of places
     # that are not on the desktop (the Current location of the phone) stay as they came.
@@ -373,6 +381,12 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
         events["days"] = days
     if tab in (0, 1) and not isinstance(tab, bool):
         events["alertsTab"] = tab
+    minutes = get("perun_events", "lightningMinutes")
+    if isinstance(minutes, int) and not isinstance(minutes, bool) and minutes in EVENT_LIGHTNING_MINUTES:
+        events["lightningMinutes"] = minutes
+    for key in EVENT_TYPE_KEYS:
+        if isinstance(get("perun_events", key), bool):
+            events[key] = get("perun_events", key)
     if events:
         ui["events"] = events
 

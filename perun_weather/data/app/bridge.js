@@ -296,7 +296,8 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head='';
     <div class="mutedSmall">${_t('Uložené pásmo: ')}P${envLo()}–P${envHi()}</div>`,setInfo('setEnv',_t('Percentily ensemble obálky'),_t('Rozsah 0–100. Dolný percentil musí byť menší než horný. P10–P90 je pásmo medzi 10. a 90. percentilom členov ensemble; minimum a maximum budú P0–P100. Obálku zapneš na obrazovke Grafy.')))}</div>`;
   // Settings > Nearby events (AppSettingsScreen.kt NearbyEventsSettings): the area of all event types, then earthquakes.
   if(id==='events'){const e=nbSettings();return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Udalosti v okolí')}</h3></div>${sgroup(_t('Oblasť'),chips('evr',NB_RADII.map(r=>[r,r+' km']),e.radiusKm))}</div>
-    <div class="card scard"><div class="scTitle"><h3>${_t('Zemetrasenia')}</h3></div>${sgroup(_t('Najmenšia magnitúda'),chips('evm',NB_MAGS.map(m=>[m,magText(m)]),e.minMagnitude))}${sgroup(_t('Obdobie'),chips('evd',NB_DAYS.map(d=>[d,nbPeriod(d)]),e.days))}</div>`}
+    <div class="card scard"><div class="scTitle"><h3>${_t('Zemetrasenia')}</h3></div>${sgroup(_t('Najmenšia magnitúda'),chips('evm',NB_MAGS.map(m=>[m,magText(m)]),e.minMagnitude))}${sgroup(_t('Obdobie'),chips('evd',NB_DAYS.map(d=>[d,nbPeriod(d)]),e.days))}</div>
+    <div class="card scard"><div class="scTitle"><h3>${_t('Blesky')}</h3></div>${sgroup(_t('Obdobie'),chips('evl',LT_MINUTES.map(m=>[m,m+' min']),ltSettings().minutes))}</div>`}
   if(id==='sources')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Zdroje údajov')}</h3></div>
     ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}
     ${sw('marine_enabled',_t('Morské údaje'),_t('Teplota mora, hladina a vlny z Open-Meteo Marine pre pobrežné lokality do 30 km. Modelové hodnoty, nie merania; nie sú určené na navigáciu.'))}</div>`;
@@ -320,6 +321,7 @@ function hookSettings(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(
   q('[data-evr]',b=>b.onclick=()=>{nbWrite({radius_km:+b.dataset.evr});renderSettings()});
   q('[data-evm]',b=>b.onclick=()=>{nbWrite({min_magnitude:+b.dataset.evm});renderSettings()});
   q('[data-evd]',b=>b.onclick=()=>{nbWrite({days:+b.dataset.evd});renderSettings()});
+  q('[data-evl]',b=>b.onclick=()=>{nbWrite({lightningMinutes:+b.dataset.evl});renderSettings()});
   q('[data-gas]',b=>b.onclick=()=>{s.gas_unit=b.dataset.gas;setSetting('gas_unit',s.gas_unit);renderSettings()});
   q('[data-ton]',c=>c.onchange=()=>{const k=c.dataset.ton,m=k.startsWith('marine:');
     if(m){const cur=TILE_M.map(t=>t[0]).filter(x=>tileOn('marine:'+x));const x=k.slice(7);setUi('marineTiles',c.checked?[...new Set([...cur,x])]:cur.filter(y=>y!==x))}

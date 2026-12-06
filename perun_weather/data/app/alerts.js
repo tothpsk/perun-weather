@@ -84,7 +84,7 @@ function alertRange(items,now){const today=dayStart(now);let lo=dayStart(Math.mi
 const AL={sel:null};
 // The two tabs of the Alerts screen (AlertsScreen.kt PerunSegments, equal width): Alerts and Nearby events with the
 // number of events in the radius. The remembered tab and its rules are in nearby.js (alShown, openAlertsOn, alertsRail).
-function renderAlerts(){const tab=alShown();if(tab===1)renderNearby();else renderWarningsTab();renderFoot('alerts');
+function renderAlerts(){const tab=alShown();if(tab===1)renderNearby();else{ltStop();renderWarningsTab()}renderFoot('alerts');
   const n=nbCount();$('content').insertAdjacentHTML('afterbegin',`<div class="seg alTabs" role="tablist">${[_t('Výstrahy'),_t('Udalosti v okolí')+(n>0?' · '+n:'')].map((l,i)=>
     `<button role="tab" aria-selected="${i===tab}" class="${i===tab?'on':''}" data-altab="${i}">${esc(l)}</button>`).join('')}</div>`);
   document.querySelectorAll('[data-altab]').forEach(b=>b.onclick=()=>{if(+b.dataset.altab!==alShown())alertsTab(+b.dataset.altab)});
