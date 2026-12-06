@@ -30,9 +30,10 @@ function go(v){S.view=v;if(P)OFF=P.off;document.querySelectorAll('.railBtn').for
 // ---------- footer (AttributionFooter.kt, Android 1.6.0) ----------
 // The short names of the sources the screen shows, then More: Open-Meteo (on Alerts only with the local estimates,
 // which are computed from its forecast), MeteoAlarm on Now and Alerts when the place has MeteoAlarm alerts. The
-// licences and full credits are in About (More opens them). Maps credits its own sources under the map.
+// EFFIS on Alerts (fire danger panel) and on Now while its tile shows. The licences and full credits are in About (More opens them). Maps credits its own sources under the map.
 function footSources(v){if(v==='maps')return null;const set=alertSet(curSources().alertSource),meteo=set.includes('meteo')&&!!(P&&P.alertInfo&&P.alertInfo.meteo);
-  return [(v!=='alerts'||set.includes('local'))&&['Open-Meteo','https://open-meteo.com/'],(v==='now'||v==='alerts')&&meteo&&['MeteoAlarm','https://meteoalarm.org/en/live/']].filter(Boolean)}
+  return [(v!=='alerts'||set.includes('local'))&&['Open-Meteo','https://open-meteo.com/'],(v==='now'||v==='alerts')&&meteo&&['MeteoAlarm','https://meteoalarm.org/en/live/'],
+    (v==='alerts'||(v==='now'&&tileOn('fire_danger')))&&['EFFIS','https://forest-fire.emergency.copernicus.eu/']].filter(Boolean)}
 // Packs items of the given widths into lines no wider than max: a separator goes between items on one line, an item
 // that does not fit starts a new line (no separator at the line ends). Returns the indices per line (footerLines).
 function footLines(widths,sep,max){const lines=[];let used=0;widths.forEach((w,i)=>{const l=lines[lines.length-1];if(l&&used+sep+w<=max){l.push(i);used+=sep+w}else{lines.push([i]);used=w}});return lines}
@@ -51,7 +52,7 @@ const sub=(s,c=C.muted)=>`<div class="ts" style="color:${c}">${s}</div>`;
 const modeBtns=(modes,cur,attr)=>`<div class="modes">${modes.map(m=>`<button class="mode${m.id===cur?' on':''}" data-${attr}="${m.id}" data-tip="${esc(m.label)}" aria-label="${esc(m.label)}">${m.icon(m.id===cur?'#101F39':C.text)}</button>`).join('')}</div>`;
 const segs=(labels,cur,attr)=>`<div class="seg">${labels.map(([id,l])=>`<button class="${id===cur?'on':''}" data-${attr}="${id}">${l}</button>`).join('')}</div>`;
 const nowBtn=(id,on=true)=>`<button class="pill nowBtn${on?'':' dim'}" id="${id}">${_t('Teraz')}</button>`;
-function hookOpen(){document.querySelectorAll('[data-open]').forEach(t=>t.onclick=e=>{if(e.target.closest('.idot'))return;const [v,m]=t.dataset.open.split(':');if(m){if(v==='forecast')S.fmode=m;if(v==='air')S.amode=m;if(v==='sea'){S.seaShow=new Set([m]);saveUi()}}go(v)})}
+function hookOpen(){document.querySelectorAll('[data-open]').forEach(t=>t.onclick=e=>{if(e.target.closest('.idot'))return;const [v,m]=t.dataset.open.split(':');if(v==='alerts'&&m==='fire')return openFireFocus();if(m){if(v==='forecast')S.fmode=m;if(v==='air')S.amode=m;if(v==='sea'){S.seaShow=new Set([m]);saveUi()}}go(v)})}
 
 // ---------- HELP texts (OverviewHelp.kt) ----------
 Object.assign(HELP,{
@@ -78,7 +79,7 @@ Object.assign(HELP,{
 
 // ---------- NOW ----------
 // Tiles of Now (Android OverviewTilePreferences: perun_forecast visibleOverviewTiles2, marineOverviewTiles, overviewTileOrder).
-const TILE_W=[['precipitation',_t('Zrážky')],['wind',_t('Vietor')],['cloud',_t('Oblačnosť')],['uv','UV'],['humidity',_t('Vlhkosť')],['pressure',_t('Tlak vzduchu')],['visibility',_t('Viditeľnosť')],['sun',_t('Slnko dnes')],['moon',_t('Mesiac dnes')],['air',_t('Kvalita ovzdušia')],['pollen',_t('Peľ aktuálne')]];
+const TILE_W=[['precipitation',_t('Zrážky')],['wind',_t('Vietor')],['cloud',_t('Oblačnosť')],['uv','UV'],['humidity',_t('Vlhkosť')],['pressure',_t('Tlak vzduchu')],['visibility',_t('Viditeľnosť')],['sun',_t('Slnko dnes')],['moon',_t('Mesiac dnes')],['air',_t('Kvalita ovzdušia')],['pollen',_t('Peľ aktuálne')],['fire_danger',_t('Riziko požiaru')]];
 const TILE_M=[['sea_surface_temperature',_t('Teplota mora')],['sea_level_height_msl',_t('Hladina mora')],['wave_height',_t('Výška vĺn')],['wave_period',_t('Perióda vĺn')]];
 const tileDefaults=()=>[...TILE_W.map(t=>t[0]),...TILE_M.map(t=>'marine:'+t[0])];
 function tileOrder(){const d=tileDefaults(),u=(APP.state.ui||{}).tileOrder,known=Array.isArray(u)?[...new Set(u.filter(k=>d.includes(k)))]:[];return [...known,...d.filter(k=>!known.includes(k))]}
@@ -145,6 +146,7 @@ function renderNow(){const h=P.h,i=hourIndex(h.time,S.now),day=daysOf(h.time,day
     T.push(['air',tile({title:_t('Kvalita ovzdušia'),dot:ab?ab[1]:C.grey,tip:ab?ab[2]:_t('Údaj nedostupný'),help:'air',open:'air:Index',body:vu(num(aq),'',ab?ab[1]:C.text)+sub(ab?ab[2]:'—',ab?ab[1]:C.muted),g:scaleGraphic(true,aq,100,v=>(aqiBand(v)||AQIB[0])[1],ab?ab[1]:C.grey)})]);
     const pl=POLLEN.map(pp=>[pp,P.air[pp[0]]?P.air[pp[0]][ai]:null]).filter(([,v])=>ok(v)&&v>0).sort((a,b)=>b[1]-a[1]).slice(0,2),top=pl[0]?pollenLevel(pl[0][0],pl[0][1]):0;
     T.push(['pollen',tile({title:_t('Peľ aktuálne'),dot:POLLEN_C[Math.max(0,top)],tip:pl.length?POLLEN_N[top]+_t(' úroveň'):_t('Bez peľu'),help:'pollen',open:'air:Pollen',body:pl.length?pl.map(([pp,v])=>`<div class="ts" style="color:${POLLEN_C[pollenLevel(pp,v)]}"><b>${pp[1]}</b> ${num(v)} ${_t('zŕn/m³')}</div>`).join(''):vu('0',_t('zŕn/m³'))+sub(_t('Žiadny peľ v dostupných údajoch')),g:`<svg width="40" height="40" viewBox="2.1 2.1 19.8 19.8"><circle cx="12" cy="12" r="3" fill="${POLLEN_C[Math.max(0,top)]}"/>${[0,1,2,3,4,5].map(k=>`<circle cx="${12+7.5*Math.cos(k*Math.PI/3)}" cy="${12+7.5*Math.sin(k*Math.PI/3)}" r="2.4" fill="${POLLEN_C[Math.max(0,top)]}" opacity=".75"/>`).join('')}</svg>`})])}
+  if(tileOn('fire_danger'))T.push(['fire_danger',fireTileSpec()]);
   T.push(...seaTiles());
   const TL=tileLayout(T);
   $('content').innerHTML=`<div class="nowGrid"><div class="nowL">${hero}${summary}${nowcastTile(i)}${stormTile()}</div><div class="nowR"><div class="tiles">${TL.join('')}</div></div></div>`;
@@ -484,4 +486,3 @@ function renderSea(){const M=P.seaH,G=cursorGroup('sea'),on=!!APP.state.marine_e
       windDir:g.metrics.includes('Waves')?M.wave_direction:null,dirColor:SEA_FALL,group:'sea',legendEl:$('lg_s'+g.id)});
     if(hasLevel){const lg=$('lg_s'+g.id);lg.insertAdjacentHTML('beforeend',[['max',SEA_RISE,'M5 1l4 7H1z',_t('Modelové maximum')],['min',SEA_FALL,'M5 8L1 1h8z',_t('Modelové minimum')]].map(([k,c,d,l])=>`<button class="lg${S.seaHide.has(k)?' off':''}" data-ex="${k}"><svg width="10" height="9"><path d="${d}" fill="${c}"/></svg><span style="color:${c}">${l}</span></button>`).join(''));
       lg.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{const k=b.dataset.ex;S.seaHide.has(k)?S.seaHide.delete(k):S.seaHide.add(k);seaSave();keepScroll(renderSea)})}})}
-

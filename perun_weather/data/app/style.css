@@ -393,3 +393,13 @@ select option,select optgroup{background:#202833;color:var(--text)}
 /* A confirmation in the style of the app (askConfirm) */
 .help.ask{width:min(400px,90vw);padding:20px 22px 18px}.help.ask h3{margin:0 0 8px;font-size:19px;font-weight:600}.help.ask p{margin:0 0 18px;color:var(--muted);font-size:14.5px}
 .askBtns{display:flex;justify-content:flex-end;gap:10px}.pill.danger{background:#C62828;border-color:#C62828;color:#fff;font-weight:600}.pill.danger:hover:not(:disabled){border-color:#EF5350;background:#D32F2F}
+/* Fire danger (Android FireDangerSection): a panel under the alerts with one row of six days in the EFFIS colours */
+.alCol{display:flex;flex-direction:column;gap:14px;min-width:0}
+.fdCard{display:flex;flex-direction:column;gap:8px}
+.fdl .atlRow{height:36px}
+.fdTrack b{border-radius:8px}.fdTrack b.sel{outline:2px solid var(--blue);outline-offset:1.5px;z-index:3}
+.fdFail{padding:2px 0 4px}
+.fdIxs{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+.fdIx{display:flex;align-items:flex-start;gap:10px}.fdIx b{font-size:14px;font-weight:600}.fdIx .mutedSmall{font-size:12px;line-height:15px;margin-top:1px}
+.fdPill{flex:none;min-width:56px;box-sizing:border-box;height:24px;padding:0 10px;border:1px solid;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;white-space:nowrap}
+.fdInfoRow{font-size:14px;margin:2px 0}
