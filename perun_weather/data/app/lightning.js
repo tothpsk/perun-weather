@@ -22,8 +22,8 @@ const ltUrl=(lat,lon,km,minutes,limit)=>`${LT_BASE}?lat=${lat.toFixed(4)}&lon=${
 const ltWideKm=s=>{const w=Math.min(s.radiusKm*2,LT_MAX_KM);return w>s.radiusKm?w:null};
 
 // ---------- the types of the tab (NearbyType, keys showEarthquakes / showLightning / showFires) ----------
-/** Fires come in the next step: their pill is shown disabled ("Pribudne neskôr"), as in Android before fires. */
-const NB_ENABLED=['q','l'];
+/** All three types can be chosen (EnabledTypes). */
+const NB_ENABLED=['q','l','f'];
 function nbTypes(){const e=nbUi(),t=[];if(e.showEarthquakes!==false)t.push('q');if(e.showLightning!==false)t.push('l');if(e.showFires!==false)t.push('f');
   return t.some(x=>NB_ENABLED.includes(x))?t:['q',...t]}
 const nbOn=k=>nbTypes().includes(k);
@@ -48,12 +48,14 @@ const LT_AGES=[['#FF5252','do 15 min'],['#FFD54F','15–30 min'],['#9AA6B7','nad
 // ---------- storms (single linkage at 15 km: grid buckets and union-find, deterministic order) ----------
 const STORM_LINK_KM=15;
 function xyz(lat,lon){const p=rad(lat),l=rad(lon);return [6371*Math.cos(p)*Math.cos(l),6371*Math.cos(p)*Math.sin(l),6371*Math.sin(p)]}
-function singleLinkage(pts,link){const n=pts.length;if(!n)return [];const v=pts.map(p=>xyz(p.lat,p.lon)),parent=pts.map((_,i)=>i);
+/** Single-linkage groups of points: two closer than their link distance (linkKm(i,j), at most maxLink) join one group, and
+ *  so do their groups. Shared by storms and fires (Lightning.kt singleLinkage). */
+function singleLinkage(pts,link,linkKm){const n=pts.length;if(!n)return [];const v=pts.map(p=>xyz(p.lat,p.lon)),parent=pts.map((_,i)=>i);
   const find=i=>{let r=i;while(parent[r]!==r)r=parent[r];while(parent[i]!==r){const nx=parent[i];parent[i]=r;i=nx}return r};
   const grid=new Map(),cell=x=>Math.floor(x/link),key=(x,y,z)=>x+','+y+','+z;
   for(let i=0;i<n;i++){const [cx,cy,cz]=v[i].map(cell);
     for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){const g=grid.get(key(cx+dx,cy+dy,cz+dz));if(!g)continue;
-      for(const j of g){const ri=find(i),rj=find(j);if(ri===rj)continue;const a=v[i],b=v[j],d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;if(d<=link*link){if(ri<rj)parent[rj]=ri;else parent[ri]=rj}}}
+      for(const j of g){const ri=find(i),rj=find(j);if(ri===rj)continue;const a=v[i],b=v[j],d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;const lim=linkKm?Math.min(link,linkKm(i,j)):link;if(d<=lim*lim){if(ri<rj)parent[rj]=ri;else parent[ri]=rj}}}
     const k=key(cx,cy,cz);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i)}
   const groups=new Map();for(let i=0;i<n;i++){const r=find(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(i)}return [...groups.values()]}
 /** Storm clusters: strikes sorted first (time, position, satellite), each group by time. */

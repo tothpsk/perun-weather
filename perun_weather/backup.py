@@ -64,6 +64,7 @@ EVENT_RADII = (100, 300, 500, 1000, 2000)
 EVENT_MAGNITUDES = (2.0, 2.5, 3.0, 3.5, 4.0, 5.0)
 EVENT_DAYS = (1, 3, 7)
 EVENT_LIGHTNING_MINUTES = (15, 30, 60, 120)
+EVENT_FIRE_DAYS = (1, 3, 7)
 EVENT_TYPE_KEYS = ("showEarthquakes", "showLightning", "showFires")
 WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen", "fire_danger"]
 MARINE_TILES = ["sea_surface_temperature", "sea_level_height_msl", "wave_height", "wave_period"]
@@ -230,6 +231,11 @@ def export(settings: Settings) -> str:
     for key in EVENT_TYPE_KEYS:
         if isinstance(events.get(key), bool):
             put("perun_events", key, events[key])
+    # Fire period and the low-confidence filter (Fires.kt: fireDays, fireHideLow).
+    if events.get("fireDays") in EVENT_FIRE_DAYS and not isinstance(events.get("fireDays"), bool):
+        put("perun_events", "fireDays", int(events["fireDays"]))
+    if isinstance(events.get("fireHideLow"), bool):
+        put("perun_events", "fireHideLow", events["fireHideLow"])
 
     # Sources of each place (perun_location_preferences): the same entries as in Android, kept 1:1. Entries of places
     # that are not on the desktop (the Current location of the phone) stay as they came.
@@ -387,6 +393,11 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
     for key in EVENT_TYPE_KEYS:
         if isinstance(get("perun_events", key), bool):
             events[key] = get("perun_events", key)
+    fire_days = get("perun_events", "fireDays")
+    if isinstance(fire_days, int) and not isinstance(fire_days, bool) and fire_days in EVENT_FIRE_DAYS:
+        events["fireDays"] = fire_days
+    if isinstance(get("perun_events", "fireHideLow"), bool):
+        events["fireHideLow"] = get("perun_events", "fireHideLow")
     if events:
         ui["events"] = events
 
