@@ -58,12 +58,16 @@ function loadUi(){if(uiLoaded||!APP.state.ui)return;uiLoaded=true;const u=APP.st
   const se=ids(u.sea,Object.keys(SM));if(se)S.seaShow=new Set(se);if(Array.isArray(u.seaHide))S.seaHide=new Set(u.seaHide.filter(x=>x==='max'||x==='min'));
   const cg=(a,cat)=>Array.isArray(a)?a.filter(g=>g&&g.id&&g.title&&Array.isArray(g.metrics)).map(g=>({id:String(g.id),title:String(g.title).slice(0,40),visible:g.visible!==false,metrics:g.metrics.filter(m=>m in cat).slice(0,4)})).filter(g=>g.metrics.length).slice(0,3):null;
   const c1=cg(u.custom,LM);if(c1)S.custom=c1;const c2=cg(u.seaCustom,SM);if(c2)S.seaCustom=c2}
+// Tiles added in a later version (Android TilesAddedLater, perun_forecast overviewTilesFireDanger): users who chose their
+// tiles get them once, shown; the flag is set after the first read, so a tile hidden later stays hidden.
+function migrateTiles(){const u=APP.state.ui;if(!u||typeof u!=='object'||u.overviewTilesFireDanger)return;const n={...u,overviewTilesFireDanger:true};
+  if(Array.isArray(u.tiles)&&!u.tiles.includes('fire_danger'))n.tiles=[...u.tiles,'fire_danger'];APP.state.ui=n;setSetting('ui',JSON.stringify(n))}
 function saveUi(){const u={...(APP.state.ui||{}),charts:[...S.enabled],custom:S.custom,sea:[...S.seaShow],seaHide:[...S.seaHide],seaCustom:S.seaCustom};APP.state.ui=u;setSetting('ui',JSON.stringify(u))}
 
 // ---------- calls from Python ----------
 function applyUnits(){const s=APP.state,n={temp:s.unit_temp||'c',wind:s.unit_wind||'kmh',pres:s.unit_pressure||'hpa',prec:s.unit_precip||'mm'};
   const changed=Object.keys(n).some(k=>UNITS[k]!==n[k]);Object.assign(UNITS,n);return changed}
-window.setAppState=function(s){APP.state={...APP.state,...s};loadUi();const ch=applyUnits();if(ch&&APP.payload&&S.view!=='settings')window.renderForecast(APP.payload);else{if(ch&&APP.payload)loadPayload(APP.payload);renderPlaces()}updateFoot();if(S.view==='settings')renderSettings()};
+window.setAppState=function(s){APP.state={...APP.state,...s};migrateTiles();loadUi();const ch=applyUnits();if(ch&&APP.payload&&S.view!=='settings')window.renderForecast(APP.payload);else{if(ch&&APP.payload)loadPayload(APP.payload);renderPlaces()}updateFoot();if(S.view==='settings')renderSettings()};
 function loadPayload(d){APP.payload=d;const p=adapt(d);
   const key=p.lat.toFixed(3)+','+p.lon.toFixed(3);if(key!==APP.key){S.fday=S.aday=S.sday=S.skyDay=null;APP.key=key}
   if(!p.h){P=null;return false}

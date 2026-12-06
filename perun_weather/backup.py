@@ -57,7 +57,7 @@ PRECIP = {"mm": "Metric", "in": "Imperial"}
 UNIT_MAPS = {"unit_temp": ("temperatureUnit", TEMP), "unit_wind": ("windUnit", WIND),
              "unit_pressure": ("pressureUnit", PRESSURE), "unit_precip": ("precipitationUnit", PRECIP)}
 
-WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen"]
+WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen", "fire_danger"]
 MARINE_TILES = ["sea_surface_temperature", "sea_level_height_msl", "wave_height", "wave_period"]
 CHARTS = ["Temp", "Rain", "Wind", "Cloud", "Uv", "Humidity", "Visibility", "Pressure"]
 SEA_METRICS = ["Temperature", "Level", "Waves", "Period"]
@@ -177,6 +177,9 @@ def export(settings: Settings) -> str:
         put("perun_forecast", "visibleOverviewTiles2", [t for t in tiles if t in WEATHER_TILES] + (["alerts"] if "alerts" in old_tiles else []))
     else:
         stores.get("perun_forecast", {}).pop("visibleOverviewTiles2", None)
+    # Android TilesMigratedKey: set once the fire danger tile was added to a chosen tile list.
+    if ui.get("overviewTilesFireDanger"):
+        put("perun_forecast", "overviewTilesFireDanger", True)
     if isinstance(ui.get("marineTiles"), list):
         put("perun_forecast", "marineOverviewTiles", [t for t in ui["marineTiles"] if t in MARINE_TILES])
     else:
@@ -304,6 +307,8 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
     tiles = get("perun_forecast", "visibleOverviewTiles2")
     if tiles is not None:
         ui["tiles"] = [t for t in WEATHER_TILES if t in tiles]
+        # Without the flag (a backup from before 1.6.0) the UI adds the fire danger tile once, as Android does.
+        ui["overviewTilesFireDanger"] = get("perun_forecast", "overviewTilesFireDanger") is True
     marine_tiles = get("perun_forecast", "marineOverviewTiles")
     if marine_tiles is not None:
         ui["marineTiles"] = [t for t in MARINE_TILES if t in marine_tiles]

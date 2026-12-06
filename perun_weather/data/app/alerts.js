@@ -84,12 +84,14 @@ function alertRange(items,now){const today=dayStart(now);let lo=dayStart(Math.mi
 const AL={sel:null};
 function renderAlerts(){const now=S.now,set=alertSet(curSources().alertSource),info=P.alertInfo,al=sortAlerts(P.alerts||[],now);
   const warn=s=>`<div class="awarn">${s}</div>`;let head='';
-  if(!set.length){$('content').innerHTML=`<div class="empty">${_t('Nie je zapnutý žiadny zdroj výstrah. Zapni ho cez ceruzku.')}</div>${alertFoot(info)}`;return}
+  // The EFFIS fire danger, under the alerts and also without them (FireDangerSection): not an official warning.
+  const fire=`<div class="alertsGrid"><div class="alCol">${fireSection()}</div></div>`;
+  if(!set.length){$('content').innerHTML=`<div class="empty">${_t('Nie je zapnutý žiadny zdroj výstrah. Zapni ho cez ceruzku.')}</div>${fire}${alertFoot(info)}`;bindFire();return}
   const REP_ID={MeteoAlarm:'meteo',LibreWXR:'libre',KDE:'kde'};if(info)info.reports.filter(r=>set.includes(REP_ID[r.name])).forEach(r=>{if(r.error)head+=warn(sourceTitle(r.name)+_t(': nepodarilo sa načítať (')+esc(r.error)+_t('). To neznamená, že žiadne výstrahy nie sú.'));
     if(r.incomplete)head+=warn(sourceTitle(r.name)+_t(': niektoré správy sa nenačítali, zoznam nemusí byť úplný.'))});
   else if(set.some(s=>s!=='local'))head+=warn(_t('Výstrahy sa nepodarilo načítať. To neznamená, že žiadne nie sú.'));
   if(!al.length){const ok=info&&info.reports.filter(r=>set.includes(REP_ID[r.name])).every(r=>!r.error&&!r.incomplete);
-    $('content').innerHTML=head+(ok||!info?`<div class="empty small">${_t('Žiadne aktívne výstrahy.')}</div>`:'')+alertFoot(info);return}
+    $('content').innerHTML=head+(ok||!info?`<div class="empty small">${_t('Žiadne aktívne výstrahy.')}</div>`:'')+fire+alertFoot(info);bindFire();return}
   if(AL.sel&&!al.some(a=>a.refs[0]===AL.sel))AL.sel=null;
   const rows=alertRows(al,now),[from,to]=alertRange(al,now),total=to-from,fr=t=>Math.max(0,Math.min(1,(t-from)/total))*100;
   const counts=['red','orange','yellow','neutral'].map(l=>[l,al.filter(a=>a.lv===l).length]).filter(x=>x[1]).map(([l,n])=>`<span class="cnt"><i style="background:${ALERT_C[l]}"></i>×${n}</span>`).join('');
@@ -106,8 +108,8 @@ function renderAlerts(){const now=S.now,set=alertSet(curSources().alertSource),i
   const grouped=al.some(a=>a.local)&&al.some(a=>!a.local);let group=null;
   const list=al.map(a=>{let lab='';if(grouped&&group!==a.local){group=a.local;lab=`<div class="agroup">${a.local?_t('Lokálny odhad'):_t('Oficiálne výstrahy')}</div>`}
     return lab+(AL.sel===a.refs[0]?alertDetail(a,rows,now):alertCard(a))}).join('');
-  $('content').innerHTML=head+`<div class="alertsGrid">${chart}<div class="card"><div class="cardHead" style="margin-left:0"><span>${_t('Prehľad výstrah')}</span></div><div class="alist">${list}</div></div></div>${alertFoot(info)}`;
-  bindAlerts(rows,from,total,gut)}
+  $('content').innerHTML=head+`<div class="alertsGrid"><div class="alCol">${chart}${fireSection()}</div><div class="card"><div class="cardHead" style="margin-left:0"><span>${_t('Prehľad výstrah')}</span></div><div class="alist">${list}</div></div></div>${alertFoot(info)}`;
+  bindAlerts(rows,from,total,gut);bindFire()}
 const info_=tip=>`<button class="iinfo" data-tip="${esc(tip)}" aria-label="${_t('Stručný popis')}">${INFO_SVG}</button>`;
 function alertFoot(info){const s=alertSet(curSources().alertSource).filter(x=>x!=='local').map(srcShort);
   return `<div class="foot2">${s.length?_t('Oficiálne výstrahy: ')+s.join(', ')+'.':''}${info&&info.meteo&&alertSet(curSources().alertSource).includes('meteo')?_t(' Zdroj: MeteoAlarm (EUMETNET), údaje národných meteorologických služieb.'):''} ${alertSet(curSources().alertSource).includes('local')?_t('Lokálne odhady počíta Perun Weather z predpovede.'):''}</div>`}
