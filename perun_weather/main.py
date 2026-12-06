@@ -16,7 +16,7 @@ gi.require_version("WebKit", "6.0")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
-from . import api, autostart, cap, notify, places, rules
+from . import api, autostart, cap, nearby, notify, places, rules
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, save, load_cache, save_cache
 from . import __version__
 from . import backup
@@ -105,7 +105,7 @@ class App(Adw.Application):
                 self.redraw_from_cache()
                 self.refresh()
                 break
-        self.call_js("go('" + view + "')" if view in ("forecast", "air", "now") else "AL.sel=null;openAlertsOn(0)")
+        self.call_js("openNotified(" + json.dumps(view) + ")")
 
     def _check_notifications(self, payload):
         """Announce new warnings (notify.py) and custom rules (rules.py) from the refresh thread; the notifications
@@ -114,7 +114,7 @@ class App(Adw.Application):
         self.last_check = time.time()
         show, gone = [], []
         for work in (lambda: notify.check_places(self.settings, payload, lang), lambda: rules.check(self.settings, payload, lang),
-                     lambda: (rules.due_summaries(self.settings, lang), [])):
+                     lambda: (rules.due_summaries(self.settings, lang), []), lambda: nearby.check(self.settings, lang)):
             try:
                 s, g = work()
                 show += s
@@ -139,6 +139,19 @@ class App(Adw.Application):
         """Every five minutes: the summaries whose hour has come, and a refresh every 30 minutes for the
         notifications when the regular refresh is off (Android nt_bg_fallback)."""
         n = notify.settings_of(self.settings.notifications)
+        if n["enabled"] and nearby.has_rules(self.settings):
+            # Nearby events at most every 15 minutes per place, whatever the refresh interval (nearby.py).
+            lang = "en" if self.settings.lang == "en" else "sk"
+
+            def near():
+                try:
+                    s, g = nearby.check(self.settings, lang)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"[Perun Weather] nearby: {exc}")
+                    return
+                if s or g:
+                    GLib.idle_add(self._send_notifications, s, g)
+            threading.Thread(target=near, daemon=True).start()
         if n["enabled"]:
             if self.settings.refresh_minutes <= 0 and time.time() - getattr(self, "last_check", 0) >= 30 * 60:
                 self.refresh()
@@ -172,10 +185,12 @@ class App(Adw.Application):
             n = Gio.Notification.new(m["title"])
             n.set_body(m["body"])
             try:
-                n.set_icon(Gio.BytesIcon.new(GLib.Bytes.new(notify.hazard_svg(m["hazard"], m["level"]))))
+                n.set_icon(Gio.BytesIcon.new(GLib.Bytes.new(notify.message_svg(m))))
             except Exception:  # noqa: BLE001 - the app icon is used instead
                 pass
-            n.set_priority(Gio.NotificationPriority.HIGH if m["level"] in ("orange", "red") else Gio.NotificationPriority.NORMAL)
+            # A silent update (a storm or a fire that goes on) replaces the notification of the same ID at low priority.
+            n.set_priority(Gio.NotificationPriority.LOW if m.get("silent") else
+                           Gio.NotificationPriority.HIGH if m["level"] in ("orange", "red") else Gio.NotificationPriority.NORMAL)
             target = m.get("place", "") + ("|" + m["view"] if m.get("view") else "")
             n.set_default_action_and_target("app.open-alerts", GLib.Variant.new_string(target))
             self.send_notification(m["id"], n)

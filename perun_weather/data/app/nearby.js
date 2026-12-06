@@ -134,7 +134,7 @@ async function nbFetch(url,force){const now=Date.now()/1000;let e=force?null:NB_
       localStorage.setItem('perun_ev:'+url,JSON.stringify(e))}catch(x){}
     return j}finally{clearTimeout(t)}}
 // The state of the tab: data of the place and settings, the opened row, the bubble, a detail outside the radius.
-const NB={key:'',data:null,failed:false,loading:false,force:false,sel:null,outside:null,tapped:null,tick:0,map:null};
+const NB={key:'',data:null,failed:false,loading:false,force:false,sel:null,outside:null,tapped:null,tick:0,map:null,want:null,reveal:null};
 /** Loads the radius list (fails the whole load), the Europe list and the world feed alongside; re-renders after. */
 function nbEnsure(){if(!P||!P.h||!nbOn('q'))return;const s=nbSettings(),now=Date.now()/1000,lat=P.lat,lon=P.lon;
   const key=[lat.toFixed(4),lon.toFixed(4),s.radiusKm,s.minMagnitude,s.days].join('|');
@@ -311,7 +311,8 @@ function nbMapData(){const M=NB.map,Q=nbQuakeClass(),B=nbBoltClass(),F=nbFlameCl
   if(M.sel&&!nbFind(M.sel.id))nbSelect(null);else if(M.sel)nbSelect({...M.sel,zoom:0})}
 function nbSelect(q){const M=NB.map;if(!M||!M.map)return;if(M.ring){M.ring.remove();M.ring=null}M.sel=q;if(!q)return;const at=[q.lat,q.lon];
   M.ring=window.L.circleMarker(at,{radius:(q.r||6)+5,color:'#FFFFFF',weight:2.5,fill:false,interactive:false}).addTo(M.map);
-  if(q.zoom){M.touched=true;M.map.flyTo(at,Math.max(M.map.getZoom(),q.zoom),{duration:.8})}}
+  // A map without a size yet (the tab is being built) cannot fly; renderNearby selects again once it is laid out.
+  if(q.zoom){const sz=M.map.getSize();if(!sz.x||!sz.y)return;M.touched=true;M.map.flyTo(at,Math.max(M.map.getZoom(),q.zoom),{duration:.8})}}
 /** The legend behind the (i): the symbols of the selected types with their real colours, area, location, outside (mapLegend). */
 function nbLegend(){const M=NB.map,el=M.box.querySelector('#nbLegend'),km=nbSettings().radiusKm,q=nbOn('q'),l=nbOn('l'),f=nbOn('f');
   const row=(sym,t)=>`<div class="lg">${sym}<span>${esc(t)}</span></div>`,band=list=>`<div class="lb">${list.join('')}</div>`;
@@ -435,14 +436,24 @@ function nbPillsHtml(){const t=nbTypes(),q=nbQuakes(),l=nbLight(),f=nbFire();
     return `<button class="nbPill${on?' on':''}" data-nbtype="${k}" role="checkbox" aria-checked="${on}" aria-label="${esc(label)}" data-tip="${esc(en?label:name+' – '+_t('Pribudne neskôr'))}"${en?'':' aria-disabled="true"'}>${glyph(g,on?C.text:C.muted,16)}${count!=null?`<span>${count}</span>`:''}</button>`};
   return `<div class="nbPills">${pill('q','SetQuake',_t('Zemetrasenia'),q?q.events.length:null)}${pill('l','Bolt',_t('Blesky'),l?l.storms.length:null)}${pill('f','Fire',_t('Požiare'),f?f.fires.length:null)}</div>`}
 
+/** From a nearby notification ("nearby:<id>": an earthquake, a strike L: or a detection D:): the Nearby events tab, the row of
+ *  its earthquake, storm or fire opens once the data are there (outside the radius above the list); when it is no longer in
+ *  the data, nothing opens. A new target first closes the opened row (AlertEvents.kt focusId). */
+function openNearbyFocus(id){NB.want=id||null;NB.sel=null;NB.outside=null;openAlertsOn(1)}
+function nbApplyFocus(){if(!NB.want)return null;const e=nbFind(NB.want);
+  if(e){NB.want=null;NB.reveal=e.id;nbOpen(e,null);if(!nbItems().some(x=>x.id===e.id)){NB.outside=e;plAsk(e,true)}return e}
+  if(!nbBusy()&&(!nbOn('q')||NB.data||NB.failed)&&(!nbOn('l')||LT.data||LT.failed)&&(!nbOn('f')||FR.data||FR.failed))NB.want=null;return null}
 /** The Nearby events tab: the map with the type pills under it on the left, "Prehľad udalostí" on the right (one column on narrow windows). */
-function renderNearby(){nbEnsure();ltStart();frStart();PL.failed.clear();
+function renderNearby(){nbEnsure();ltStart();frStart();PL.failed.clear();const focused=nbApplyFocus();
   const failed=(nbOn('q')&&NB.failed)||(nbOn('l')&&LT.failed)||(nbOn('f')&&FR.failed);
   $('content').innerHTML=`${failed?`<div class="nbFailed">${_t('Udalosti sa nepodarilo načítať. To neznamená, že žiadne neboli.')}</div>`:''}
     <div class="alertsGrid nbGrid2"><div class="alCol nbMapCol"><div class="card nbMapCard"><div id="nbMapSlot"></div></div>${nbPillsHtml()}</div>
     <div class="card"><div class="cardHead" style="margin-left:0"><span>${_t('Prehľad udalostí')}</span></div><div class="nbList" id="nbList">${nbListHtml()}</div></div></div>`;
   const M=nbMapBox();$('nbMapSlot').replaceWith(M.box);nbMapLoading(nbBusy());
   if(M.map){M.map.invalidateSize(false);nbMapPlace();nbMapData()}
+  if(focused&&M.map)nbSelect({...nbTarget(focused),zoom:nbDetailZoom(focused)});
   document.querySelectorAll('[data-nbtype]').forEach(b=>b.onclick=()=>{const k=b.dataset.nbtype;if(!NB_ENABLED.includes(k))return;hideTip();nbToggleType(k);
     if(NB.sel&&!nbItems().some(x=>x.id===NB.sel))nbOpen(null,null);if(NB.tapped&&!nbFind(NB.tapped))nbPopClose();keepScroll(renderAlerts)});
-  bindNbList()}
+  bindNbList();
+  // The row opened from a notification stays scrolled into view while the other types still load and move it down.
+  if(NB.reveal){const d=NB.sel===NB.reveal&&$('nbDetail');if(d)setTimeout(()=>d.scrollIntoView({block:'nearest'}),60);else NB.reveal=null;if(!nbBusy())NB.reveal=null}}

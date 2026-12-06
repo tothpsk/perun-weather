@@ -137,6 +137,11 @@ const setInfo=(key,title,text)=>{HELP[key]=[title,htext(text)];return info(text,
 // A settings card with its title inside, as Android SettingsCategory.
 const scard=(title,body,inf='')=>`<div class="card scard"><div class="scTitle"><h3>${title}</h3>${inf}</div>${body}</div>`;
 const sgroup=(label,body,inf='')=>`<div class="sgroup"><div class="sgHead"><span>${label}</span>${inf}</div>${body}</div>`;
+/** The click of a notification (AlertsNavigation.kt alertsTarget): "nearby:<id>" the Nearby events tab with that event open,
+ *  "danger:<date>" the fire danger panel with that day open, forecast/air/now that screen, otherwise the Alerts tab. */
+function openNotified(view){const v=String(view||'');
+  if(v.startsWith('nearby:'))return openNearbyFocus(v.slice(7));if(v.startsWith('danger:'))return openDangerFocus(v.slice(7));
+  if(['forecast','air','now'].includes(v))return go(v);AL.sel=null;openAlertsOn(0)}
 // ---------- notifications (Android Notifications.kt; on the desktop they come while the app runs) ----------
 const NT_DEF={enabled:false,alerts:true,alertLevel:'yellow',alertScope:'active',alertLocations:[],rules:[],daily:false,dailyHour:7,tomorrow:false,tomorrowHour:18,
   status:false,statusParam:'temp',statusLoc:'active',dailyLoc:'active',tomorrowLoc:'active'};
@@ -148,7 +153,9 @@ const NT_SPECS=[['temp','weather','temp'],['feels','weather','temp'],['precip','
   ['visibility','weather','km'],['pressure','weather','pres'],['aqi','air','plain'],['pm2_5','air','dust'],['pm10','air','dust'],['nitrogen_dioxide','air','gas'],
   ['ozone','air','gas'],['sulphur_dioxide','air','gas'],['carbon_monoxide','air','gas'],['alder_pollen','pollen','pollen'],['birch_pollen','pollen','pollen'],
   ['grass_pollen','pollen','pollen'],['mugwort_pollen','pollen','pollen'],['ragweed_pollen','pollen','pollen'],['olive_pollen','pollen','pollen'],
-  ['ev_storm','events','event'],['ev_hail','events','event'],['ev_fog','events','event'],['ev_snow','events','event'],['ev_freezing','events','event'],['ev_heavy','events','event']];
+  ['ev_storm','events','event'],['ev_hail','events','event'],['ev_fog','events','event'],['ev_snow','events','event'],['ev_freezing','events','event'],['ev_heavy','events','event'],
+  // Android 1.6.0: fire danger with the phenomena, the group Nearby events (nearby.py, NearbyNotify.kt).
+  ['ev_fire_danger','events','danger'],['nb_quake','nearby','nearby'],['nb_lightning','nearby','nearby'],['nb_fire','nearby','nearby']];
 const NT_KIND=Object.fromEntries(NT_SPECS.map(x=>[x[0],x[2]]));
 const NT_STATUS=['temp','feels','precip','snow','prob','wind','gust','cloud','uv','humidity','dew','pressure','visibility','aqi','pm2_5','pm10','nitrogen_dioxide','ozone',
   'sulphur_dioxide','carbon_monoxide','alder_pollen','birch_pollen','grass_pollen','mugwort_pollen','ragweed_pollen','olive_pollen'];
@@ -157,8 +164,18 @@ const ntName=k=>({temp:_t('Teplota'),feels:_t('Pocitová teplota'),precip:_t('Zr
   aqi:_t('Index kvality ovzdušia'),pm2_5:_t('Prachové častice PM2.5'),pm10:_t('Prachové častice PM10'),nitrogen_dioxide:_t('Oxid dusičitý (NO₂)'),
   ozone:_t('Ozón (O₃)'),sulphur_dioxide:_t('Oxid siričitý (SO₂)'),carbon_monoxide:_t('Oxid uhoľnatý (CO)'),alder_pollen:_t('Jelša'),birch_pollen:_t('Breza'),
   grass_pollen:_t('Trávy'),mugwort_pollen:_t('Palina'),ragweed_pollen:_t('Ambrózia'),olive_pollen:_t('Oliva'),ev_storm:_t('Búrka'),ev_hail:_t('Búrka s krupobitím'),
-  ev_fog:_t('Hmla'),ev_snow:_t('Sneženie'),ev_freezing:_t('Mrznúci dážď alebo mrholenie'),ev_heavy:_t('Silný dážď')})[k]||k;
-const ntGroup=g=>({weather:_t('Počasie'),air:_t('Ovzdušie'),pollen:_t('Peľ'),events:_t('Javy')})[g];
+  ev_fog:_t('Hmla'),ev_snow:_t('Sneženie'),ev_freezing:_t('Mrznúci dážď alebo mrholenie'),ev_heavy:_t('Silný dážď'),
+  ev_fire_danger:_t('Požiarne nebezpečenstvo'),nb_quake:_t('Zemetrasenie'),nb_lightning:_t('Blesk'),nb_fire:_t('Požiar')})[k]||k;
+const ntGroup=g=>({weather:_t('Počasie'),air:_t('Ovzdušie'),pollen:_t('Peľ'),events:_t('Javy'),nearby:_t('Udalosti v okolí')})[g];
+// The choices of the Nearby events and fire danger rules (NearbyRules): threshold and extra of the Android rule JSON.
+const NB_RULE={mags:[2,2.5,3,3.5,4,4.5,5,5.5,6],quakeKm:[50,100,300,500,1000],lightKm:[10,25,50,100],renotify:[15,30,60,120],fireKm:[10,25,50,100],classes:[2,3,4]};
+const NB_RULE_DEF={nb_quake:[3,300],nb_lightning:[25,30],nb_fire:[25,0],ev_fire_danger:[3,1]};
+const ntWithin=km=>_t('do $1 km').replace('$1',Math.round(km));
+function nbRuleLabel(r){const x=Math.round(r.extra||0);
+  if(r.metric==='nb_quake')return _t('Zemetrasenie')+' · M ≥ '+num(r.threshold,1)+' · '+ntWithin(x);
+  if(r.metric==='nb_fire')return _t('Požiar')+' · '+ntWithin(r.threshold);
+  if(r.metric==='ev_fire_danger')return _t('Požiarne nebezpečenstvo')+' · '+_t('od triedy $1').replace('$1',(FD_CLASSES[Math.max(0,Math.min(5,Math.round(r.threshold)))]||FD_CLASSES[3]).label)+' · '+((r.extra||0)>=.5?_t('zajtra'):_t('dnes'));
+  return _t('Blesk')+' · '+ntWithin(r.threshold)+' · '+_t('znova najskôr o $1 min').replace('$1',x)}
 // canonical value → shown value, unit, decimals; and back
 function ntShow(k,v){const kind=NT_KIND[k];
   switch(kind){case'temp':return[cT(v),uT(),0];case'wind':return[cW(v),uW(),dW()];case'rain':return[cR(v),uRh(),dR(1)];case'snow':return[cS(v),uS()+'/h',dR(1)];
@@ -168,7 +185,7 @@ function ntBack(k,x){const kind=NT_KIND[k];
   switch(kind){case'temp':return UNITS.temp==='f'?(x-32)/1.8:x;case'wind':return x*W_DIV[UNITS.wind];case'rain':return UNITS.prec==='in'?x*25.4:x;
     case'snow':return UNITS.prec==='in'?x*2.54:x;case'pres':return x*P_DIV[UNITS.pres];case'km':return x*1000;case'gas':return PPB()?x/(GASF[k]||1):x;default:return x}}
 const ntVal=(k,v)=>{const[x,u,d]=ntShow(k,v);const dd=Math.abs(x-Math.round(x))<.05?0:Math.max(d,1);return num(x,dd)+(u?' '+u:'')};
-const ntRuleLabel=r=>NT_KIND[r.metric]==='event'?ntName(r.metric)+' · '+_t('predpoveď do ')+Math.round(r.threshold)+' h'
+const ntRuleLabel=r=>NT_KIND[r.metric]==='nearby'||NT_KIND[r.metric]==='danger'?nbRuleLabel(r):NT_KIND[r.metric]==='event'?ntName(r.metric)+' · '+_t('predpoveď do ')+Math.round(r.threshold)+' h'
   :ntName(r.metric)+(r.above?' ≥ ':' ≤ ')+ntVal(r.metric,r.threshold);
 const ntPlaceName=sel=>{const s=APP.state,keys=s.location_keys||[];return(sel||'active').split(';').map(p=>p==='active'?_t('Aktívna lokalita'):(s.locations||[])[keys.indexOf(p)]?.name).filter(Boolean).join(', ')||_t('Aktívna lokalita')};
 function ntSummary(){const n=ntGet();if(!n.enabled)return _t('Vypnuté');
@@ -195,7 +212,7 @@ function ntPage(head){const n=ntGet(),s=APP.state,keys=s.location_keys||[];
     ${n.alerts?sgroup(_t('Minimálna úroveň'),chips('ntlv',[['yellow',_t('Žltá a vyššie')],['orange',_t('Oranžová a vyššie')],['red',_t('Iba červená')]],n.alertLevel))
       +sgroup(_t('Lokality'),chips('ntsc',[['active',_t('Aktívna')],['all',_t('Všetky uložené')],['custom',_t('Vlastný výber')]],n.alertScope)+places,
         setInfo('setNtScope',_t('Lokality'),_t('Výstrahy aktívnej lokality sa berú z práve načítanej predpovede. Ostatné lokality sa pri obnovení načítajú navyše, najviac raz za 15 minút.'))):''}</div>
-  <div class="card scard">${T(_t('Vlastné pravidlá'),setInfo('setNtRules',_t('Vlastné pravidlá'),_t('Pravidlo sa vyhodnocuje z aktuálnych hodnôt zvolenej lokality pri každom obnovení. Upozorní raz pri prekročení a znova až po návrate hodnoty o desatinu prahu späť.')+'\n\n'+_t('Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky zatiaľ nie je dostupné, aplikácia nemá otvorený zdroj detekcie bleskov.')))}
+  <div class="card scard">${T(_t('Vlastné pravidlá'),setInfo('setNtRules',_t('Vlastné pravidlá'),_t('Pravidlo sa vyhodnocuje z aktuálnych hodnôt zvolenej lokality pri každom obnovení. Upozorní raz pri prekročení a znova až po návrate hodnoty o desatinu prahu späť.')+'\n\n'+_t('Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky, zemetrasenia a požiare je v skupine Udalosti v okolí.')))}
     ${rules}<div class="aboutBtns ntAdd"><button class="pill" id="ntAdd">${_t('Pridať pravidlo')}</button></div></div>
   <div class="card scard">${T(_t('Denné prehľady'),setInfo('setNtSum',_t('Denné prehľady'),_t('Prehľad sa doručí v prvých dvoch hodinách od zvoleného času, ak je aplikácia spustená. Načíta sa nezávisle od intervalu obnovovania.')))}
     ${tg('daily',_t('Denný prehľad'),_t('Ráno: počasie na dnes, teploty, zrážky, nárazy vetra, UV, východ a západ Slnka.'),n.daily)}
@@ -212,15 +229,15 @@ function ruleDlg(){let d=$('ruleDlg');if(d)return d;d=document.createElement('di
   d.addEventListener('close',()=>{RULE=null});return d}
 function openRule(i){const n=ntGet(),r=i==null?{id:'r'+Date.now().toString(36),metric:'temp',above:true,threshold:30,loc:'active'}:{...n.rules[i]};
   RULE={i,r,q:''};ruleDlg().showModal();drawRule()}
-function drawRule(){const d=ruleDlg(),{r,i,q}=RULE,ev=NT_KIND[r.metric]==='event',s=APP.state,keys=s.location_keys||[];
-  const qq=q.trim().toLowerCase(),list=['weather','air','pollen','events'].map(g=>{const it=NT_SPECS.filter(x=>x[1]===g&&(!qq||ntName(x[0]).toLowerCase().includes(qq)));
+function drawRule(){const d=ruleDlg(),{r,i,q}=RULE,ev=NT_KIND[r.metric]==='event',nb=NT_KIND[r.metric]==='nearby',dg=NT_KIND[r.metric]==='danger',s=APP.state,keys=s.location_keys||[];
+  const qq=q.trim().toLowerCase(),list=['weather','air','pollen','events','nearby'].map(g=>{const it=NT_SPECS.filter(x=>x[1]===g&&(!qq||ntName(x[0]).toLowerCase().includes(qq)));
     return it.length?`<div class="ruleGrp">${ntGroup(g)}</div>`+it.map(x=>`<button class="ruleMetric${x[0]===r.metric?' on':''}" data-rm="${x[0]}">${esc(ntName(x[0]))}</button>`).join(''):''}).join('')||`<div class="ts">${_t('Nič sa nenašlo')}</div>`;
   const[x,u,dec]=ntShow(r.metric,r.threshold),sel=new Set((r.loc||'active').split(';'));
   const locs=[['active',_t('Aktívna lokalita')],...(s.locations||[]).map((l,j)=>[keys[j]||'',l.name])];
   const prev=d.querySelector('.ruleList')?.scrollTop;
   d.innerHTML=`<div class="helpHead"><h3>${i==null?_t('Pridať pravidlo'):_t('Upraviť pravidlo')}</h3><button class="iconBtn" id="ruleClose" aria-label="${_t('Zavrieť')}"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3.88 3.88l16.25 16.25M20.12 3.88L3.88 20.12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button></div>
   ${sgroup(_t('Veličina'),`<input id="ruleQ" type="search" placeholder="${_t('Hľadať')}" value="${esc(q)}" autocomplete="off"><div class="ruleList">${list}</div>`)}
-  ${ev?sgroup(_t('Predpoveď na najbližšie'),chips('rw',[[1,'1 h'],[3,'3 h'],[6,'6 h']],Math.round(r.threshold)))
+  ${nb||dg?nbRuleControls(r):ev?sgroup(_t('Predpoveď na najbližšie'),chips('rw',[[1,'1 h'],[3,'3 h'],[6,'6 h']],Math.round(r.threshold)))
     :sgroup(_t('Podmienka'),`<div class="ruleCond">${chips('ra',[['1','≥'],['0','≤']],r.above?'1':'0').replace('class="chipRow"','class="chipRow" title="'+_t('≥ dosiahne alebo prekročí · ≤ klesne na alebo pod')+'"')}<label class="ruleTh"><input id="ruleTh" type="number" step="${dec?Math.pow(10,-dec):1}" value="${+x.toFixed(Math.max(dec,1))}"><span>${u||_t('hodnota')}</span></label></div>`)}
   ${sgroup(_t('Lokalita'),`<div class="ntPlaces">${locs.map(([k,l])=>`<label class="ntPlace"><input type="checkbox" data-rl="${esc(k)}"${sel.has(k)?' checked':''}> ${esc(l)}</label>`).join('')}</div>`)}
   <div class="dlgBtns">${i!=null?`<button class="pill" id="ruleDel">${_t('Odstrániť')}</button>`:''}<button class="pill on" id="ruleSave">${_t('Uložiť')}</button></div>`;
@@ -228,17 +245,32 @@ function drawRule(){const d=ruleDlg(),{r,i,q}=RULE,ev=NT_KIND[r.metric]==='event
   if(prev!=null)rl.scrollTop=prev;else if(onM)rl.scrollTop=Math.max(0,onM.offsetTop-rl.offsetTop-40);
   $('ruleClose').onclick=()=>d.close();
   const qi=$('ruleQ');qi.oninput=()=>{RULE.q=qi.value;drawRule();const n2=$('ruleQ');n2.focus();n2.setSelectionRange(n2.value.length,n2.value.length)};
-  d.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const m=b.dataset.rm,wasEv=NT_KIND[r.metric]==='event';if(m===r.metric)return;r.metric=m;
-    if(NT_KIND[m]==='event')r.threshold=3,r.above=true;else{const def={temp:30,feels:30,precip:5,snow:1,prob:70,wind:40,gust:60,cloud:90,uv:6,humidity:90,dew:18,visibility:1000,pressure:1000,aqi:60}[m];
+  d.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const m=b.dataset.rm,wasEv=['event','nearby','danger'].includes(NT_KIND[r.metric]);if(m===r.metric)return;r.metric=m;r.extra=0;
+    if(NB_RULE_DEF[m])r.threshold=NB_RULE_DEF[m][0],r.extra=NB_RULE_DEF[m][1],r.above=true;else if(NT_KIND[m]==='event')r.threshold=3,r.above=true;else{const def={temp:30,feels:30,precip:5,snow:1,prob:70,wind:40,gust:60,cloud:90,uv:6,humidity:90,dew:18,visibility:1000,pressure:1000,aqi:60}[m];
       r.threshold=def!=null?def:NT_KIND[m]==='pollen'?50:NT_KIND[m]==='gas'?(m==='carbon_monoxide'?1000:100):25;if(wasEv)r.above=true}
     drawRule()});
   d.querySelectorAll('[data-rw]').forEach(b=>b.onclick=()=>{r.threshold=+b.dataset.rw;drawRule()});
+  d.querySelectorAll('[data-rnt]').forEach(b=>b.onclick=()=>{r.threshold=+b.dataset.rnt;drawRule()});
+  d.querySelectorAll('[data-rnx]').forEach(b=>b.onclick=()=>{r.extra=+b.dataset.rnx;drawRule()});
   d.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{r.above=b.dataset.ra==='1';rTh();drawRule()});
   const rTh=()=>{const t=$('ruleTh');if(t&&t.value!==''&&isFinite(+t.value))r.threshold=ntBack(r.metric,+t.value)};
   const th=$('ruleTh');if(th)th.onchange=rTh;
   d.querySelectorAll('[data-rl]').forEach(c=>c.onchange=()=>{const on=[...d.querySelectorAll('[data-rl]:checked')].map(x=>x.dataset.rl).filter(Boolean);r.loc=(on.length?on:['active']).join(';')});
   $('ruleSave').onclick=()=>{rTh();const rules=[...ntGet().rules];if(i==null)rules.push(r);else rules[i]=r;d.close();ntSet({rules})};
   const del=$('ruleDel');if(del)del.onclick=()=>{const rules=ntGet().rules.filter((_x,j)=>j!==i);d.close();ntSet({rules})}}
+/** The editor of a Nearby events or fire danger rule (RuleSheet: nearby, danger): chips and the note of the rule. */
+function nbRuleControls(r){const km=list=>list.map(k=>[k,k+' km']),note=t=>`<div class="ts ntNote">${t}</div>`;
+  if(r.metric==='nb_quake')return sgroup(_t('Magnitúda aspoň'),chips('rnt',NB_RULE.mags.map(m=>[m,num(m,1)]),r.threshold))
+    +sgroup(_t('Vzdialenosť do'),chips('rnx',km(NB_RULE.quakeKm),Math.round(r.extra||0)))+note(ntNearbyNote());
+  if(r.metric==='nb_fire')return sgroup(_t('Požiar bližšie ako'),chips('rnt',km(NB_RULE.fireKm),Math.round(r.threshold)))+note(_t(NT_FIRE_NOTE));
+  if(r.metric==='nb_lightning')return sgroup(_t('Vzdialenosť do'),chips('rnt',km(NB_RULE.lightKm),Math.round(r.threshold)))
+    +sgroup(_t('Znova upozorniť najskôr o'),chips('rnx',NB_RULE.renotify.map(m=>[m,m+' min']),Math.round(r.extra||0)))+note(ntNearbyNote());
+  return sgroup(_t('Požiarne nebezpečenstvo od triedy'),chips('rnt',NB_RULE.classes.map(c=>[c,FD_CLASSES[c].label]),Math.round(r.threshold)))
+    +sgroup(_t('Pre deň'),chips('rnx',[[0,_t('dnes')],[1,_t('zajtra')]],(r.extra||0)>=.5?1:0))+note(_t(NT_DANGER_NOTE))}
+// Android nt_nb_note without its last sentence (the Do Not Disturb setting of the channel is Android only).
+const ntNearbyNote=()=>_t('Kontroluje sa pri obnovení na pozadí, najčastejšie každých 15 minút, a údaje o bleskoch môžu meškať až asi 30 minút. Nie je to včasné varovanie. Každé zemetrasenie upozorní raz; búrka sa so zvukom ohlási ako nová a ďalšie blesky potichu aktualizujú tú istú notifikáciu.');
+const NT_FIRE_NOTE='Kontroluje sa pri obnovení na pozadí. Každý požiar upozorní raz; znova len vtedy, keď ho družice zachytia aspoň 12 h po poslednom upozornení, medzitým nové detekcie potichu aktualizujú tú istú notifikáciu. V skupine „Udalosti v okolí“. Detekcie z družíc meškajú asi 3 h – nie je to hlásenie požiaru.';
+const NT_DANGER_NOTE='Raz denne pre lokalitu a pravidlo, najskôr o 7:00, spolu s upozorneniami lokality. Kliknutie otvorí požiarne nebezpečenstvo vo Výstrahách. Predpoveď EFFIS (ECMWF), nie oficiálna výstraha.';
 function hookNotifications(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(f);
   q('[data-bg]',c=>c.onchange=()=>{APP.state[c.dataset.bg]=c.checked;if(c.dataset.bg==='background'&&!c.checked)APP.state.autostart=false;setSetting(c.dataset.bg,c.checked);renderSettings()});
   q('[data-nt]',c=>c.onchange=()=>ntSet({[c.dataset.nt]:c.checked}));

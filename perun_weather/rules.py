@@ -33,6 +33,9 @@ SPECS = [
     ("ragweed_pollen", "pollen", "pollen", 0, 5.0), ("olive_pollen", "pollen", "pollen", 0, 5.0),
     ("ev_storm", "event", "events", 0, 0.0), ("ev_hail", "event", "events", 0, 0.0), ("ev_fog", "event", "events", 0, 0.0),
     ("ev_snow", "event", "events", 0, 0.0), ("ev_freezing", "event", "events", 0, 0.0), ("ev_heavy", "event", "events", 0, 0.0),
+    # Android 1.6.0: fire danger with the phenomena, the Nearby events group (nearby.py).
+    ("ev_fire_danger", "danger", "events", 0, 0.0), ("nb_quake", "nearby", "nearby", 1, 0.0),
+    ("nb_lightning", "nearby", "nearby", 0, 0.0), ("nb_fire", "nearby", "nearby", 0, 0.0),
 ]
 SPEC = {s[0]: s for s in SPECS}
 EVENT_CODES = {"ev_storm": {95, 96, 99}, "ev_hail": {96, 99}, "ev_fog": {45, 48}, "ev_snow": {71, 73, 75, 77, 85, 86},
@@ -58,7 +61,8 @@ NAMES = {
            "ozone": "Ozón (O₃)", "sulphur_dioxide": "Oxid siričitý (SO₂)", "carbon_monoxide": "Oxid uhoľnatý (CO)",
            "alder_pollen": "Jelša", "birch_pollen": "Breza", "grass_pollen": "Trávy", "mugwort_pollen": "Palina",
            "ragweed_pollen": "Ambrózia", "olive_pollen": "Oliva", "ev_storm": "Búrka", "ev_hail": "Búrka s krupobitím",
-           "ev_fog": "Hmla", "ev_snow": "Sneženie", "ev_freezing": "Mrznúci dážď alebo mrholenie", "ev_heavy": "Silný dážď"},
+           "ev_fog": "Hmla", "ev_snow": "Sneženie", "ev_freezing": "Mrznúci dážď alebo mrholenie", "ev_heavy": "Silný dážď",
+           "ev_fire_danger": "Požiarne nebezpečenstvo", "nb_quake": "Zemetrasenie", "nb_lightning": "Blesk", "nb_fire": "Požiar"},
     "en": {"temp": "Temperature", "feels": "Feels like", "precip": "Precipitation", "snow": "Snow", "prob": "Precipitation probability",
            "wind": "Wind", "gust": "Wind gusts", "cloud": "Cloud cover", "uv": "UV index", "humidity": "Humidity",
            "dew": "Dew point", "visibility": "Visibility", "pressure": "Pressure", "aqi": "Air quality index",
@@ -66,7 +70,8 @@ NAMES = {
            "ozone": "Ozone (O₃)", "sulphur_dioxide": "Sulphur dioxide (SO₂)", "carbon_monoxide": "Carbon monoxide (CO)",
            "alder_pollen": "Alder", "birch_pollen": "Birch", "grass_pollen": "Grass", "mugwort_pollen": "Mugwort",
            "ragweed_pollen": "Ragweed", "olive_pollen": "Olive", "ev_storm": "Thunderstorm", "ev_hail": "Thunderstorm with hail",
-           "ev_fog": "Fog", "ev_snow": "Snowfall", "ev_freezing": "Freezing rain or drizzle", "ev_heavy": "Heavy rain"},
+           "ev_fog": "Fog", "ev_snow": "Snowfall", "ev_freezing": "Freezing rain or drizzle", "ev_heavy": "Heavy rain",
+           "ev_fire_danger": "Fire danger", "nb_quake": "Earthquake", "nb_lightning": "Lightning", "nb_fire": "Fire"},
 }
 TEXT = {
     "sk": {"window": "predpoveď do %d h", "until": "Do %s", "model": "Podľa predpovede modelu, nejde o pozorovanie",
@@ -98,15 +103,24 @@ def normalize(raw: dict) -> dict:
         except ValueError:
             src = []
     for r in src if isinstance(src, list) else []:
-        if not isinstance(r, dict) or r.get("metric") not in SPEC:
+        if not isinstance(r, dict):
+            continue
+        # The fire danger rule of an earlier Android build was in the Nearby events group (migratedRuleMetric).
+        metric = "ev_fire_danger" if r.get("metric") == "nb_fire_danger" else r.get("metric")
+        if metric not in SPEC:
             continue
         try:
             th = float(r.get("threshold"))
         except (TypeError, ValueError):
             continue
+        try:
+            extra = float(r.get("extra", 0.0))
+        except (TypeError, ValueError):
+            extra = 0.0
+        # extra: earthquake km, lightning re-notify minutes, fire danger day (0 today, 1 tomorrow); 0 for the others.
         rules.append({"id": str(r.get("id") or hashlib.sha1(json.dumps(r, sort_keys=True).encode()).hexdigest()[:10]),
-                      "metric": r["metric"], "above": bool(r.get("above", True)), "threshold": th,
-                      "loc": str(r.get("loc") or "active")})
+                      "metric": metric, "above": bool(r.get("above", True)), "threshold": th,
+                      "loc": str(r.get("loc") or "active"), "extra": extra})
     hour = lambda k, d, opts: int(raw.get(k)) if isinstance(raw.get(k), (int, float)) and int(raw.get(k)) in opts else d
     return {"rules": rules, "daily": bool(raw.get("daily", False)), "dailyHour": hour("dailyHour", 7, DAILY_HOURS),
             "tomorrow": bool(raw.get("tomorrow", False)), "tomorrowHour": hour("tomorrowHour", 18, TOMORROW_HOURS),
@@ -172,6 +186,9 @@ def value_text(key: str, v: float, u: dict, lang: str, compact: bool = False) ->
 
 
 def rule_label(r: dict, u: dict, lang: str) -> str:
+    if SPEC[r["metric"]][1] in ("nearby", "danger"):
+        from .nearby import rule_label as nearby_label
+        return nearby_label(r, lang)
     name = NAMES[lang][r["metric"]]
     if SPEC[r["metric"]][1] == "event":
         return name + " · " + TEXT[lang]["window"] % max(1, min(6, int(r["threshold"])))
@@ -284,16 +301,27 @@ def loc_match(sel: str, key: str, active: bool) -> bool:
     return any((p == "active" and active) or p == key for p in (sel or "active").split(";"))
 
 
-def evaluate_place(key: str, name: str, series, rules: list[dict], u: dict, lang: str, now: float, state: dict):
+def rule_nid(r: dict, key: str) -> str:
+    return "rule-" + hashlib.sha256((r["id"] + "|" + key).encode()).hexdigest()[:16]
+
+
+def evaluate_place(key: str, name: str, series, rules: list[dict], u: dict, lang: str, now: float, state: dict, loc=None):
     """Notifications of the rules of one place: (to_show, ids_to_withdraw)."""
     flags = state.setdefault("flags", {})
     shown = state.setdefault("shown", {})
     show, gone = [], []
     off = series.get("off", 0)
+    danger = [r for r in rules if SPEC[r["metric"]][1] == "danger"]
+    if danger and loc is not None:
+        # Once a day per rule from 07:00 of the place; the day announced is kept so the next runs stay quiet.
+        from .nearby import check_danger
+        show += check_danger(key, loc, danger, series, lang, now, state, lambda r: rule_nid(r, key))
     for r in rules:
+        if SPEC[r["metric"]][1] in ("danger", "nearby"):
+            continue
         spec = SPEC[r["metric"]]
         flag = r["id"] + "|" + key
-        nid = "rule-" + hashlib.sha256(flag.encode()).hexdigest()[:16]
+        nid = rule_nid(r, key)
         was = bool(flags.get(flag))
         until = None
         if spec[1] == "event":
@@ -367,7 +395,8 @@ def check(settings, payload, lang: str, now: float | None = None, cache: dict | 
     last = state.setdefault("scan", {})
     for loc in settings.locations:
         key = place_key(loc)
-        mine = [r for r in n["rules"] if loc_match(r["loc"], key, loc is active)]
+        # The Nearby events rules have their own check (nearby.py), not tied to the forecast.
+        mine = [r for r in n["rules"] if loc_match(r["loc"], key, loc is active) and SPEC[r["metric"]][1] != "nearby"]
         if not mine:
             continue
         try:
@@ -381,14 +410,13 @@ def check(settings, payload, lang: str, now: float | None = None, cache: dict | 
             if not series:
                 continue
             last[key] = now
-            s, g = evaluate_place(key, loc.name, series, mine, u, lang, now, state)
+            s, g = evaluate_place(key, loc.name, series, mine, u, lang, now, state, loc)
             shown += s
             gone += g
         except Exception as exc:  # noqa: BLE001 - one place never stops the others
             print(f"[Perun Weather] rules for {loc.name}: {exc}")
     # A removed rule takes its notification with it.
-    ids = {"rule-" + hashlib.sha256((r["id"] + "|" + place_key(l)).encode()).hexdigest()[:16]
-           for r in n["rules"] for l in settings.locations}
+    ids = {rule_nid(r, place_key(l)) for r in n["rules"] for l in settings.locations}
     for nid in [i for i in state.get("shown", {}) if i not in ids]:
         state["shown"].pop(nid, None)
         gone.append(nid)

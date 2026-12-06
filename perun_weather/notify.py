@@ -282,6 +282,18 @@ def hazard_svg(kind: str, level: str, size: int = 64) -> bytes:
             f'<path d="{path}" fill="none" stroke="{color}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>').encode()
 
 
+def message_svg(m: dict, size: int = 64) -> bytes:
+    """The icon of a notification: its own glyph (nearby.py: seismogram, bolt, flame in the colour of the event) or
+    the warning icon of its hazard."""
+    ic = m.get("icon")
+    if isinstance(ic, dict) and ic.get("d"):
+        paint = (f'fill="{ic["color"]}" stroke="none"' if ic.get("fill") else
+                 f'fill="none" stroke="{ic["color"]}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"')
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 24 24">'
+                f'<path d="{ic["d"]}" {paint}/></svg>').encode()
+    return hazard_svg(m.get("hazard", "Generic"), m.get("level", "neutral"), size)
+
+
 _PATHS: dict | None = None
 
 
