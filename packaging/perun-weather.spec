@@ -1,5 +1,5 @@
 Name:           perun-weather
-Version:        6.0.3
+Version:        6.1.0
 Release:        1%{?dist}
 Summary:        Weather, made visible - interactive charts powered by Open-Meteo
 
@@ -60,6 +60,11 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.tothpsk.Per
 %{_datadir}/icons/hicolor/symbolic/apps/io.github.tothpsk.PerunWeather-symbolic.svg
 
 %changelog
+* Sun Dec 06 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 6.1.0-1
+- Fire danger: EFFIS forecast tile on Now and a six-day panel in Alerts
+- Alerts: tabs Alerts and Nearby events with earthquakes, lightning and fires on a map
+- Notifications for fire danger, earthquakes, lightning and fires
+- Parity with Android 1.6.0: curves and cursor to 24:00, dew point range, short footer
 * Wed Dec 02 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 6.0.3-1
 - In-app confirmation for removing places and custom charts
 - Storm radar animated as in the Android app: bolts flash on their own phase
