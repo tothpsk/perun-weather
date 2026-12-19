@@ -72,24 +72,38 @@ function selectGdacs(events,s,now){const start=now-s.days*86400,by=new Map(),typ
   return [...by.values()].filter(e=>types.includes(e.type)&&e.to>=start&&gdShows(e,s,now)).sort((a,b)=>b.from-a.from||(a.id<b.id?-1:a.id>b.id?1:0))}
 
 // ---------- loading: when the tab opens, every 30 minutes while it shows, with the refresh button (past the cache) ----------
+// GDACS answers slowly (often 10 to 30 seconds), so the tab does not wait for it: the lists of the types are cached 30 minutes in memory and
+// on disk (localStorage, as parsed events), a list up to 6 hours old is shown at once while a new one is loading, and each type appears as
+// soon as its own list arrives instead of after the slowest one.
 const GD={key:'',data:null,failed:false,loading:false,timer:null,active:false,seq:0,mem:new Map()};
-/** The cached or fetched list; HTTP 204 is a list without events; when GDACS does not answer, an answer up to 6 hours old is used. */
-async function gdJson(url,force){const now=Date.now()/1000,e=GD.mem.get(url);if(e&&!force&&now-e.t<GD_CACHE_S)return e.j;
-  const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
-  try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});let j;
-    if(r.status===204)j={features:[]};else{if(!r.ok)throw new Error('HTTP '+r.status);const txt=await r.text();j=txt.trim()?JSON.parse(txt):{features:[]}}
-    for(const [k,v] of GD.mem)if(now-v.t>GD_STALE_S)GD.mem.delete(k);GD.mem.set(url,{t:now,j});return j}
-  catch(x){if(e&&now-e.t<GD_STALE_S)return e.j;throw x}finally{clearTimeout(t)}}
+const GD_STORE='perun_gdacs:';
+function gdCacheGet(url){let e=GD.mem.get(url);if(e)return e;
+  try{e=JSON.parse(localStorage.getItem(GD_STORE+url)||'null')}catch(x){e=null}
+  if(e&&typeof e.t==='number'&&Array.isArray(e.ev)){GD.mem.set(url,e);return e}return null}
+function gdCachePut(url,e){GD.mem.set(url,e);
+  try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith(GD_STORE)&&k!==GD_STORE+url){const o=JSON.parse(localStorage.getItem(k)||'{}');if(!o.t||e.t-o.t>GD_STALE_S)localStorage.removeItem(k)}}
+    localStorage.setItem(GD_STORE+url,JSON.stringify(e))}catch(x){}}
+/** The list of one type; HTTP 204 is a list without events. */
+async function gdFetch(url){const c=new AbortController(),t=setTimeout(()=>c.abort(),45000);
+  try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});if(r.status===204)return {features:[]};if(!r.ok)throw new Error('HTTP '+r.status);
+    const txt=await r.text();return txt.trim()?JSON.parse(txt):{features:[]}}finally{clearTimeout(t)}}
+/** The distance and the direction from the place; the cache keeps the events without them. */
+const gdPlace=(ev,lat,lon)=>ev.map(e=>({...e,dist:nbDistKm(lat,lon,e.lat,e.lon),bearing:bearingDeg(lat,lon,e.lat,e.lon)}));
 const gdKey=s=>P?[P.lat.toFixed(4),P.lon.toFixed(4),s.radiusKm,s.days,s.volcano,s.flood,s.cyclone,s.volcanoLevel,s.floodLevel,s.cycloneLevel,s.floodCurrent,s.cycloneCategory].join('|'):'';
-function gdLoad(force){if(!P||!P.h||!nbOn('d'))return;const s=gdSettings(),lat=P.lat,lon=P.lon,key=gdKey(s),types=gdTypeList(s);
-  if(GD.key!==key){GD.data=null;GD.failed=false}GD.key=key;const seq=++GD.seq;GD.loading=true;nbMapLoading(nbBusy());const now=Date.now()/1000;
-  Promise.all(types.map(t=>gdJson(gdUrl(t,now),force).then(j=>({t,a:parseGdacs(j,lat,lon)})).catch(()=>({t,a:null})))).then(res=>{
-    if(seq!==GD.seq)return;GD.loading=false;nbMapLoading(nbBusy());
-    const missing=res.filter(r=>!r.a).map(r=>r.t);
-    if(types.length&&missing.length===types.length)GD.failed=true;
-    else{GD.failed=false;const all=selectGdacs(res.flatMap(r=>r.a?r.a.events.filter(e=>e.type===r.t):[]),s,now);
-      GD.data={all,nearby:all.filter(e=>e.dist<=s.radiusKm),settings:s,fetched:now,missing,capped:res.some(r=>r.a&&r.a.count>=GD_PAGE)}}
-    if(S.view==='alerts')keepScroll(renderAlerts)})}
+function gdLoad(force){if(!P||!P.h||!nbOn('d'))return;const s=gdSettings(),lat=P.lat,lon=P.lon,key=gdKey(s),types=gdTypeList(s),now=Date.now()/1000;
+  if(GD.key!==key){GD.data=null;GD.failed=false}GD.key=key;const seq=++GD.seq,st={},failed=new Set();let pending=0;
+  const publish=()=>{const got=types.filter(t=>st[t]);
+    if(types.length&&!got.length){if(failed.size===types.length)GD.failed=true;return}
+    GD.failed=false;const all=selectGdacs(got.flatMap(t=>gdPlace(st[t].ev,lat,lon)),s,now);
+    GD.data={all,nearby:all.filter(e=>e.dist<=s.radiusKm),settings:s,fetched:Math.max(0,...got.map(t=>st[t].t)),missing:types.filter(t=>!st[t]&&failed.has(t)),capped:got.some(t=>st[t].count>=GD_PAGE)}};
+  const draw=()=>{if(S.view==='alerts')keepScroll(renderAlerts)};
+  types.forEach(t=>{const url=gdUrl(t,now),e=gdCacheGet(url);
+    if(e&&now-e.t<GD_STALE_S)st[t]=e;
+    if(e&&!force&&now-e.t<GD_CACHE_S)return;
+    pending++;
+    gdFetch(url).then(j=>{const a=parseGdacs(j,0,0),n={t:Date.now()/1000,ev:a.events,count:a.count};gdCachePut(url,n);st[t]=n;failed.delete(t)}).catch(()=>{failed.add(t)}).then(()=>{
+      if(seq!==GD.seq)return;pending--;if(!pending){GD.loading=false;nbMapLoading(nbBusy())}publish();draw()})});
+  GD.loading=pending>0;nbMapLoading(nbBusy());publish();if(GD.data||GD.failed)draw()}
 function gdStart(){if(!nbOn('d')){gdStop();return}const key=gdKey(gdSettings());if(GD.active&&GD.key===key)return;
   GD.active=true;clearInterval(GD.timer);gdLoad(false);GD.timer=setInterval(()=>{if(S.view==='alerts'&&alShown()===1&&!document.hidden)gdLoad(false)},GD_REFRESH_MS)}
 function gdStop(){GD.active=false;clearInterval(GD.timer);GD.timer=null}
