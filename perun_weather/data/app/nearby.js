@@ -293,7 +293,7 @@ function nbMapPlace(){const M=nbMapBox(),Lf=window.L;if(!M.map)return;const s=nb
  *  above the dots. Inside the radius last (on top), each by time; outside faded. At most 2000 bolts and 2000 flames, those in
  *  the radius and the newest first. */
 function nbMapData(){const M=NB.map,Q=nbQuakeClass(),B=nbBoltClass(),F=nbFlameClass();if(!M||!M.map||!Q)return;const d=nbQuakes(),l=nbLight(),f=nbFire(),g=nbDis();
-  if(M.drawn&&M.drawnFrom===d&&M.drawnLight===l&&M.drawnFire===f&&M.drawnDis===g)return;
+  if(M.drawn&&M.drawnFrom===d&&M.drawnLight===l&&M.drawnFire===f&&M.drawnDis===g&&M.drawnTick===GD.tick)return;
   const inside=new Set(d?d.events.map(e=>e.id):[]);
   const quakes=[...(d?d.mapEvents:[])].sort((a,b)=>(inside.has(a.id)-inside.has(b.id))||(a.time-b.time)).map(e=>{const on=inside.has(e.id),c=on?magColor(e.mag):NB_OUTSIDE;
     return {id:e.id,k:'q',lat:e.lat,lon:e.lon,r:quakeDotPx(e.mag),c,g:glyphOn(c),in:on}});
@@ -305,7 +305,7 @@ function nbMapData(){const M=NB.map,Q=nbQuakeClass(),B=nbBoltClass(),F=nbFlameCl
     flames=picked.sort((a,b)=>(f.inside.has(a.id)-f.inside.has(b.id))||a.time-b.time||cmp(a,b)).map(x=>({id:x.id,k:'f',lat:x.lat,lon:x.lon,r:FLAME_PX,c:fireAge(x.time,f.fetched),in:f.inside.has(x.id)}))}
   const dis=g?gdMapItems(g):[],items=[...dis,...quakes,...flames,...bolts];
   // New data (place, radius, period, types, a reload): the bubble of the old point closes, its point may be gone or moved.
-  nbPopClose();M.dots.clearLayers();M.drawn=items;M.drawnFrom=d;M.drawnLight=l;M.drawnFire=f;M.drawnDis=g;
+  nbPopClose();M.dots.clearLayers();M.drawn=items;gdDrawTracks(M.dots,items);M.drawnFrom=d;M.drawnLight=l;M.drawnFire=f;M.drawnDis=g;M.drawnTick=GD.tick;
   items.forEach(q=>{const m=q.k==='d'?new (gdMarkerClass())([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g,icon:q.d,weight:0,opacity:q.in?1:.7}):q.k==='f'?new F([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6}):q.k==='l'?new B([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6}):new Q([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g,weight:0,opacity:q.in?1:.7});
     m.on('click',ev=>{window.L.DomEvent.stopPropagation(ev);nbTap(q.id)});M.dots.addLayer(m)});
   if(M.sel&&!nbFind(M.sel.id))nbSelect(null);else if(M.sel)nbSelect({...M.sel,zoom:0})}
