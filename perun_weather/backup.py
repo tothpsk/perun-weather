@@ -23,7 +23,12 @@ SKIP_STORES = {"perun_widget_alerts", "perun_model_availability", "perun_current
                # The cache of earthquake place names (QuakePlaces.kt), not a setting.
                "perun_quake_places"}
 SKIP_WORDS = ("apikey", "api_key", "token", "secret", "password")
-SKIP_KEYS = {"perun_background": {"lastAttempt", "lastSuccess", "lastSkipReason"}, "perun_notifications": {"sentAlerts"}}
+# What the notifications already announced (warnings, earthquakes, fires) and per rule and place "rule_<id>_<place>" (a rule
+# holds now), "rule_<id>_nbl_<place>" (storm announced), "rule_<id>_nbd_<place>" (day of fire danger announced) is bookkeeping
+# of one device: restored on another it would keep quiet what was never shown there (Android 1.6.1).
+SKIP_KEYS = {"perun_background": {"lastAttempt", "lastSuccess", "lastSkipReason"},
+             "perun_notifications": {"sentAlerts", "nearbyQuakes", "nearbyFires"}}
+SKIP_PREFIXES = {"perun_notifications": ("rule_",)}
 
 # Desktop model ids and the ids of the Android model catalogue (LocationModelCatalogue.kt).
 MODEL_TO_ANDROID = {
@@ -66,6 +71,8 @@ EVENT_DAYS = (1, 3, 7)
 EVENT_LIGHTNING_MINUTES = (15, 30, 60, 120)
 EVENT_FIRE_DAYS = (1, 3, 7)
 EVENT_TYPE_KEYS = ("showEarthquakes", "showLightning", "showFires")
+EVENT_SORTS = ("newest", "nearest", "strength", "az")
+EVENT_ORDER_FLAGS = ("eventsGroup", "eventsReversed")
 WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen", "fire_danger"]
 MARINE_TILES = ["sea_surface_temperature", "sea_level_height_msl", "wave_height", "wave_period"]
 CHARTS = ["Temp", "Rain", "Wind", "Cloud", "Uv", "Humidity", "Visibility", "Pressure"]
@@ -111,7 +118,7 @@ def _value(entry):
 
 def _keeps(store: str, key: str) -> bool:
     return (store.startswith("perun_") and store not in SKIP_STORES and key not in SKIP_KEYS.get(store, ())
-            and not any(w in key.lower() for w in SKIP_WORDS))
+            and not key.startswith(SKIP_PREFIXES.get(store, ())) and not any(w in key.lower() for w in SKIP_WORDS))
 
 
 # ---------- reading a file ----------
@@ -165,7 +172,8 @@ def _locations(settings: Settings, extra: dict) -> tuple[list, int]:
 
 def export(settings: Settings) -> str:
     extra = settings.android or {}
-    stores = copy.deepcopy(extra.get("stores") or {})
+    stores = {s: {k: e for k, e in keys.items() if _keeps(s, k)}
+              for s, keys in copy.deepcopy(extra.get("stores") or {}).items() if isinstance(keys, dict)}
     ui = settings.ui or {}
 
     def put(store, key, value):
@@ -225,6 +233,12 @@ def export(settings: Settings) -> str:
         put("perun_events", "days", int(events["days"]))
     if events.get("alertsTab") in (0, 1):
         put("perun_events", "alertsTab", int(events["alertsTab"]))
+    # Order of the Nearby events list (Android 1.6.1 EventSort.kt: eventsSort, eventsGroup, eventsReversed).
+    if events.get("eventsSort") in EVENT_SORTS:
+        put("perun_events", "eventsSort", events["eventsSort"])
+    for key in EVENT_ORDER_FLAGS:
+        if isinstance(events.get(key), bool):
+            put("perun_events", key, events[key])
     # Lightning period and the types shown on the Nearby events tab (Lightning.kt: lightningMinutes, show*).
     if events.get("lightningMinutes") in EVENT_LIGHTNING_MINUTES and not isinstance(events.get("lightningMinutes"), bool):
         put("perun_events", "lightningMinutes", int(events["lightningMinutes"]))
@@ -398,6 +412,11 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
         events["fireDays"] = fire_days
     if isinstance(get("perun_events", "fireHideLow"), bool):
         events["fireHideLow"] = get("perun_events", "fireHideLow")
+    if get("perun_events", "eventsSort") in EVENT_SORTS:
+        events["eventsSort"] = get("perun_events", "eventsSort")
+    for key in EVENT_ORDER_FLAGS:
+        if isinstance(get("perun_events", key), bool):
+            events[key] = get("perun_events", key)
     if events:
         ui["events"] = events
 

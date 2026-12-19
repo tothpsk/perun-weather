@@ -397,7 +397,7 @@ function fireCard(f,d){const p=placeOf(f),c=fireAge(f.last,d.fetched);
 /** The opened fire: one button, EFFIS as the publisher, the satellites as sources and the licence credits (FireDetail). */
 function fireEventDetail(f){const d=FR.data,p=placeOf(f),c=fireAge(f.last,d.fetched);
   return eventDetail({id:f.id,color:c,mark:flameMark(c,22),title:fireTitle(p),pill:firePill(f.count),line:fireLine(f,d.fetched),cells:fireCells(f,p),link:null,
-    issuer:EFFIS_SOURCE,sources:[...f.sources,...(p?[NOMINATIM_CREDIT]:[])],updated:d.fetched,credit:fireCredit(f,d.fetched)})}
+    issuer:EFFIS_SOURCE,sources:[...f.sources,...(p?[NOMINATIM_CREDIT]:[])],updated:d.fetched})}
 const itemDetail=e=>e.kind==='s'?(LT.data?stormDetail(e):''):e.kind==='f'?(FR.data?fireEventDetail(e):''):quakeDetail(e);
 function nbListHtml(){const q=nbQuakes(),l=nbLight(),f=nbFire(),items=nbItems(),now=q?q.now:Date.now()/1000;let h='';
   if(NB.outside)h+=itemDetail(NB.outside);
@@ -405,7 +405,8 @@ function nbListHtml(){const q=nbQuakes(),l=nbLight(),f=nbFire(),items=nbItems(),
   if(!items.length){if(q)h+=`<div class="nbEmpty">${_t('V okruhu $1 km nie je za zvolené obdobie zaznamenané žiadne zemetrasenie.').replace('$1',q.settings.radiusKm)}</div>`;
     if(l)h+=`<div class="nbEmpty">${_t('V okruhu $1 km nebol za posledných $2 min zaznamenaný žiadny blesk.').replace('$1',l.settings.radiusKm).replace('$2',l.settings.minutes)}</div>`;
     if(f)h+=`<div class="nbEmpty">${_t('V okruhu $1 km nebol za zvolené obdobie ($2) zachytený žiadny požiar.').replace('$1',f.settings.radiusKm).replace('$2',nbPeriod(f.settings.days))}</div>`}
-  h+=items.map(e=>e.id===NB.sel&&!NB.outside?`<div data-qcard="${esc(e.id)}">${itemDetail(e)}</div>`:e.kind==='s'?stormCard(e,l):e.kind==='f'?fireCard(e,f):quakeCard(e,now)).join('');
+  const one=e=>e.id===NB.sel&&!NB.outside?`<div data-qcard="${esc(e.id)}">${itemDetail(e)}</div>`:e.kind==='s'?stormCard(e,l):e.kind==='f'?fireCard(e,f):quakeCard(e,now);
+  h+=evSort(items,evOrder()).map(g=>(g.kind?evHeading(g):'')+g.items.map(one).join('')).join('');
   if(f&&f.capped)h+=`<div class="nbCapped">${_t('Detekcií je viac ako 5000; zobrazené sú najnovšie, staršie chýbajú.')}</div>`;
   if(!q&&!l&&!f&&nbBusy())h+=`<div class="mutedSmall">${_t('Načítavam…')}</div>`;
   const sources=[...(q?q.sources:[]),...(l?[LIBREWXR]:[]),...(f?[EFFIS_SOURCE,FIRMS_SOURCE]:[])];
@@ -448,12 +449,12 @@ function renderNearby(){nbEnsure();ltStart();frStart();PL.failed.clear();const f
   const failed=(nbOn('q')&&NB.failed)||(nbOn('l')&&LT.failed)||(nbOn('f')&&FR.failed);
   $('content').innerHTML=`${failed?`<div class="nbFailed">${_t('Udalosti sa nepodarilo načítať. To neznamená, že žiadne neboli.')}</div>`:''}
     <div class="alertsGrid nbGrid2"><div class="alCol nbMapCol"><div class="card nbMapCard"><div id="nbMapSlot"></div></div>${nbPillsHtml()}</div>
-    <div class="card"><div class="cardHead" style="margin-left:0"><span>${_t('Prehľad udalostí')}</span></div><div class="nbList" id="nbList">${nbListHtml()}</div></div></div>`;
+    <div class="card"><div class="cardHead nbHeadSort" style="margin-left:0"><span>${_t('Prehľad udalostí')}</span>${evBarHtml()}</div><div class="nbList" id="nbList">${nbListHtml()}</div></div></div>`;
   const M=nbMapBox();$('nbMapSlot').replaceWith(M.box);nbMapLoading(nbBusy());
   if(M.map){M.map.invalidateSize(false);nbMapPlace();nbMapData()}
   if(focused&&M.map)nbSelect({...nbTarget(focused),zoom:nbDetailZoom(focused)});
   document.querySelectorAll('[data-nbtype]').forEach(b=>b.onclick=()=>{const k=b.dataset.nbtype;if(!NB_ENABLED.includes(k))return;hideTip();nbToggleType(k);
     if(NB.sel&&!nbItems().some(x=>x.id===NB.sel))nbOpen(null,null);if(NB.tapped&&!nbFind(NB.tapped))nbPopClose();keepScroll(renderAlerts)});
-  bindNbList();
+  bindNbList();evBind();
   // The row opened from a notification stays scrolled into view while the other types still load and move it down.
   if(NB.reveal){const d=NB.sel===NB.reveal&&$('nbDetail');if(d)setTimeout(()=>d.scrollIntoView({block:'nearest'}),60);else NB.reveal=null;if(!nbBusy())NB.reveal=null}}
