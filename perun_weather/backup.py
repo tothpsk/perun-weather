@@ -70,9 +70,13 @@ EVENT_MAGNITUDES = (2.0, 2.5, 3.0, 3.5, 4.0, 5.0)
 EVENT_DAYS = (1, 3, 7)
 EVENT_LIGHTNING_MINUTES = (15, 30, 60, 120)
 EVENT_FIRE_DAYS = (1, 3, 7)
-EVENT_TYPE_KEYS = ("showEarthquakes", "showLightning", "showFires")
+EVENT_TYPE_KEYS = ("showEarthquakes", "showLightning", "showFires", "showDisasters")
 EVENT_SORTS = ("newest", "nearest", "strength", "az")
 EVENT_ORDER_FLAGS = ("eventsGroup", "eventsReversed")
+# GDACS disasters (Android 1.7.0 GdacsSettings): the period, the types, the minimum levels, the cyclone category, ongoing floods, the track.
+GDACS_DAYS = (3, 7, 14)
+GDACS_BOOLS = ("gdacsVolcano", "gdacsFlood", "gdacsCyclone", "gdacsFloodCurrent", "gdacsCycloneTrack")
+GDACS_INTS = (("gdacsVolcanoLevel", 2), ("gdacsFloodLevel", 2), ("gdacsCycloneLevel", 2), ("gdacsCycloneCategory", 5))
 WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen", "fire_danger"]
 MARINE_TILES = ["sea_surface_temperature", "sea_level_height_msl", "wave_height", "wave_period"]
 CHARTS = ["Temp", "Rain", "Wind", "Cloud", "Uv", "Humidity", "Visibility", "Pressure"]
@@ -239,6 +243,14 @@ def export(settings: Settings) -> str:
     for key in EVENT_ORDER_FLAGS:
         if isinstance(events.get(key), bool):
             put("perun_events", key, events[key])
+    if events.get("gdacsDays") in GDACS_DAYS and not isinstance(events.get("gdacsDays"), bool):
+        put("perun_events", "gdacsDays", int(events["gdacsDays"]))
+    for key in GDACS_BOOLS:
+        if isinstance(events.get(key), bool):
+            put("perun_events", key, events[key])
+    for key, top in GDACS_INTS:
+        if isinstance(events.get(key), int) and not isinstance(events.get(key), bool) and 0 <= events[key] <= top:
+            put("perun_events", key, int(events[key]))
     # Lightning period and the types shown on the Nearby events tab (Lightning.kt: lightningMinutes, show*).
     if events.get("lightningMinutes") in EVENT_LIGHTNING_MINUTES and not isinstance(events.get("lightningMinutes"), bool):
         put("perun_events", "lightningMinutes", int(events["lightningMinutes"]))
@@ -417,6 +429,16 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
     for key in EVENT_ORDER_FLAGS:
         if isinstance(get("perun_events", key), bool):
             events[key] = get("perun_events", key)
+    gdays = get("perun_events", "gdacsDays")
+    if isinstance(gdays, int) and not isinstance(gdays, bool) and gdays in GDACS_DAYS:
+        events["gdacsDays"] = gdays
+    for key in GDACS_BOOLS:
+        if isinstance(get("perun_events", key), bool):
+            events[key] = get("perun_events", key)
+    for key, top in GDACS_INTS:
+        value = get("perun_events", key)
+        if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= top:
+            events[key] = value
     if events:
         ui["events"] = events
 

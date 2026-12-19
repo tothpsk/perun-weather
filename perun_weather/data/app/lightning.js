@@ -23,13 +23,13 @@ const ltWideKm=s=>{const w=Math.min(s.radiusKm*2,LT_MAX_KM);return w>s.radiusKm?
 
 // ---------- the types of the tab (NearbyType, keys showEarthquakes / showLightning / showFires) ----------
 /** All three types can be chosen (EnabledTypes). */
-const NB_ENABLED=['q','l','f'];
-function nbTypes(){const e=nbUi(),t=[];if(e.showEarthquakes!==false)t.push('q');if(e.showLightning!==false)t.push('l');if(e.showFires!==false)t.push('f');
+const NB_ENABLED=['q','l','f','d'];
+function nbTypes(){const e=nbUi(),t=[];if(e.showEarthquakes!==false)t.push('q');if(e.showLightning!==false)t.push('l');if(e.showFires!==false)t.push('f');if(e.showDisasters!==false)t.push('d');
   return t.some(x=>NB_ENABLED.includes(x))?t:['q',...t]}
 const nbOn=k=>nbTypes().includes(k);
 /** A click on a pill: on or off, one of the enabled types always stays on; a disabled type changes nothing. */
 function nbToggleType(k){if(!NB_ENABLED.includes(k))return;const t=nbTypes(),next=t.includes(k)?t.filter(x=>x!==k):[...t,k];
-  if(!next.some(x=>NB_ENABLED.includes(x)))return;nbWrite({showEarthquakes:next.includes('q'),showLightning:next.includes('l'),showFires:next.includes('f')})}
+  if(!next.some(x=>NB_ENABLED.includes(x)))return;nbWrite({showEarthquakes:next.includes('q'),showLightning:next.includes('l'),showFires:next.includes('f'),showDisasters:next.includes('d')})}
 
 // ---------- strikes ----------
 const strikeId=(t,lat,lon)=>'L:'+Math.round(t*1000)+':'+lat.toFixed(4)+','+lon.toFixed(4);

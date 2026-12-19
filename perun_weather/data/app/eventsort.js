@@ -31,9 +31,9 @@ function evWrite(o){nbWrite({eventsSort:o.sort,eventsGroup:o.grouped,eventsRever
 // ---------- the sort ----------
 const evKm=e=>e.kind==='s'||e.kind==='f'?e.nearestKm:e.dist;
 /** Magnitude, strike count or detection count; null for an earthquake without a magnitude. */
-const evStrength=e=>e.kind==='s'||e.kind==='f'?e.count:e.mag;
+const evStrength=e=>e.kind==='s'||e.kind==='f'?e.count:e.kind==='d'?e.level+1:e.mag;
 /** The card title; null while the place of a storm or a fire is not known yet. */
-function evTitle(e){const p=placeOf(e);return e.kind==='s'?(p?stormTitle(p):null):e.kind==='f'?(p?fireTitle(p):null):quakeTitle(e,p)}
+function evTitle(e){const p=placeOf(e);if(e.kind==='d')return gdTitle(e,p);return e.kind==='s'?(p?stormTitle(p):null):e.kind==='f'?(p?fireTitle(p):null):quakeTitle(e,p)}
 /** The list in the chosen order, as [{kind, items}]: one block without a kind, or one block per type when grouped (empty types left out). */
 function evSort(items,o){
   const col=new Intl.Collator(LANG==='en'?'en':'sk',{sensitivity:'accent'});
@@ -48,7 +48,7 @@ function evSort(items,o){
   return EV_KINDS.map(k=>({kind:k,items:items.filter(e=>(e.kind||'q')===k).sort(cmp)})).filter(g=>g.items.length)}
 
 // ---------- the list headings ----------
-const EV_HEAD={q:()=>[_t('Zemetrasenia'),quakeMark],s:()=>[_t('Búrky'),boltMark],f:()=>[_t('Požiare'),flameMark]};
+const EV_HEAD={q:()=>[_t('Zemetrasenia'),quakeMark],s:()=>[_t('Búrky'),boltMark],f:()=>[_t('Požiare'),flameMark],d:()=>[_t('Katastrofy'),disasterMark]};
 /** A small heading of a type with its icon and the count (grouped list). */
 function evHeading(g){const h=EV_HEAD[g.kind];if(!h)return '';const [name,mark]=h();
   return `<div class="evGroupH">${mark('#9AA6B7',16)}<b>${esc(name)}</b><span>${g.items.length}</span></div>`}

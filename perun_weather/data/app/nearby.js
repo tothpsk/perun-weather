@@ -152,14 +152,14 @@ function nbEnsure(){if(!P||!P.h||!nbOn('q'))return;const s=nbSettings(),now=Date
       NB.data={events,source:src,settings:s,now,europe:eu,world:wo,sources,mapEvents:mergeQuakes([events,eu,wo].filter(Boolean))}}
     if(S.view==='alerts')keepScroll(renderAlerts)})}
 /** The loaded data of the selected types (null when a type is off or not loaded yet). */
-const nbQuakes=()=>nbOn('q')?NB.data:null,nbLight=()=>nbOn('l')?LT.data:null,nbFire=()=>nbOn('f')?FR.data:null;
+const nbQuakes=()=>nbOn('q')?NB.data:null,nbLight=()=>nbOn('l')?LT.data:null,nbFire=()=>nbOn('f')?FR.data:null,nbDis=()=>nbOn('d')?GD.data:null;
 /** One list of the selected types, newest first (a storm by its last strike, a fire by its last detection); also the number
  *  on the tab (nearbyItems). */
-function nbItems(){const q=nbQuakes(),l=nbLight(),f=nbFire();return [...(q?q.events:[]),...(l?l.storms:[]),...(f?f.fires:[])].sort((a,b)=>b.time-a.time||(a.id<b.id?-1:a.id>b.id?1:0))}
+function nbItems(){const q=nbQuakes(),l=nbLight(),f=nbFire(),g=nbDis();return [...(q?q.events:[]),...(l?l.storms:[]),...(f?f.fires:[]),...(g?g.nearby:[])].sort((a,b)=>b.time-a.time||(a.id<b.id?-1:a.id>b.id?1:0))}
 const nbCount=()=>nbItems().length;
-const nbBusy=()=>(nbOn('q')&&NB.loading)||(nbOn('l')&&LT.loading)||(nbOn('f')&&FR.loading);
+const nbBusy=()=>(nbOn('q')&&NB.loading)||(nbOn('l')&&LT.loading)||(nbOn('f')&&FR.loading)||(nbOn('d')&&GD.loading);
 /** The row behind an ID: an earthquake, the storm of a strike (L:), a storm (S:), the fire of a detection (D:) or a fire (F:). */
-function nbFind(id){if(!id)return null;if(id.startsWith('D:'))return nbFire()?frFireOf(id):null;if(id.startsWith('F:'))return nbFire()?frFire(id):null;if(id.startsWith('L:'))return nbLight()?ltStormOf(id):null;if(id.startsWith('S:'))return nbLight()?ltStorm(id):null;
+function nbFind(id){if(!id)return null;if(/^(VO|FL|TC):/.test(id))return nbDis()?gdFind(id):null;if(id.startsWith('D:'))return nbFire()?frFireOf(id):null;if(id.startsWith('F:'))return nbFire()?frFire(id):null;if(id.startsWith('L:'))return nbLight()?ltStormOf(id):null;if(id.startsWith('S:'))return nbLight()?ltStorm(id):null;
   const q=nbQuakes();return q?q.mapEvents.find(e=>e.id===id)||null:null}
 /** Where the place of a row is looked up: the epicentre, or the centroid of a storm on its 0.1° grid. */
 const nbPoint=e=>[e.plat??e.lat,e.plon??e.lon];
@@ -268,7 +268,7 @@ function nbMapBox(){if(NB.map)return NB.map;const Lf=window.L;const box=document
   $b('nbHome').onclick=()=>{M.touched=false;nbHome(true)};
   $b('nbWorld').onclick=()=>{M.touched=true;map.flyTo([25,10],1,{duration:.8})};
   // Reloads earthquakes and lightning, as pull to refresh.
-  $b('nbRefresh').onclick=()=>{if(nbBusy())return;NB.force=true;nbEnsure();ltLoad();frLoad(true)};
+  $b('nbRefresh').onclick=()=>{if(nbBusy())return;NB.force=true;nbEnsure();ltLoad();frLoad(true);gdLoad(true)};
   $b('nbInfo').onclick=ev=>{ev.stopPropagation();const l=$b('nbLegend');if(l.hidden)nbLegend();else l.hidden=true};
   $b('nbLegend').onclick=()=>{$b('nbLegend').hidden=true};
   // A link of the attribution opens in the browser (open_url), not in the app window.
@@ -292,8 +292,8 @@ function nbMapPlace(){const M=nbMapBox(),Lf=window.L;if(!M.map)return;const s=nb
 /** The points of the selected types: earthquakes first, then fire detections, then strikes, so the flames and bolts are drawn
  *  above the dots. Inside the radius last (on top), each by time; outside faded. At most 2000 bolts and 2000 flames, those in
  *  the radius and the newest first. */
-function nbMapData(){const M=NB.map,Q=nbQuakeClass(),B=nbBoltClass(),F=nbFlameClass();if(!M||!M.map||!Q)return;const d=nbQuakes(),l=nbLight(),f=nbFire();
-  if(M.drawn&&M.drawnFrom===d&&M.drawnLight===l&&M.drawnFire===f)return;
+function nbMapData(){const M=NB.map,Q=nbQuakeClass(),B=nbBoltClass(),F=nbFlameClass();if(!M||!M.map||!Q)return;const d=nbQuakes(),l=nbLight(),f=nbFire(),g=nbDis();
+  if(M.drawn&&M.drawnFrom===d&&M.drawnLight===l&&M.drawnFire===f&&M.drawnDis===g)return;
   const inside=new Set(d?d.events.map(e=>e.id):[]);
   const quakes=[...(d?d.mapEvents:[])].sort((a,b)=>(inside.has(a.id)-inside.has(b.id))||(a.time-b.time)).map(e=>{const on=inside.has(e.id),c=on?magColor(e.mag):NB_OUTSIDE;
     return {id:e.id,k:'q',lat:e.lat,lon:e.lon,r:quakeDotPx(e.mag),c,g:glyphOn(c),in:on}});
@@ -303,10 +303,10 @@ function nbMapData(){const M=NB.map,Q=nbQuakeClass(),B=nbBoltClass(),F=nbFlameCl
   let flames=[];if(f&&F){const cmp=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
     const picked=[...f.all].sort((a,b)=>(f.inside.has(a.id)-f.inside.has(b.id))*-1||b.time-a.time||cmp(a,b)).slice(0,FR_MAX_FLAMES);
     flames=picked.sort((a,b)=>(f.inside.has(a.id)-f.inside.has(b.id))||a.time-b.time||cmp(a,b)).map(x=>({id:x.id,k:'f',lat:x.lat,lon:x.lon,r:FLAME_PX,c:fireAge(x.time,f.fetched),in:f.inside.has(x.id)}))}
-  const items=[...quakes,...flames,...bolts];
+  const dis=g?gdMapItems(g):[],items=[...quakes,...dis,...flames,...bolts];
   // New data (place, radius, period, types, a reload): the bubble of the old point closes, its point may be gone or moved.
-  nbPopClose();M.dots.clearLayers();M.drawn=items;M.drawnFrom=d;M.drawnLight=l;M.drawnFire=f;
-  items.forEach(q=>{const m=q.k==='f'?new F([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6}):q.k==='l'?new B([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6}):new Q([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g,weight:0,opacity:q.in?1:.7});
+  nbPopClose();M.dots.clearLayers();M.drawn=items;M.drawnFrom=d;M.drawnLight=l;M.drawnFire=f;M.drawnDis=g;
+  items.forEach(q=>{const m=q.k==='d'?new (gdMarkerClass())([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g,weight:0,opacity:q.in?1:.6}):q.k==='f'?new F([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6}):q.k==='l'?new B([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6}):new Q([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g,weight:0,opacity:q.in?1:.7});
     m.on('click',ev=>{window.L.DomEvent.stopPropagation(ev);nbTap(q.id)});M.dots.addLayer(m)});
   if(M.sel&&!nbFind(M.sel.id))nbSelect(null);else if(M.sel)nbSelect({...M.sel,zoom:0})}
 function nbSelect(q){const M=NB.map;if(!M||!M.map)return;if(M.ring){M.ring.remove();M.ring=null}M.sel=q;if(!q)return;const at=[q.lat,q.lon];
@@ -314,15 +314,16 @@ function nbSelect(q){const M=NB.map;if(!M||!M.map)return;if(M.ring){M.ring.remov
   // A map without a size yet (the tab is being built) cannot fly; renderNearby selects again once it is laid out.
   if(q.zoom){const sz=M.map.getSize();if(!sz.x||!sz.y)return;M.touched=true;M.map.flyTo(at,Math.max(M.map.getZoom(),q.zoom),{duration:.8})}}
 /** The legend behind the (i): the symbols of the selected types with their real colours, area, location, outside (mapLegend). */
-function nbLegend(){const M=NB.map,el=M.box.querySelector('#nbLegend'),km=nbSettings().radiusKm,q=nbOn('q'),l=nbOn('l'),f=nbOn('f');
+function nbLegend(){const M=NB.map,el=M.box.querySelector('#nbLegend'),km=nbSettings().radiusKm,q=nbOn('q'),l=nbOn('l'),f=nbOn('f'),d=nbOn('d');
   const row=(sym,t)=>`<div class="lg">${sym}<span>${esc(t)}</span></div>`,band=list=>`<div class="lb">${list.join('')}</div>`;
   let h=`<h3>${_t('Legenda mapy')}</h3>`;
   if(q)h+=row(quakeSvg(magColor(3.5),glyphOn(magColor(3.5)),18),_t('Zemetrasenie, farba podľa magnitúdy, väčšie pri silnejšom'))+band(NB_BANDS.map(([t,m])=>`<span>${quakeSvg(magColor(m),glyphOn(magColor(m)),12)}${esc(t)}</span>`));
   if(l)h+=row(boltSvg(LT_AGES[0][0],18),_t('Blesk, farba podľa veku'))+band(LT_AGES.map(([c,t])=>`<span>${boltSvg(c,14)}${esc(_t(t))}</span>`));
   if(f)h+=row(flameSvg(FR_AGES[0][0],18),_t('Požiar (satelitná detekcia), farba podľa veku'))+band(FR_AGES.map(([c,t])=>`<span>${flameSvg(c,14)}${esc(_t(t))}</span>`));
+  if(d)h+=gdLegendRows();
   h+=row(NB_RING_SVG,_t('Prerušovaný kruh: zvolená oblasť, $1 km').replace('$1',km))+row(NB_PIN_SVG,_t('Zvolená lokalita'))+
     row((q?quakeSvg(NB_OUTSIDE,'#10131A',16,.7):'')+(f?flameSvg(NB_OUTSIDE,16,.6):'')+(l?boltSvg(NB_OUTSIDE,16,.6):''),_t('Sivé a tlmené: mimo zvolenej oblasti'));
-  const world=[q&&_t('Svet: zemetrasenia od M 4,5 z celého sveta.'),(l||f)&&_t('Blesky a požiare sa načítajú len okolo miesta (najviac 2000 km).')].filter(Boolean);
+  const world=[q&&_t('Svet: zemetrasenia od M 4,5 z celého sveta.'),(l||f)&&_t('Blesky a požiare sa načítajú len okolo miesta (najviac 2000 km).'),d&&_t('Katastrofy GDACS sú na mape z celého sveta.')].filter(Boolean);
   if(world.length)h+=`<div class="lw">${world.map(esc).join(' ')}</div>`;
   el.innerHTML=h;el.setAttribute('aria-label',_t('Legenda mapy'));el.hidden=false}
 // The bubble of a clicked point: place with the muted country, the icon of the event in its colour and "M 4,6 · time"
@@ -336,6 +337,7 @@ function nbPopModel(id){if(id.startsWith('F:')){const fi=frFire(id);if(!fi)retur
   if(id.startsWith('S:')){const st=ltStorm(id);if(!st)return null;id=st.strikes.reduce((a,b)=>b.time>a.time?b:a).id}
   if(id.startsWith('L:')){const x=ltStrike(id),st=ltStormOf(id),l=LT.data;if(!x||!l)return null;const p=st?placeOf(st):null,t=stormTitle(p);
     return {id,lat:x.lat,lon:x.lon,r:BOLT_PX,title:t,country:popupCountry(t,stormCountry(p)),mag:_t('blesk'),time:nbTime(x.time),c:strikeAge(x.time,l.fetched),icon:BOLT_GLYPH_D}}
+  if(/^(VO|FL|TC):/.test(id))return gdPopModel(id);
   const e=nbFind(id);if(!e)return null;const p=placeOf(e),t=quakeTitle(e,p);
   return {id,lat:e.lat,lon:e.lon,r:quakeDotPx(e.mag),title:t,country:popupCountry(t,quakeCountry(e,p)),mag:magPill(e),time:nbTime(e.time),c:magColor(e.mag),icon:QUAKE_GLYPH_D}}
 function nbPopup(id,update){const M=NB.map;if(!M||!M.map)return;const q=nbPopModel(id);if(!q)return;
@@ -348,9 +350,9 @@ function nbPopup(id,update){const M=NB.map;if(!M||!M.map)return;const q=nbPopMod
 function nbTap(id){const e=nbFind(id);if(!e)return;NB.tapped=id;plAsk(e,true);nbPopup(id)}
 /** The bubble or a right click: the detail in the list, a row outside the radius above the list. */
 function nbOpenFromMap(id){const e=nbFind(id);if(!e)return;nbOpen(e,null);if(!nbItems().some(x=>x.id===e.id)){NB.outside=e;plAsk(e,true)}nbRenderList(true)}
-const nbTarget=e=>e.kind==='s'||e.kind==='f'?{id:e.id,lat:e.lat,lon:e.lon,r:8}:{id:e.id,lat:e.lat,lon:e.lon,r:quakeDotPx(e.mag)};
+const nbTarget=e=>e.kind==='s'||e.kind==='f'?{id:e.id,lat:e.lat,lon:e.lon,r:8}:e.kind==='d'?{id:e.id,lat:e.lat,lon:e.lon,r:GD_PX}:{id:e.id,lat:e.lat,lon:e.lon,r:quakeDotPx(e.mag)};
 /** How close a card and the zoom button fly: earthquakes in their wide radius, storms closer, fires closest. */
-const nbCardZoom=e=>e.kind==='s'?8:e.kind==='f'?9:6,nbDetailZoom=e=>e.kind==='s'?10:e.kind==='f'?12:9;
+const nbCardZoom=e=>e.kind==='s'?8:e.kind==='f'?9:e.kind==='d'?5:6,nbDetailZoom=e=>e.kind==='s'?10:e.kind==='f'?12:e.kind==='d'?7:9;
 function nbOpen(e,zoom){NB.sel=e?e.id:null;nbSelect(e?{...nbTarget(e),zoom}:null);if(!e||e.id!==(NB.outside&&NB.outside.id))NB.outside=null}
 
 // ---------- the list ----------
@@ -398,18 +400,20 @@ function fireCard(f,d){const p=placeOf(f),c=fireAge(f.last,d.fetched);
 function fireEventDetail(f){const d=FR.data,p=placeOf(f),c=fireAge(f.last,d.fetched);
   return eventDetail({id:f.id,color:c,mark:flameMark(c,22),title:fireTitle(p),pill:firePill(f.count),line:fireLine(f,d.fetched),cells:fireCells(f,p),link:null,
     issuer:EFFIS_SOURCE,sources:[...f.sources,...(p?[NOMINATIM_CREDIT]:[])],updated:d.fetched})}
-const itemDetail=e=>e.kind==='s'?(LT.data?stormDetail(e):''):e.kind==='f'?(FR.data?fireEventDetail(e):''):quakeDetail(e);
-function nbListHtml(){const q=nbQuakes(),l=nbLight(),f=nbFire(),items=nbItems(),now=q?q.now:Date.now()/1000;let h='';
+const itemDetail=e=>e.kind==='s'?(LT.data?stormDetail(e):''):e.kind==='f'?(FR.data?fireEventDetail(e):''):e.kind==='d'?(GD.data?gdDetail(e):''):quakeDetail(e);
+function nbListHtml(){const q=nbQuakes(),l=nbLight(),f=nbFire(),g=nbDis(),items=nbItems(),now=q?q.now:Date.now()/1000;let h='';
   if(NB.outside)h+=itemDetail(NB.outside);
   // One sentence per selected type that has loaded, as the empty Sea panel.
   if(!items.length){if(q)h+=`<div class="nbEmpty">${_t('V okruhu $1 km nie je za zvolené obdobie zaznamenané žiadne zemetrasenie.').replace('$1',q.settings.radiusKm)}</div>`;
     if(l)h+=`<div class="nbEmpty">${_t('V okruhu $1 km nebol za posledných $2 min zaznamenaný žiadny blesk.').replace('$1',l.settings.radiusKm).replace('$2',l.settings.minutes)}</div>`;
-    if(f)h+=`<div class="nbEmpty">${_t('V okruhu $1 km nebol za zvolené obdobie ($2) zachytený žiadny požiar.').replace('$1',f.settings.radiusKm).replace('$2',nbPeriod(f.settings.days))}</div>`}
-  const one=e=>e.id===NB.sel&&!NB.outside?`<div data-qcard="${esc(e.id)}">${itemDetail(e)}</div>`:e.kind==='s'?stormCard(e,l):e.kind==='f'?fireCard(e,f):quakeCard(e,now);
+    if(f)h+=`<div class="nbEmpty">${_t('V okruhu $1 km nebol za zvolené obdobie ($2) zachytený žiadny požiar.').replace('$1',f.settings.radiusKm).replace('$2',nbPeriod(f.settings.days))}</div>`;
+    if(g)h+=gdEmpty(g)}
+  const one=e=>e.id===NB.sel&&!NB.outside?`<div data-qcard="${esc(e.id)}">${itemDetail(e)}</div>`:e.kind==='s'?stormCard(e,l):e.kind==='f'?fireCard(e,f):e.kind==='d'?gdCard(e,g):quakeCard(e,now);
   h+=evSort(items,evOrder()).map(g=>(g.kind?evHeading(g):'')+g.items.map(one).join('')).join('');
+  if(g)h+=gdNotes(g);
   if(f&&f.capped)h+=`<div class="nbCapped">${_t('Detekcií je viac ako 5000; zobrazené sú najnovšie, staršie chýbajú.')}</div>`;
   if(!q&&!l&&!f&&nbBusy())h+=`<div class="mutedSmall">${_t('Načítavam…')}</div>`;
-  const sources=[...(q?q.sources:[]),...(l?[LIBREWXR]:[]),...(f?[EFFIS_SOURCE,FIRMS_SOURCE]:[])];
+  const sources=[...(q?q.sources:[]),...(l?[LIBREWXR]:[]),...(f?[EFFIS_SOURCE,FIRMS_SOURCE]:[]),...(g?[GDACS]:[])];
   if(sources.length)h+=`<div class="nbSources">${sources.map(s=>`<a href="#" data-url="${NB_SITES[s]}">${s}</a>`).join('<span> · </span>')}<button class="iinfo" data-help="nbNote" aria-label="${_t('Poznámka k údajom')}" data-tip="${_t('Poznámka k údajom')}">${INFO_SVG}</button></div>`;
   return h}
 function bindNbList(){const q=(s,f)=>document.querySelectorAll('#nbList '+s).forEach(f);
@@ -423,19 +427,20 @@ function nbRenderList(reveal){const l=$('nbList');if(!l)return;const m=document.
   if(reveal){const d=$('nbDetail');if(d)setTimeout(()=>d.scrollIntoView({block:'nearest',behavior:'smooth'}),60)}}
 /** The (i) under the list: the notes of the selected types, the EUMETSAT credit whenever Meteosat strikes are shown, and with
  *  fires the EFFIS licence (CC BY 4.0), the Copernicus Sentinel credit and the NASA FIRMS acknowledgement with the LANCE disclaimer. */
-HELP.nbNote=()=>{const q=nbQuakes(),l=nbLight(),f=nbFire();
+HELP.nbNote=()=>{const q=nbQuakes(),l=nbLight(),f=nbFire(),g=nbDis();
   return [_t('Poznámka k údajom'),[q&&_t('Zaznamenané otrasy, nie predpoveď ani včasné varovanie.'),
     l&&_t('Blesky zaznamenávajú satelity (EUMETSAT MTG LI nad Európou a Afrikou, NOAA GOES GLM nad Amerikou) vrátane bleskov v oblakoch. Poloha je približná (niekoľko km) a údaje môžu meškať niekoľko minút až asi pol hodiny (Meteosat posiela blesky v dávkach); farby ukazujú vek každého blesku od jeho času: červená – posledných 15 min, žltá – 15 až 30 min, sivá – staršie ako 30 min. Nie je to včasné varovanie.'),
     l&&eumetsatCredit(l.all,l.fetched),
     f&&_t('Požiare sú aktívne ohniská zachytené satelitmi (VIIRS a MODIS z NASA FIRMS, Sentinel-3), ktoré zbiera Copernicus EFFIS/GWIS. Detekcie bližšie ako asi 3 km (pri MODIS 5 km) tvoria jeden požiar. Satelit vidí len pri prelete a cez oblačnosť nie, údaje meškajú asi 3 hodiny a detekcia môže byť aj pálenie, priemyselný zdroj tepla alebo omyl. Farby ukazujú vek detekcie: oranžová – posledných 6 h, jantárová – 6 až 24 h, sivá – staršie. Nie je to hlásenie požiaru ani včasné varovanie; pri požiari volaj 150 alebo 112.'),
     f&&[EFFIS_CREDIT+' (CC BY 4.0)',sentinelCredit(f.all,f.fetched)].filter(Boolean).join('\n'),
-    f&&FIRMS_ACK].filter(Boolean).map(s=>htext(esc(s).replace(/\n/g,"<br>"))).join('')]};
+    f&&FIRMS_ACK,
+    g&&_t(GD_NOTE)].filter(Boolean).map(s=>htext(esc(s).replace(/\n/g,"<br>"))).join('')]};
 
 /** The type pills under the map (TypePills): icon and count, three equal outlined pills, any combination, one always on. */
-function nbPillsHtml(){const t=nbTypes(),q=nbQuakes(),l=nbLight(),f=nbFire();
+function nbPillsHtml(){const t=nbTypes(),q=nbQuakes(),l=nbLight(),f=nbFire(),g=nbDis();
   const pill=(k,g,name,count)=>{const en=NB_ENABLED.includes(k),on=en&&t.includes(k),label=count==null?name:name+': '+count;
     return `<button class="nbPill${on?' on':''}" data-nbtype="${k}" role="checkbox" aria-checked="${on}" aria-label="${esc(label)}" data-tip="${esc(en?label:name+' – '+_t('Pribudne neskôr'))}"${en?'':' aria-disabled="true"'}>${glyph(g,on?C.text:C.muted,16)}${count!=null?`<span>${count}</span>`:''}</button>`};
-  return `<div class="nbPills">${pill('q','SetQuake',_t('Zemetrasenia'),q?q.events.length:null)}${pill('l','Bolt',_t('Blesky'),l?l.storms.length:null)}${pill('f','Fire',_t('Požiare'),f?f.fires.length:null)}</div>`}
+  return `<div class="nbPills">${pill('q','SetQuake',_t('Zemetrasenia'),q?q.events.length:null)}${pill('l','Bolt',_t('Blesky'),l?l.storms.length:null)}${pill('f','Fire',_t('Požiare'),f?f.fires.length:null)}${pill('d','Disaster',_t('Katastrofy'),g?g.nearby.length:null)}</div>`}
 
 /** From a nearby notification ("nearby:<id>": an earthquake, a strike L: or a detection D:): the Nearby events tab, the row of
  *  its earthquake, storm or fire opens once the data are there (outside the radius above the list); when it is no longer in
@@ -443,10 +448,10 @@ function nbPillsHtml(){const t=nbTypes(),q=nbQuakes(),l=nbLight(),f=nbFire();
 function openNearbyFocus(id){NB.want=id||null;NB.sel=null;NB.outside=null;openAlertsOn(1)}
 function nbApplyFocus(){if(!NB.want)return null;const e=nbFind(NB.want);
   if(e){NB.want=null;NB.reveal=e.id;nbOpen(e,null);if(!nbItems().some(x=>x.id===e.id)){NB.outside=e;plAsk(e,true)}return e}
-  if(!nbBusy()&&(!nbOn('q')||NB.data||NB.failed)&&(!nbOn('l')||LT.data||LT.failed)&&(!nbOn('f')||FR.data||FR.failed))NB.want=null;return null}
+  if(!nbBusy()&&(!nbOn('q')||NB.data||NB.failed)&&(!nbOn('l')||LT.data||LT.failed)&&(!nbOn('f')||FR.data||FR.failed)&&(!nbOn('d')||GD.data||GD.failed))NB.want=null;return null}
 /** The Nearby events tab: the map with the type pills under it on the left, "Prehľad udalostí" on the right (one column on narrow windows). */
-function renderNearby(){nbEnsure();ltStart();frStart();PL.failed.clear();const focused=nbApplyFocus();
-  const failed=(nbOn('q')&&NB.failed)||(nbOn('l')&&LT.failed)||(nbOn('f')&&FR.failed);
+function renderNearby(){nbEnsure();ltStart();frStart();gdStart();PL.failed.clear();const focused=nbApplyFocus();
+  const failed=(nbOn('q')&&NB.failed)||(nbOn('l')&&LT.failed)||(nbOn('f')&&FR.failed)||(nbOn('d')&&GD.failed);
   $('content').innerHTML=`${failed?`<div class="nbFailed">${_t('Udalosti sa nepodarilo načítať. To neznamená, že žiadne neboli.')}</div>`:''}
     <div class="alertsGrid nbGrid2"><div class="alCol nbMapCol"><div class="card nbMapCard"><div id="nbMapSlot"></div></div>${nbPillsHtml()}</div>
     <div class="card"><div class="cardHead nbHeadSort" style="margin-left:0"><span>${_t('Prehľad udalostí')}</span>${evBarHtml()}</div><div class="nbList" id="nbList">${nbListHtml()}</div></div></div>`;
