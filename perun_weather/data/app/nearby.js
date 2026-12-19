@@ -303,10 +303,10 @@ function nbMapData(){const M=NB.map,Q=nbQuakeClass(),B=nbBoltClass(),F=nbFlameCl
   let flames=[];if(f&&F){const cmp=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
     const picked=[...f.all].sort((a,b)=>(f.inside.has(a.id)-f.inside.has(b.id))*-1||b.time-a.time||cmp(a,b)).slice(0,FR_MAX_FLAMES);
     flames=picked.sort((a,b)=>(f.inside.has(a.id)-f.inside.has(b.id))||a.time-b.time||cmp(a,b)).map(x=>({id:x.id,k:'f',lat:x.lat,lon:x.lon,r:FLAME_PX,c:fireAge(x.time,f.fetched),in:f.inside.has(x.id)}))}
-  const dis=g?gdMapItems(g):[],items=[...quakes,...dis,...flames,...bolts];
+  const dis=g?gdMapItems(g):[],items=[...dis,...quakes,...flames,...bolts];
   // New data (place, radius, period, types, a reload): the bubble of the old point closes, its point may be gone or moved.
   nbPopClose();M.dots.clearLayers();M.drawn=items;M.drawnFrom=d;M.drawnLight=l;M.drawnFire=f;M.drawnDis=g;
-  items.forEach(q=>{const m=q.k==='d'?new (gdMarkerClass())([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g,weight:0,opacity:q.in?1:.6}):q.k==='f'?new F([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6}):q.k==='l'?new B([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6}):new Q([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g,weight:0,opacity:q.in?1:.7});
+  items.forEach(q=>{const m=q.k==='d'?new (gdMarkerClass())([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g,icon:q.d,weight:0,opacity:q.in?1:.7}):q.k==='f'?new F([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6}):q.k==='l'?new B([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6}):new Q([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g,weight:0,opacity:q.in?1:.7});
     m.on('click',ev=>{window.L.DomEvent.stopPropagation(ev);nbTap(q.id)});M.dots.addLayer(m)});
   if(M.sel&&!nbFind(M.sel.id))nbSelect(null);else if(M.sel)nbSelect({...M.sel,zoom:0})}
 function nbSelect(q){const M=NB.map;if(!M||!M.map)return;if(M.ring){M.ring.remove();M.ring=null}M.sel=q;if(!q)return;const at=[q.lat,q.lon];
@@ -322,7 +322,7 @@ function nbLegend(){const M=NB.map,el=M.box.querySelector('#nbLegend'),km=nbSett
   if(f)h+=row(flameSvg(FR_AGES[0][0],18),_t('Požiar (satelitná detekcia), farba podľa veku'))+band(FR_AGES.map(([c,t])=>`<span>${flameSvg(c,14)}${esc(_t(t))}</span>`));
   if(d)h+=gdLegendRows();
   h+=row(NB_RING_SVG,_t('Prerušovaný kruh: zvolená oblasť, $1 km').replace('$1',km))+row(NB_PIN_SVG,_t('Zvolená lokalita'))+
-    row((q?quakeSvg(NB_OUTSIDE,'#10131A',16,.7):'')+(f?flameSvg(NB_OUTSIDE,16,.6):'')+(l?boltSvg(NB_OUTSIDE,16,.6):''),_t('Sivé a tlmené: mimo zvolenej oblasti'));
+    row((d?disasterSvg(NB_OUTSIDE,'#10131A',GD_PATH.VO,16,.7):'')+(q?quakeSvg(NB_OUTSIDE,'#10131A',16,.7):'')+(f?flameSvg(NB_OUTSIDE,16,.6):'')+(l?boltSvg(NB_OUTSIDE,16,.6):''),_t('Sivé a tlmené: mimo zvolenej oblasti'));
   const world=[q&&_t('Svet: zemetrasenia od M 4,5 z celého sveta.'),(l||f)&&_t('Blesky a požiare sa načítajú len okolo miesta (najviac 2000 km).'),d&&_t('Katastrofy GDACS sú na mape z celého sveta.')].filter(Boolean);
   if(world.length)h+=`<div class="lw">${world.map(esc).join(' ')}</div>`;
   el.innerHTML=h;el.setAttribute('aria-label',_t('Legenda mapy'));el.hidden=false}
@@ -342,7 +342,7 @@ function nbPopModel(id){if(id.startsWith('F:')){const fi=frFire(id);if(!fi)retur
   return {id,lat:e.lat,lon:e.lon,r:quakeDotPx(e.mag),title:t,country:popupCountry(t,quakeCountry(e,p)),mag:magPill(e),time:nbTime(e.time),c:magColor(e.mag),icon:QUAKE_GLYPH_D}}
 function nbPopup(id,update){const M=NB.map;if(!M||!M.map)return;const q=nbPopModel(id);if(!q)return;
   const el=document.createElement('div');el.className='qp';el.setAttribute('role','button');
-  el.innerHTML=`<div class="qt">${esc(q.title)}${q.country?`<span class="qc"> · ${esc(q.country)}</span>`:''}</div><div class="ql"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="${q.icon}" fill="none" stroke="${q.c}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><b style="color:${q.c}">${esc(q.mag)}</b> · ${esc(q.time)}</div>`;
+  el.innerHTML=`<div class="qt">${esc(q.title)}${q.country?`<span class="qc"> · ${esc(q.country)}</span>`:''}</div><div class="ql"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="${q.icon}" fill="none" stroke="${q.c}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><b style="color:${q.c}">${esc(q.mag)}</b>${q.sep!=null?q.sep:' · '}${esc(q.time)}</div>`;
   el.addEventListener('click',ev=>{ev.stopPropagation();nbOpenFromMap(id)});
   if(update){if(nbPop&&M.map.hasLayer(nbPop)&&nbPop._nbId===id)nbPop.setContent(el);return}
   if(nbPop)nbPop.remove();

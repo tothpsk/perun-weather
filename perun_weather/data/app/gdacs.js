@@ -8,7 +8,7 @@
 
 const GDACS='GDACS',GD_SITE='https://www.gdacs.org/',GD_BASE='https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH';
 NB_SITES[GDACS]=GD_SITE;NB_NAMES[GDACS]='GDACS – Global Disaster Alert and Coordination System';
-const GD_QUERY_DAYS=30,GD_PAGE=100,GD_CACHE_S=30*60,GD_STALE_S=6*3600,GD_REFRESH_MS=30*60000,GD_PX=9,GD_DAYS=[3,7,14];
+const GD_QUERY_DAYS=30,GD_PAGE=100,GD_CACHE_S=30*60,GD_STALE_S=6*3600,GD_REFRESH_MS=30*60000,GD_PX=8,GD_DAYS=[3,7,14];
 // The outlines of PerunGlyphs.kt (VolcanoGlyphD, FloodGlyphD, CycloneGlyphD, DisasterGlyphD), shared by the pills, the cards and the map.
 const GD_PATH={
   VO:'M 2.9,19.6 L 8.1,10.6 L 10.1,12.4 L 13.9,12.4 L 15.9,10.6 L 21.1,19.6 M 12,9.4 C 9.9,7.7 14.1,6.1 12,3.9',
@@ -138,23 +138,34 @@ function gdNotes(g){return (g.capped?`<div class="nbCapped">${_t('GDACS vrátil 
   (g.missing.length?`<div class="nbCapped">${_t('Niektoré katastrofy sa nepodarilo načítať: $1.').replace('$1',g.missing.map(gdTypeName).join(', '))}</div>`:'')}
 
 // ---------- the map ----------
-/** All loaded disasters, those in the radius on top, the others faded (EventsMap.kt, events_map.html Disaster). */
+/** All loaded disasters, drawn outside before inside, weaker before stronger and older before newer, so a red event in the radius is on top.
+ *  Inside the radius the disc has the colour of the alert level, outside it is grey (gdacsMapItems of EventsMap.kt); the icon is dark or white by the colour. */
 function gdMapItems(g){const inside=new Set(g.nearby.map(e=>e.id));
-  return [...g.all].sort((a,b)=>(inside.has(a.id)-inside.has(b.id))||a.time-b.time).map(e=>({id:e.id,k:'d',lat:e.lat,lon:e.lon,r:GD_PX,c:GD_COLOR[e.level],g:e.type,in:inside.has(e.id)}))}
+  return [...g.all].sort((a,b)=>(inside.has(a.id)-inside.has(b.id))||a.level-b.level||a.from-b.from||(a.id<b.id?-1:a.id>b.id?1:0)).map(e=>{const on=inside.has(e.id),c=on?GD_COLOR[e.level]:NB_OUTSIDE;
+    return {id:e.id,k:'d',lat:e.lat,lon:e.lon,r:GD_PX,c,g:glyphOn(c),d:GD_PATH[e.type],in:on}})}
+const gdPaths={};
+const gdPath=d=>gdPaths[d]||(gdPaths[d]=new Path2D(d));
 let GdMarker=null;
-/** A disaster on the map: a dark disc with a ring in the colour of its level and the icon of its type in the same colour. */
-function gdMarkerClass(){if(GdMarker||!window.L||!window.Path2D)return GdMarker;const paths={};Object.keys(GD_PATH).forEach(t=>paths[t]=new Path2D(GD_PATH[t]));
+/** A disaster on the map: a disc in the colour of its level (grey and faded outside the area) with a thin dark outline and the icon of its type
+ *  inside, in white or dark (events_map.html Disaster). */
+function gdMarkerClass(){if(GdMarker||!window.L||!window.Path2D)return GdMarker;
   GdMarker=window.L.CircleMarker.extend({_updatePath(){const r=this._renderer;if(!r||!r._drawing||this._empty())return;
-    const p=this._point,ctx=r._ctx,s=this._radius,o=this.options,k=s*1.45/24;
-    nbClean(ctx,o.opacity);ctx.beginPath();ctx.arc(p.x,p.y,s,0,Math.PI*2);ctx.fillStyle='#202833';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=o.color;ctx.stroke();
-    ctx.translate(p.x,p.y);ctx.scale(k,k);ctx.translate(-12,-12);ctx.lineWidth=1.9/k;ctx.strokeStyle=o.color;ctx.stroke(paths[o.glyph]);ctx.restore()}});return GdMarker}
-/** The bubble of a disaster: title and country, the icon of its type and the level in its colour, the start. */
-function gdPopModel(id){const e=gdFind(id);if(!e)return null;const p=placeOf(e),t=gdTitle(e,p),c=GD_COLOR[e.level];
-  return {id,lat:e.lat,lon:e.lon,r:GD_PX,title:t,country:popupCountry(t,gdCountry(e,p)),mag:gdLevelName(e.level),time:nbTime(e.from),c,icon:GD_PATH[e.type]}}
-const gdSvg=(type,c,size,alpha)=>nbSvg(size,size,`<path d="${GD_PATH[type]}" fill="none" stroke="${c}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" opacity="${alpha||1}"/>`);
-/** The legend rows of the disasters: the three icons, and the colours of the levels (mapLegend). */
-function gdLegendRows(){return `<div class="lg">${['VO','FL','TC'].map(t=>gdSvg(t,'#9AA6B7',18)).join('')}<span>${esc(_t('Katastrofa (farba podľa úrovne GDACS)'))}</span></div>`+
-  `<div class="lb">${GD_COLOR.map((c,i)=>`<span>${gdSvg('FL',c,14)}${esc(gdLevelName(i))}</span>`).join('')}</div>`}
+    const p=this._point,ctx=r._ctx,s=this._radius,o=this.options,k=s*1.5/24;
+    nbClean(ctx,o.opacity);ctx.beginPath();ctx.arc(p.x,p.y,s,0,Math.PI*2);ctx.fillStyle=o.color;ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(16,19,26,.6)';ctx.stroke();
+    if(o.icon){ctx.translate(p.x,p.y);ctx.scale(k,k);ctx.translate(-12,-12);ctx.lineWidth=Math.max(1.3,s*.15)/k;ctx.strokeStyle=o.glyph;ctx.stroke(gdPath(o.icon))}
+    ctx.restore()}});return GdMarker}
+/** The bubble of a disaster: the title with the muted country, the icon of its type in the colour of the level, then the type (unless it is the title) and the start. */
+function gdPopModel(id){const e=gdFind(id);if(!e)return null;const p=placeOf(e),t=gdTitle(e,p),type=gdTypeName(e.type);
+  return {id,lat:e.lat,lon:e.lon,r:GD_PX,title:t,country:popupCountry(t,gdPlaceLine(e,p)),mag:type!==t?type:'',sep:type!==t?' · ':'',time:nbTime(e.from),c:GD_COLOR[e.level],icon:GD_PATH[e.type]}}
+/** A disaster as in the legend and the outside row: the disc, the icon scaled to 72 % in the middle (disasterSvg of events_map.html). */
+const disasterSvg=(c,g,d,size,alpha)=>nbSvg(size,size,`<g opacity="${alpha||1}"><circle cx="12" cy="12" r="11" fill="${c}" stroke="rgba(16,19,26,.6)" stroke-width="1"/>`+
+  (d?`<path transform="translate(12 12) scale(.72) translate(-12 -12)" d="${d}" fill="none" stroke="${g}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`:'')+'</g>');
+const gdIcon=(d,c)=>`<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="${c}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+/** The legend rows of the disasters: an example (the orange level with the first icon), the icons of the types and the colours of the levels. */
+function gdLegendRows(){const sp=(sym,t)=>`<span>${sym}${esc(t)}</span>`;
+  return `<div class="lg">${disasterSvg(GD_COLOR[1],glyphOn(GD_COLOR[1]),GD_PATH.VO,18)}<span>${esc(_t('Katastrofa (farba podľa úrovne GDACS)'))}</span></div>`+
+    `<div class="lb">${Object.keys(GD_TYPES).map(t=>sp(gdIcon(GD_PATH[t],'#BBC4D2'),gdTypeName(t))).join('')}</div>`+
+    `<div class="lb">${GD_COLOR.map((c,i)=>sp(disasterSvg(c,glyphOn(c),'',12),gdLevelName(i))).join('')}</div>`}
 
 // ---------- settings page (AppSettingsScreen.kt NearbyEventsSettings, disasters) ----------
 const gdLevelOpts=()=>[[0,gdLevelName(0)],[1,gdLevelName(1)],[2,gdLevelName(2)]];
