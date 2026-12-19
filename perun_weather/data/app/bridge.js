@@ -155,7 +155,8 @@ const NT_SPECS=[['temp','weather','temp'],['feels','weather','temp'],['precip','
   ['grass_pollen','pollen','pollen'],['mugwort_pollen','pollen','pollen'],['ragweed_pollen','pollen','pollen'],['olive_pollen','pollen','pollen'],
   ['ev_storm','events','event'],['ev_hail','events','event'],['ev_fog','events','event'],['ev_snow','events','event'],['ev_freezing','events','event'],['ev_heavy','events','event'],
   // Android 1.6.0: fire danger with the phenomena, the group Nearby events (nearby.py, NearbyNotify.kt).
-  ['ev_fire_danger','events','danger'],['nb_quake','nearby','nearby'],['nb_lightning','nearby','nearby'],['nb_fire','nearby','nearby']];
+  ['ev_fire_danger','events','danger'],['nb_quake','nearby','nearby'],['nb_lightning','nearby','nearby'],['nb_fire','nearby','nearby'],
+  ['nb_gdacs_vo','nearby','nearby'],['nb_gdacs_fl','nearby','nearby'],['nb_gdacs_tc','nearby','nearby']];
 const NT_KIND=Object.fromEntries(NT_SPECS.map(x=>[x[0],x[2]]));
 const NT_STATUS=['temp','feels','precip','snow','prob','wind','gust','cloud','uv','humidity','dew','pressure','visibility','aqi','pm2_5','pm10','nitrogen_dioxide','ozone',
   'sulphur_dioxide','carbon_monoxide','alder_pollen','birch_pollen','grass_pollen','mugwort_pollen','ragweed_pollen','olive_pollen'];
@@ -165,13 +166,14 @@ const ntName=k=>({temp:_t('Teplota'),feels:_t('Pocitová teplota'),precip:_t('Zr
   ozone:_t('Ozón (O₃)'),sulphur_dioxide:_t('Oxid siričitý (SO₂)'),carbon_monoxide:_t('Oxid uhoľnatý (CO)'),alder_pollen:_t('Jelša'),birch_pollen:_t('Breza'),
   grass_pollen:_t('Trávy'),mugwort_pollen:_t('Palina'),ragweed_pollen:_t('Ambrózia'),olive_pollen:_t('Oliva'),ev_storm:_t('Búrka'),ev_hail:_t('Búrka s krupobitím'),
   ev_fog:_t('Hmla'),ev_snow:_t('Sneženie'),ev_freezing:_t('Mrznúci dážď alebo mrholenie'),ev_heavy:_t('Silný dážď'),
-  ev_fire_danger:_t('Požiarne nebezpečenstvo'),nb_quake:_t('Zemetrasenie'),nb_lightning:_t('Blesk'),nb_fire:_t('Požiar')})[k]||k;
+  ev_fire_danger:_t('Požiarne nebezpečenstvo'),nb_quake:_t('Zemetrasenie'),nb_lightning:_t('Blesk'),nb_fire:_t('Požiar'),nb_gdacs_vo:_t('Sopka'),nb_gdacs_fl:_t('Povodeň'),nb_gdacs_tc:_t('Tropický cyklón')})[k]||k;
 const ntGroup=g=>({weather:_t('Počasie'),air:_t('Ovzdušie'),pollen:_t('Peľ'),events:_t('Javy'),nearby:_t('Udalosti v okolí')})[g];
 // The choices of the Nearby events and fire danger rules (NearbyRules): threshold and extra of the Android rule JSON.
-const NB_RULE={mags:[2,2.5,3,3.5,4,4.5,5,5.5,6],quakeKm:[50,100,300,500,1000],lightKm:[10,25,50,100],renotify:[15,30,60,120],fireKm:[10,25,50,100],classes:[2,3,4]};
-const NB_RULE_DEF={nb_quake:[3,300],nb_lightning:[25,30],nb_fire:[25,0],ev_fire_danger:[3,1]};
+const NB_RULE={mags:[2,2.5,3,3.5,4,4.5,5,5.5,6],quakeKm:[50,100,300,500,1000],lightKm:[10,25,50,100],renotify:[15,30,60,120],fireKm:[10,25,50,100],classes:[2,3,4],gdacsKm:[300,500,1000,2000]};
+const NB_RULE_DEF={nb_quake:[3,300],nb_lightning:[25,30],nb_fire:[25,0],ev_fire_danger:[3,1],nb_gdacs_vo:[1,1000],nb_gdacs_fl:[1,1000],nb_gdacs_tc:[31,1000]};
 const ntWithin=km=>_t('do $1 km').replace('$1',Math.round(km));
 function nbRuleLabel(r){const x=Math.round(r.extra||0);
+  if(NB_GD_TYPE[r.metric])return gdRuleLabel(r);
   if(r.metric==='nb_quake')return _t('Zemetrasenie')+' · M ≥ '+num(r.threshold,1)+' · '+ntWithin(x);
   if(r.metric==='nb_fire')return _t('Požiar')+' · '+ntWithin(r.threshold);
   if(r.metric==='ev_fire_danger')return _t('Požiarne nebezpečenstvo')+' · '+_t('od triedy $1').replace('$1',(FD_CLASSES[Math.max(0,Math.min(5,Math.round(r.threshold)))]||FD_CLASSES[3]).label)+' · '+((r.extra||0)>=.5?_t('zajtra'):_t('dnes'));
@@ -252,6 +254,8 @@ function drawRule(){const d=ruleDlg(),{r,i,q}=RULE,ev=NT_KIND[r.metric]==='event
   d.querySelectorAll('[data-rw]').forEach(b=>b.onclick=()=>{r.threshold=+b.dataset.rw;drawRule()});
   d.querySelectorAll('[data-rnt]').forEach(b=>b.onclick=()=>{r.threshold=+b.dataset.rnt;drawRule()});
   d.querySelectorAll('[data-rnx]').forEach(b=>b.onclick=()=>{r.extra=+b.dataset.rnx;drawRule()});
+  d.querySelectorAll('[data-rgl]').forEach(b=>b.onclick=()=>{r.threshold=gdThreshold(+b.dataset.rgl,gdRuleCategory(r));drawRule()});
+  d.querySelectorAll('[data-rgc]').forEach(b=>b.onclick=()=>{r.threshold=gdThreshold(gdRuleLevel(r),+b.dataset.rgc);drawRule()});
   d.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{r.above=b.dataset.ra==='1';rTh();drawRule()});
   const rTh=()=>{const t=$('ruleTh');if(t&&t.value!==''&&isFinite(+t.value))r.threshold=ntBack(r.metric,+t.value)};
   const th=$('ruleTh');if(th)th.onchange=rTh;
@@ -260,6 +264,7 @@ function drawRule(){const d=ruleDlg(),{r,i,q}=RULE,ev=NT_KIND[r.metric]==='event
   const del=$('ruleDel');if(del)del.onclick=()=>{const rules=ntGet().rules.filter((_x,j)=>j!==i);d.close();ntSet({rules})}}
 /** The editor of a Nearby events or fire danger rule (RuleSheet: nearby, danger): chips and the note of the rule. */
 function nbRuleControls(r){const km=list=>list.map(k=>[k,k+' km']),note=t=>`<div class="ts ntNote">${t}</div>`;
+  if(NB_GD_TYPE[r.metric])return gdRuleControls(r,km,note);
   if(r.metric==='nb_quake')return sgroup(_t('Magnitúda aspoň'),chips('rnt',NB_RULE.mags.map(m=>[m,num(m,1)]),r.threshold))
     +sgroup(_t('Vzdialenosť do'),chips('rnx',km(NB_RULE.quakeKm),Math.round(r.extra||0)))+note(ntNearbyNote());
   if(r.metric==='nb_fire')return sgroup(_t('Požiar bližšie ako'),chips('rnt',km(NB_RULE.fireKm),Math.round(r.threshold)))+note(_t(NT_FIRE_NOTE));

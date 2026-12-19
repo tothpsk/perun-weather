@@ -28,7 +28,9 @@ STATE = CONFIG / "nearby-state.json"
 
 QUAKE, LIGHTNING, FIRE, DANGER = "nb_quake", "nb_lightning", "nb_fire", "ev_fire_danger"
 LEGACY_DANGER = "nb_fire_danger"
-NEARBY = (QUAKE, LIGHTNING, FIRE)
+GDACS_VO, GDACS_FL, GDACS_TC = "nb_gdacs_vo", "nb_gdacs_fl", "nb_gdacs_tc"
+GDACS_METRICS = (GDACS_VO, GDACS_FL, GDACS_TC)
+NEARBY = (QUAKE, LIGHTNING, FIRE) + GDACS_METRICS
 
 MAGNITUDES = [2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0]
 QUAKE_KM = [50, 100, 300, 500, 1000]
@@ -50,6 +52,36 @@ MAX_FIRES_PER_RUN = 3
 FIRE_KEEP_HOURS = 12
 KEEP_FIRE_IDS = 3000
 DANGER_FROM_HOUR = 7
+# Disasters (Android 1.7.0 NearbyRules.Gdacs*): the rule threshold is level (1 orange, 2 red) + 10 * cyclone category (0 off), extra the km.
+GDACS_KM = [300, 500, 1000, 2000]
+GDACS_WINDOW_HOURS = 48
+MAX_GDACS_PER_RUN = 3
+GDACS_KEEP_HOURS = 24
+GDACS_QUERY_DAYS = 30
+GDACS_BASE = "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
+GDACS_TYPE_OF = {GDACS_VO: "VO", GDACS_FL: "FL", GDACS_TC: "TC"}
+GDACS_LEVEL_COLORS = ["#66BB6A", "#FFA726", "#EF5350"]
+# PerunGlyphs.kt VolcanoGlyphD, FloodGlyphD, CycloneGlyphD (as in gdacs.js).
+GDACS_GLYPHS = {
+    "VO": "M 2.9,19.6 L 8.1,10.6 L 10.1,12.4 L 13.9,12.4 L 15.9,10.6 L 21.1,19.6 M 12,9.4 C 9.9,7.7 14.1,6.1 12,3.9",
+    "FL": ("M 2.9,6.7 C 4.54,5 5.81,5 7.45,6.7 C 9.09,8.4 10.36,8.4 12,6.7 C 13.64,5 14.91,5 16.55,6.7 C 18.19,8.4 19.46,8.4 21.1,6.7 "
+           "M 2.9,12 C 4.54,10.3 5.81,10.3 7.45,12 C 9.09,13.7 10.36,13.7 12,12 C 13.64,10.3 14.91,10.3 16.55,12 C 18.19,13.7 19.46,13.7 21.1,12 "
+           "M 2.9,17.3 C 4.54,15.6 5.81,15.6 7.45,17.3 C 9.09,19 10.36,19 12,17.3 C 13.64,15.6 14.91,15.6 16.55,17.3 C 18.19,19 19.46,19 21.1,17.3"),
+    "TC": ("M 9.46,11.13 C 9.25,10.8 9.19,10.31 9.38,9.82 C 9.57,9.33 10.01,8.85 10.64,8.62 C 11.27,8.39 12.08,8.41 12.81,8.78 C 13.54,9.15 14.18,9.87 14.47,10.8 "
+           "C 14.76,11.73 14.68,12.85 14.15,13.84 C 13.62,14.83 12.64,15.66 11.42,16.03 C 10.2,16.4 8.76,16.29 7.49,15.63 C 6.23,14.96 5.18,13.74 4.7,12.23 "
+           "C 4.22,10.73 4.33,8.96 5.11,7.41 C 5.89,5.86 7.33,4.56 9.12,3.95 C 10.9,3.33 13,3.42 14.85,4.29 C 16.69,5.15 18.26,6.8 19.03,8.85 "
+           "C 19.81,10.9 19.78,13.34 18.85,15.49 C 17.92,17.65 16.09,19.49 13.79,20.46"),
+}
+GDACS_TEXT = {
+    "sk": {"gdacs_VO": "Sopka", "gdacs_FL": "Povodeň", "gdacs_TC": "Tropický cyklón", "gdacs_levels": ["Zelená", "Oranžová", "Červená"],
+           "gdacs_or_category": "alebo Kat. %d", "gdacs_category": "Kat. %d", "gdacs_orange": "od oranžovej", "gdacs_red": "od červenej",
+           "gdacs_level_line": "Úroveň GDACS: %s", "gdacs_raised": "Úroveň alebo kategória sa zvýšila",
+           "gdacs_source": "GDACS (OSN a Európska komisia), orientačné údaje, nie výstraha"},
+    "en": {"gdacs_VO": "Volcano", "gdacs_FL": "Flood", "gdacs_TC": "Tropical cyclone", "gdacs_levels": ["Green", "Orange", "Red"],
+           "gdacs_or_category": "or Cat. %d", "gdacs_category": "Cat. %d", "gdacs_orange": "from orange", "gdacs_red": "from red",
+           "gdacs_level_line": "GDACS level: %s", "gdacs_raised": "The level or the category has risen",
+           "gdacs_source": "GDACS (United Nations and European Commission), indicative data, not a warning"},
+}
 # The background refresh of Android runs at most every 15 minutes; the nearby checks of a place keep that pace.
 CHECK_EVERY_S = 15 * 60
 
@@ -71,7 +103,7 @@ FIRE_GLYPH = ("M 12,21.5 C 8.4,21.5 5.8,18.9 5.8,15.4 C 5.8,11.6 8.7,9.6 9.6,5.2
               "C 13.9,9.7 14.5,8.4 14.6,7 C 17,8.9 18.2,12 18.2,15.4 C 18.2,18.9 15.6,21.5 12,21.5 Z")
 
 TEXT = {
-    "sk": {"quake": "Zemetrasenie", "lightning": "Blesk", "fire": "Požiar", "danger": "Požiarne nebezpečenstvo",
+    "sk": {**GDACS_TEXT["sk"], "quake": "Zemetrasenie", "lightning": "Blesk", "fire": "Požiar", "danger": "Požiarne nebezpečenstvo",
            "within_km": "do %d km", "renotify_short": "znova najskôr o %d min", "from_class": "od triedy %s",
            "today": "dnes", "tomorrow": "zajtra", "lightning_notify": "Blesky", "fire_notify": "Požiar",
            "depth": "hĺbka %s", "last_strike": "Posledný blesk %s", "strikes_in": "%s za %d min",
@@ -84,7 +116,7 @@ TEXT = {
            "mag_class": ["Mikro až slabé zemetrasenie – väčšinou ho nebolo cítiť", "Slabé zemetrasenie – mohli ho pocítiť niektorí ľudia",
                          "Mierne zemetrasenie – pocítili ho mnohí ľudia", "Stredne silné zemetrasenie", "Silné zemetrasenie",
                          "Veľmi silné zemetrasenie", "Ničivé zemetrasenie"]},
-    "en": {"quake": "Earthquake", "lightning": "Lightning", "fire": "Fire", "danger": "Fire danger",
+    "en": {**GDACS_TEXT["en"], "quake": "Earthquake", "lightning": "Lightning", "fire": "Fire", "danger": "Fire danger",
            "within_km": "within %d km", "renotify_short": "again after %d min at the earliest", "from_class": "from %s",
            "today": "today", "tomorrow": "tomorrow", "lightning_notify": "Lightning", "fire_notify": "Fire",
            "depth": "depth %s", "last_strike": "Last strike %s", "strikes_in": "%s in %d min",
@@ -165,6 +197,8 @@ def rule_label(r: dict, lang: str) -> str:
         return t["quake"] + " · M ≥ " + mag_text(r["threshold"], lang) + " · " + t["within_km"] % round(r.get("extra", 0))
     if r["metric"] == FIRE:
         return t["fire"] + " · " + t["within_km"] % round(r["threshold"])
+    if r["metric"] in GDACS_METRICS:
+        return gdacs_rule_label(r, lang)
     if r["metric"] == DANGER:
         return (t["danger"] + " · " + t["from_class"] % class_name(round(r["threshold"]), lang) + " · "
                 + (t["tomorrow"] if r.get("extra", 0) >= 0.5 else t["today"]))
@@ -677,6 +711,154 @@ def fire_notice(f: dict, place: dict | None, zone, lang: str) -> tuple[str, str]
     return " · ".join(parts), " · ".join(facts) + "\n" + t["fire_delay"]
 
 
+# ---------- disasters of GDACS (Gdacs.kt, NearbyNotify.kt gdacs*) ----------
+def gdacs_url(kind: str, now: float) -> str:
+    """The list of one type, all alert levels, the last 30 days in whole days (UTC)."""
+    day = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d")
+    return f"{GDACS_BASE}?eventlist={kind}&alertlevel=green;orange;red&fromdate={day(now - GDACS_QUERY_DAYS * 86400)}&todate={day(now)}"
+
+
+def _gnum(v):
+    try:
+        x = float(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
+def parse_gdacs(j, lat, lon) -> list[dict]:
+    """gdacs.js parseGdacs: volcanoes, floods and cyclones with an ID, a known level, a position and a start; the latest episode of each."""
+    out: dict = {}
+    for f in (j or {}).get("features") or []:
+        p = (f or {}).get("properties") or {}
+        kind = str(p.get("eventtype") or "").strip().upper()
+        level = ["green", "orange", "red"].index(str(p.get("alertlevel") or "").strip().lower()) if str(p.get("alertlevel") or "").strip().lower() in ("green", "orange", "red") else -1
+        eid = _gnum(p.get("eventid"))
+        c = ((f or {}).get("geometry") or {}).get("coordinates")
+        if kind not in GDACS_TYPE_OF.values() or level < 0 or eid is None or eid != int(eid) or eid < 0 or not isinstance(c, list) or len(c) < 2:
+            continue
+        lo, la = _gnum(c[0]), _gnum(c[1])
+        start = _iso(str(p.get("fromdate") or "").strip())
+        if lo is None or la is None or not (-180 <= lo <= 180 and -90 <= la <= 90) or start is None:
+            continue
+        end = _iso(str(p.get("todate") or "").strip())
+        end = start if end is None or end < start else end
+        sd = p.get("severitydata") or {}
+        sv = _gnum(sd.get("severity"))
+        country = str(p.get("country") or "").strip()
+        if not country:
+            names = []
+            for a in p.get("affectedcountries") or []:
+                nm = str((a or {}).get("countryname") or "").strip()
+                if nm and nm not in names:
+                    names.append(nm)
+            country = ", ".join(names)
+        e = {"type": kind, "id": f"{kind}:{int(eid)}", "episode": int(_gnum(p.get("episodeid")) or 0), "level": level,
+             "name": str(p.get("eventname") or "").strip(), "country": country, "lat": la, "lon": lo, "from": start, "to": end,
+             "sev_value": sv if sv is not None and sv > 0 else None, "sev_unit": (str(sd.get("severityunit") or "").strip() or None) if sd else None,
+             "dist": dist_km(lat, lon, la, lo), "bearing": bearing_deg(lat, lon, la, lo)}
+        old = out.get(e["id"])
+        if old is None or e["episode"] >= old["episode"]:
+            out[e["id"]] = e
+    return list(out.values())
+
+
+def gdacs_category(e: dict) -> int:
+    """The category of a cyclone (Saffir-Simpson from km/h), 0 below the first one or without the wind."""
+    k = e.get("sev_value")
+    if e["type"] != "TC" or k is None or (e.get("sev_unit") or "").lower() != "km/h":
+        return 0
+    return 0 if k < 119 else 1 if k < 154 else 2 if k < 178 else 3 if k < 209 else 4 if k < 252 else 5
+
+
+def gdacs_rule_level(r: dict) -> int:
+    return min(2, max(1, round(r["threshold"]) % 10))
+
+
+def gdacs_rule_category(r: dict) -> int:
+    return min(5, max(0, round(r["threshold"]) // 10))
+
+
+def gdacs_matches(e: dict, r: dict) -> bool:
+    """The type of the rule, within extra km, the level at least the minimum, OR (a cyclone) the category at least the one of the rule."""
+    if GDACS_TYPE_OF.get(r["metric"]) != e["type"] or e["dist"] > r.get("extra", 0):
+        return False
+    if e["level"] >= gdacs_rule_level(r):
+        return True
+    cat = gdacs_rule_category(r)
+    return e["type"] == "TC" and cat > 0 and gdacs_category(e) >= cat
+
+
+def gdacs_to_notify(events: list[dict], rules: list[dict], announced: dict, now: float) -> list[dict]:
+    """Events lasting into the last 48 hours that match a rule and are new or have a higher level or category than announced before."""
+    gr = [r for r in rules if r["metric"] in GDACS_METRICS]
+    if not gr:
+        return []
+    start = now - GDACS_WINDOW_HOURS * 3600
+    out = []
+    for e in {x["id"]: x for x in reversed(events)}.values():
+        if e["to"] < start:
+            continue
+        rule = next((r for r in gr if gdacs_matches(e, r)), None)
+        if rule is None:
+            continue
+        cat, prev = gdacs_category(e), announced.get(e["id"])
+        if prev is not None and e["level"] <= prev[0] and cat <= prev[1]:
+            continue
+        out.append({"event": e, "rule": rule, "level": e["level"], "category": cat, "raised": prev is not None})
+    return sorted(out, key=lambda g: -g["event"]["from"])[:MAX_GDACS_PER_RUN]
+
+
+def gdacs_announced(entries, key: str) -> dict:
+    """Entries "place|TC:123|level|category|epoch": the highest announced level and category per event."""
+    out: dict = {}
+    for s in notified_ids(entries, key):
+        p = s.split("|")
+        try:
+            lv, ct = int(p[-2]), int(p[-1])
+        except (IndexError, ValueError):
+            continue
+        eid = "|".join(p[:-2])
+        a = out.get(eid, (0, 0))
+        out[eid] = (max(a[0], lv), max(a[1], ct))
+    return out
+
+
+def gdacs_entry(key: str, g: dict, previous, now: float) -> str:
+    pl, pc = previous or (0, 0)
+    return f"{key}|{g['event']['id']}|{max(g['level'], pl)}|{max(g['category'], pc)}|{int(now)}"
+
+
+def gdacs_rule_label(r: dict, lang: str) -> str:
+    """"Tropický cyklón · od oranžovej alebo Kat. 3 · do 1000 km"."""
+    t = TEXT[lang]
+    kind = GDACS_TYPE_OF[r["metric"]]
+    cat = gdacs_rule_category(r)
+    extra = " " + t["gdacs_or_category"] % cat if kind == "TC" and cat > 0 else ""
+    return t["gdacs_" + kind] + " · " + t["gdacs_red" if gdacs_rule_level(r) >= 2 else "gdacs_orange"] + extra + " · " + t["within_km"] % round(r.get("extra", 0))
+
+
+def gdacs_title(e: dict, place: dict | None, lang: str) -> str:
+    loc = _without_country(place["name"], place.get("country")) if e["type"] != "TC" and place and (place.get("name") or "").strip() else None
+    kind = TEXT[lang]["gdacs_" + e["type"]]
+    return (loc or e["name"] or e["country"].strip() or kind) if e["type"] == "FL" else (e["name"] or loc or e["country"].strip() or kind)
+
+
+def gdacs_country(e: dict, place: dict | None, lang: str) -> str | None:
+    c = (place.get("country") if e["type"] != "TC" and place and (place.get("country") or "").strip() else None) or e["country"]
+    return c if c and c.strip() and c != gdacs_title(e, place, lang) else None
+
+
+def gdacs_notice(g: dict, place: dict | None, zone, lang: str) -> tuple[str, str]:
+    """"Tropický cyklón Kat. 1 · KAANI-26"; expanded "1082 km JZ · Úroveň GDACS: Oranžová · 8. 12. 06:00", raised, the source."""
+    t, e = TEXT[lang], g["event"]
+    head = t["gdacs_" + e["type"]] + (" " + t["gdacs_category"] % g["category"] if e["type"] == "TC" and g["category"] > 0 else "")
+    title = head + " · " + event_place(gdacs_title(e, place, lang), gdacs_country(e, place, lang))
+    facts = " · ".join([_km(e["dist"]) + " " + cardinal(e["bearing"], lang), t["gdacs_level_line"] % t["gdacs_levels"][e["level"]], _day_time(e["from"], zone, lang)])
+    lines = [facts] + ([t["gdacs_raised"]] if g["raised"] else []) + [t["gdacs_source"]]
+    return title, "\n".join(lines)
+
+
 def danger_day_label(d: date, today: date, lang: str) -> str:
     return TEXT[lang]["day_today"] if d == today else TEXT[lang]["days"][d.weekday()]
 
@@ -748,7 +930,7 @@ def find(loc, rules: list[dict], state: dict, key: str, now: float, hide_low: bo
     quake_rules = [r for r in rules if r["metric"] == QUAKE]
     light_rules = [r for r in rules if r["metric"] == LIGHTNING]
     fire_rules = [r for r in rules if r["metric"] == FIRE]
-    found = {"quakes": [], "strikes": [], "fires": [], "errors": []}
+    found = {"quakes": [], "strikes": [], "fires": [], "gdacs": [], "errors": []}
     if quake_rules:
         try:
             km = max(1, max(round(r.get("extra", 0)) for r in quake_rules))
@@ -779,6 +961,15 @@ def find(loc, rules: list[dict], state: dict, key: str, now: float, hide_low: bo
             found["fires"] = fires_to_notify(dets, fire_rules, lat, lon, announced_detections(state.get("fires", []), key), now)
         except Exception as exc:  # noqa: BLE001
             found["errors"].append(f"fires: {exc}")
+    gdacs_rules = [r for r in rules if r["metric"] in GDACS_METRICS]
+    if gdacs_rules:
+        events: list[dict] = []
+        for kind in sorted({GDACS_TYPE_OF[r["metric"]] for r in gdacs_rules}):
+            try:
+                events += parse_gdacs(fetch(gdacs_url(kind, now)), lat, lon)
+            except Exception as exc:  # noqa: BLE001 - the other types still count
+                found["errors"].append(f"GDACS {kind}: {exc}")
+        found["gdacs"] = gdacs_to_notify(events, gdacs_rules, gdacs_announced(state.get("gdacs", []), key), now)
     return found
 
 
@@ -878,6 +1069,19 @@ def _post(loc, key: str, rules: list[dict], state: dict, now: float, lang: str, 
                 shown[nid] = {"end": end, "rule": x["rule"]["id"] + "|" + key}
         state["fires"] = trim_notified(state.get("fires", []) + [f"{key}|{i}|{x['stamp']}" for x in found["fires"] for i in x["fresh"]],
                                        now, KEEP_FIRE_IDS)
+    for g in found.get("gdacs", []):
+        e = g["event"]
+        nid = nearby_id(key, "G|" + e["id"])
+        # A cyclone is mostly over the sea and has its name; the locality of a flood or a volcano comes from its position.
+        place = None if e["type"] == "TC" else _place(e["lat"], e["lon"], lang)
+        title, body = gdacs_notice(g, place, zone, lang)
+        end = max(now + 60, max(e["to"], now) + GDACS_KEEP_HOURS * 3600)
+        out.append({"id": nid, "title": title, "body": body, "level": "neutral", "hazard": "Generic", "icon": _icon(GDACS_GLYPHS[e["type"]], GDACS_LEVEL_COLORS[g["level"]], False),
+                    "end": end, "ref": "", "place": key, "view": "nearby:" + e["id"], "silent": False, "subtitle": loc.name})
+        shown[nid] = {"end": end, "rule": g["rule"]["id"] + "|" + key}
+    if found.get("gdacs"):
+        prev = gdacs_announced(state.get("gdacs", []), key)
+        state["gdacs"] = trim_notified(state.get("gdacs", []) + [gdacs_entry(key, g, prev.get(g["event"]["id"]), now) for g in found["gdacs"]], now)
     return out
 
 

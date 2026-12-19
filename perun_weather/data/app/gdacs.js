@@ -295,3 +295,21 @@ function gdBindSettings(q){q('[data-gdd]',b=>b.onclick=()=>{nbWrite({gdacsDays:+
   q('[data-gdcur]',c=>c.onchange=()=>{nbWrite({gdacsFloodCurrent:c.checked});renderSettings()});
   q('[data-gdcat]',b=>b.onclick=()=>{nbWrite({gdacsCycloneCategory:+b.dataset.gdcat});renderSettings()});
   q('[data-gdtr]',c=>c.onchange=()=>{nbWrite({gdacsCycloneTrack:c.checked});GD.tick++;renderSettings()})}
+
+// ---------- the notification rule of the disasters (NearbyRules.Gdacs*, NearbyNotify.kt; rules.py and nearby.py announce them) ----------
+// The threshold of a rule is the minimum level (1 orange, 2 red) + 10 * the category of a cyclone (0 off); extra the distance in km.
+const NB_GD_TYPE={nb_gdacs_vo:'VO',nb_gdacs_fl:'FL',nb_gdacs_tc:'TC'};
+Object.entries({'od oranžovej':'from orange','od červenej':'from red','alebo Kat. $1':'or Cat. $1','Najnižšia úroveň':'Lowest level','Alebo kategória cyklónu aspoň':'Or cyclone category at least','Vypnuté':'Off',
+  'Kontroluje sa pri obnovení na pozadí, najčastejšie každých 15 minút. Každá katastrofa upozorní raz; znova len vtedy, keď sa zvýši jej úroveň alebo kategória cyklónu. Údaje GDACS sú orientačné, nie oficiálna výstraha.':
+  'Checked in the background refresh, most often every 15 minutes. Each disaster notifies once; again only when its level or the category of a cyclone rises. The GDACS data are indicative, not an official warning.'}).forEach(([k,v])=>{if(!(k in EN))EN[k]=v});
+const gdThreshold=(level,cat)=>Math.max(1,Math.min(2,level))+10*Math.max(0,Math.min(5,cat));
+const gdRuleLevel=r=>Math.max(1,Math.min(2,Math.round(r.threshold)%10)),gdRuleCategory=r=>Math.max(0,Math.min(5,Math.floor(Math.round(r.threshold)/10)));
+/** "Tropický cyklón · od oranžovej alebo Kat. 3 · do 1000 km" */
+function gdRuleLabel(r){const t=NB_GD_TYPE[r.metric],cat=gdRuleCategory(r);
+  return gdTypeName(t)+' · '+(gdRuleLevel(r)>=2?_t('od červenej'):_t('od oranžovej'))+(t==='TC'&&cat>0?' '+_t('alebo Kat. $1').replace('$1',cat):'')+' · '+ntWithin(r.extra||0)}
+/** The dialog of a rule: the lowest level, for a cyclone also the category, and the distance. */
+function gdRuleControls(r,km,note){const t=NB_GD_TYPE[r.metric];
+  return sgroup(_t('Najnižšia úroveň'),chips('rgl',[[1,gdLevelName(1)],[2,gdLevelName(2)]],gdRuleLevel(r)))+
+    (t==='TC'?sgroup(_t('Alebo kategória cyklónu aspoň'),chips('rgc',[[0,_t('Vypnuté')],...[1,2,3,4,5].map(n=>[n,_t('Kat. $1').replace('$1',n)])],gdRuleCategory(r))):'')+
+    sgroup(_t('Vzdialenosť do'),chips('rnx',km([300,500,1000,2000]),Math.round(r.extra||0)))+
+    note(_t('Kontroluje sa pri obnovení na pozadí, najčastejšie každých 15 minút. Každá katastrofa upozorní raz; znova len vtedy, keď sa zvýši jej úroveň alebo kategória cyklónu. Údaje GDACS sú orientačné, nie oficiálna výstraha.'))}

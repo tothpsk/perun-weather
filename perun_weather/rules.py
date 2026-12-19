@@ -36,6 +36,8 @@ SPECS = [
     # Android 1.6.0: fire danger with the phenomena, the Nearby events group (nearby.py).
     ("ev_fire_danger", "danger", "events", 0, 0.0), ("nb_quake", "nearby", "nearby", 1, 0.0),
     ("nb_lightning", "nearby", "nearby", 0, 0.0), ("nb_fire", "nearby", "nearby", 0, 0.0),
+    # Android 1.7.0: disasters of GDACS (threshold level + 10 * cyclone category, extra km).
+    ("nb_gdacs_vo", "nearby", "nearby", 0, 0.0), ("nb_gdacs_fl", "nearby", "nearby", 0, 0.0), ("nb_gdacs_tc", "nearby", "nearby", 0, 0.0),
 ]
 SPEC = {s[0]: s for s in SPECS}
 EVENT_CODES = {"ev_storm": {95, 96, 99}, "ev_hail": {96, 99}, "ev_fog": {45, 48}, "ev_snow": {71, 73, 75, 77, 85, 86},
@@ -62,7 +64,8 @@ NAMES = {
            "alder_pollen": "Jelša", "birch_pollen": "Breza", "grass_pollen": "Trávy", "mugwort_pollen": "Palina",
            "ragweed_pollen": "Ambrózia", "olive_pollen": "Oliva", "ev_storm": "Búrka", "ev_hail": "Búrka s krupobitím",
            "ev_fog": "Hmla", "ev_snow": "Sneženie", "ev_freezing": "Mrznúci dážď alebo mrholenie", "ev_heavy": "Silný dážď",
-           "ev_fire_danger": "Požiarne nebezpečenstvo", "nb_quake": "Zemetrasenie", "nb_lightning": "Blesk", "nb_fire": "Požiar"},
+           "ev_fire_danger": "Požiarne nebezpečenstvo", "nb_quake": "Zemetrasenie", "nb_lightning": "Blesk", "nb_fire": "Požiar",
+           "nb_gdacs_vo": "Sopka", "nb_gdacs_fl": "Povodeň", "nb_gdacs_tc": "Tropický cyklón"},
     "en": {"temp": "Temperature", "feels": "Feels like", "precip": "Precipitation", "snow": "Snow", "prob": "Precipitation probability",
            "wind": "Wind", "gust": "Wind gusts", "cloud": "Cloud cover", "uv": "UV index", "humidity": "Humidity",
            "dew": "Dew point", "visibility": "Visibility", "pressure": "Pressure", "aqi": "Air quality index",
@@ -71,7 +74,8 @@ NAMES = {
            "alder_pollen": "Alder", "birch_pollen": "Birch", "grass_pollen": "Grass", "mugwort_pollen": "Mugwort",
            "ragweed_pollen": "Ragweed", "olive_pollen": "Olive", "ev_storm": "Thunderstorm", "ev_hail": "Thunderstorm with hail",
            "ev_fog": "Fog", "ev_snow": "Snowfall", "ev_freezing": "Freezing rain or drizzle", "ev_heavy": "Heavy rain",
-           "ev_fire_danger": "Fire danger", "nb_quake": "Earthquake", "nb_lightning": "Lightning", "nb_fire": "Fire"},
+           "ev_fire_danger": "Fire danger", "nb_quake": "Earthquake", "nb_lightning": "Lightning", "nb_fire": "Fire",
+           "nb_gdacs_vo": "Volcano", "nb_gdacs_fl": "Flood", "nb_gdacs_tc": "Tropical cyclone"},
 }
 TEXT = {
     "sk": {"window": "predpoveď do %d h", "until": "Do %s", "model": "Podľa predpovede modelu, nejde o pozorovanie",
