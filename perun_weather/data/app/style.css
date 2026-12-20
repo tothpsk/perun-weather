@@ -276,6 +276,14 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .fscale.au .dot{position:absolute;top:-1px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;display:grid;place-items:center}.fscale.au .dot em{width:7px;height:7px;border-radius:50%;display:block}
 /* the page scrolls with a scrollbar only when it is longer (Nearby events with a long list): its width stays, so the map keeps its size */
 .main{scrollbar-gutter:stable}
+/* Sun and Moon: the day and night map */
+.skMapCard{padding:8px 12px}.skMapHead{display:flex;align-items:center;gap:8px;min-height:30px;margin-bottom:2px}.skMapHead b{flex:1;font-size:14px}
+.skStep{display:flex;align-items:center;height:28px;border:1px solid var(--edge);border-radius:14px;background:var(--panel)}
+.skStep button{width:28px;height:28px;display:grid;place-items:center;background:none;border:0;cursor:pointer;padding:0}.skStep span{font-size:13px;font-weight:600;min-width:42px;text-align:center}
+.skTime{color:var(--blue);font-size:14px;min-width:42px;text-align:right}
+.skWorld{position:relative;width:100%;aspect-ratio:2/1;overflow:hidden;cursor:ew-resize;touch-action:none;user-select:none;border-radius:10px}
+.skWorld svg.bg{position:absolute;inset:0;width:100%;height:100%;display:block}.skM{position:absolute;pointer-events:none;line-height:0}
+.skMapFoot{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:4px}.skyNav .skMode{flex:none}
 /* about */
 .help.wide{width:min(760px,94vw)}
 .aboutRows{display:grid;gap:6px;margin:10px 0 12px}
