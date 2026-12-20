@@ -232,7 +232,7 @@ function stormTile(){if(!APP.state.radar_enabled)return'';const st=NC.storm;
 // ---------- FORECAST (ForecastScreen.kt) ----------
 const FMODES=[
  {id:'Temp',label:_t('Teplota'),icon:c=>glyph('Temp',c,22)},{id:'Rain',label:_t('Zrážky'),icon:c=>glyph('Rain',c,22)},{id:'Wind',label:_t('Vietor'),icon:c=>glyph('Wind',c,22)},{id:'Cloud',label:_t('Oblačnosť'),icon:c=>glyph('Cloud',c,22)},
- {id:'Uv',label:'UV',icon:c=>glyph('Uv',c,22)},{id:'Humidity',label:_t('Vlhkosť'),icon:c=>glyph('Humidity',c,22)},{id:'Visibility',label:_t('Viditeľnosť'),icon:c=>glyph('Visibility',c,22)},{id:'Pressure',label:_t('Tlak vzduchu'),icon:c=>glyph('Pressure',c,22)}];
+ {id:'Uv',label:'UV',icon:c=>glyph('Uv',c,22)},{id:'Humidity',label:_t('Vlhkosť'),icon:c=>glyph('Humidity',c,22)},{id:'Visibility',label:_t('Viditeľnosť'),icon:c=>glyph('Visibility',c,22)},{id:'Pressure',label:_t('Tlak vzduchu'),icon:c=>glyph('Pressure',c,22)},{id:'Aurora',label:_t('Polárna žiara'),icon:c=>auroraGlyphSolid(c,22)}];
 function fcAgg(d,m){const ix=d.idx,v=k=>vals(k,ix);switch(m){case'Cloud':return median(ix.filter(i=>V('is_day',i)===1).map(i=>V('cloud_cover',i)));case'Rain':return sum(v('precipitation'));case'Wind':return mx(v('wind_speed_10m'));case'Uv':return mx(v('uv_index'));
   case'Humidity':return mean(v('relative_humidity_2m'));case'Visibility':return mean(v('visibility'));case'Pressure':return mean(v('pressure_msl'));default:return mean(v('temperature_2m'))}}
 // The days of the forecast end with the last hour that has a temperature (ForecastScreen.kt): days the model
@@ -243,13 +243,13 @@ const FKEYS={Temp:['temperature_2m','apparent_temperature'],Rain:['precipitation
   Cloud:['cloud_cover'],Uv:['uv_index'],Humidity:['relative_humidity_2m','dew_point_2m'],Visibility:['visibility'],Pressure:['pressure_msl','pressure_trend']};
 const fcIncomplete=(d,m)=>{const ix=d.idx,full=Math.round((d.end-d.start)/3600),n=k=>ix.filter(i=>ok(V(k,i))).length;return n('temperature_2m')<full||FKEYS[m].some(k=>n(k)<ix.length)};
 function renderForecastView(){const days=fcDays();if(!days.length){$('content').innerHTML=_t('<div class="empty">Pre túto lokalitu nie sú dostupné údaje predpovede.</div>');return}
-  if(!S.fday||!days.find(d=>d.start===S.fday))S.fday=days[0].start;const m=S.fmode;
-  $('content').innerHTML=`<div class="toolbar">${modeBtns(FMODES,m,'fm')}<h2>${m==='Humidity'?esc(_t('Vlhkosť a rosný bod')):FMODES.find(x=>x.id===m).label}</h2><span class="grow"></span>${info(_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.'),'fcrange')}</div><div class="fcGrid"><div class="dayList">${days.map(d=>fcCard(d,days,m)).join('')}</div><div class="card dayDetail" id="fcDetail"></div></div>`;
+  if(!S.fday||!days.find(d=>d.start===S.fday))S.fday=days[0].start;if(auroraOnSel())auEnsure(true);let m=S.fmode;if(m==='Aurora'&&!auroraOnSel())m=S.fmode='Temp';const modes=FMODES.filter(x=>x.id!=='Aurora'||auroraOnSel());
+  $('content').innerHTML=`<div class="toolbar">${modeBtns(modes,m,'fm')}<h2>${m==='Humidity'?esc(_t('Vlhkosť a rosný bod')):FMODES.find(x=>x.id===m).label}</h2><span class="grow"></span>${info(_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.'),'fcrange')}</div><div class="fcGrid"><div class="dayList">${days.map(d=>fcCard(d,days,m)).join('')}</div><div class="card dayDetail" id="fcDetail"></div></div>`;
   HELP.fcrange=[_t('Predpoveď'),htext(_t('Rozsah podľa dostupnej teplotnej predpovede zvoleného modelu. Pomlčka znamená nedostupný údaj.'))];
   document.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{S.fmode=b.dataset.fm;keepScroll(renderForecastView)});
   document.querySelectorAll('[data-fd]').forEach(b=>b.onclick=()=>{S.fday=+b.dataset.fd;keepScroll(renderForecastView)});
   fcDetail(days)}
-function fcCard(d,days,m){const ix=d.idx,a=fcAgg(d,m),dew=mean(vals('dew_point_2m',ix)),trend=mean(vals('pressure_trend',ix)),w=mx(vals('wind_speed_10m',ix)),g=mx(vals('wind_gusts_10m',ix));
+function fcCard(d,days,m){if(m==='Aurora')return fcAuroraCard(d);const ix=d.idx,a=fcAgg(d,m),dew=mean(vals('dew_point_2m',ix)),trend=mean(vals('pressure_trend',ix)),w=mx(vals('wind_speed_10m',ix)),g=mx(vals('wind_gusts_10m',ix));
   const noon=ix.reduce((b,i)=>Math.abs(hourOf(P.h.time[i])-12)<Math.abs(hourOf(P.h.time[b])-12)?i:b,ix[0]),partial=fcIncomplete(d,m);
   // scale bar over all days (ForecastDayScale)
   const all=days.flatMap(x=>vals({Temp:'temperature_2m',Rain:'precipitation',Wind:'wind_speed_10m',Cloud:'cloud_cover',Uv:'uv_index',Humidity:'relative_humidity_2m',Visibility:'visibility',Pressure:'pressure_msl'}[m],x.idx)).filter(ok);
@@ -289,6 +289,7 @@ function fcDetail(days){const k=days.findIndex(d=>d.start===S.fday),d=days[k],h=
    {icon:c=>glyph('Dew',c,22),label:_t('Rosný bod · ')+uT(),vals:h.dew_point_2m.map(cT),color:i=>tempDotColor(h.dew_point_2m[i]),fmt:F('dew_point_2m',0,uT(),cT),minSpan:cTd(4)},
    {icon:c=>glyph('Visibility',c,22),label:_t('Viditeľnosť · km'),vals:h.visibility.map(v=>ok(v)?v/1000:v),zero:true,color:i=>(visibilityBand(h.visibility[i])||{c:C.muted}).c,fmt:(i,ch)=>ok(h.visibility[i])?u(h.visibility[i]/1000,1)+(ch?' km':''):null},
    {icon:c=>glyph('Pressure',c,22),label:_t('Tlak vzduchu · ')+uP(),vals:h.pressure_msl.map(cP),color:()=>'#BA9EDB',fmt:F('pressure_msl',dP(),uP(),cP),noLabels:true}];
+  if(auroraOnSel())rows.push(auroraRow(d));
   $('fcDetail').innerHTML=`<div class="ddHead"><button class="iconBtn" id="ddPrev" ${k?'':'disabled'} aria-label="${_t('Predchádzajúci deň')}">${nav('Back',20)}</button><span><b>${dayName(d.start+43200,S.now)}</b> <small>· ${dmy(d.start+43200)}</small></span><button class="iconBtn flip" id="ddNext" ${k<days.length-1?'':'disabled'} aria-label="${_t('Nasledujúci deň')}">${nav('Back',20)}</button><span class="grow"></span>${info(_t('Graf dňa'),'fcday')}</div><div id="mg"></div>`;
   $('ddPrev').onclick=()=>{S.fday=days[k-1].start;keepScroll(renderForecastView)};$('ddNext').onclick=()=>{S.fday=days[k+1].start;keepScroll(renderForecastView)};
   // The first hour of the next day closes the curves at 24:00.

@@ -60,12 +60,12 @@ function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;cons
     if(!ed.section){title=_t('Zdroje · ')+pl.name;
       body=`<div class="srcHub">${hub('w',_t('Predpovedný model'),wLabel(ed.weatherModel),ws==='checking')}${hub('e',_t('Ensemble model'),eLabel(ed.ensembleModel)+(ed.ensembleModel==='auto'?' · '+eLabel(resolveEnsemble(ed.weatherModel,'auto')):''),es==='checking')}
         ${hub('n',_t('Nowcast zrážok'),(SRC_NOWCAST.find(c=>c[0]===ed.nowcastSource)||['',''])[1],false)}${hub('a',_t('Výstrahy'),ids.length?ids.map(srcShort).join(', '):_t('Žiadny zdroj'),false)}
-        ${hub('o',_t('Ostatné'),[auEff()?_t('Polárna žiara'):null,maEff()?_t('Morské údaje'):null].filter(Boolean).join(', ')||_t('Žiadne'),false)}</div>
+        ${hub('o',_t('Ostatné zdroje'),[auEff()?_t('Polárna žiara'):null,maEff()?_t('Morské údaje'):null].filter(Boolean).join(', ')||_t('Žiadne'),false)}</div>
         ${ed.note?`<div class="srcNote">${esc(ed.note)}</div>`:''}${ed.savedNote?`<div class="srcNote" style="color:${C.blue}">${esc(_t('Uložené'))}</div>`:''}`}
     else if(ed.section==='w'){title=_t('Predpovedný model');body=`<div class="srcList">${CAT_W.map(([v,l])=>radio('wm',v,l,ed.weatherModel===v,ed.weatherModel===v&&ws==='checking')).join('')}</div>`}
     else if(ed.section==='e'){title=_t('Ensemble model');body=`<div class="srcList">${CAT_E.map(([v,l])=>radio('em',v,l,ed.ensembleModel===v,ed.ensembleModel===v&&es==='checking')).join('')}</div>`}
     else if(ed.section==='n'){title=_t('Nowcast zrážok');body=`<div class="srcList">${SRC_NOWCAST.map(([v,l])=>radio('nm',v,l,ed.nowcastSource===v,false)).join('')}</div>`}
-    else if(ed.section==='o'){title=_t('Ostatné');const swr=(attr,label,on,inf)=>`<label class="srow"><input type="checkbox" data-${attr}${on?' checked':''}><span>${esc(label)}</span>${info(inf,'src_'+attr)}</label>`;
+    else if(ed.section==='o'){title=_t('Ostatné zdroje');const swr=(attr,label,on,inf)=>`<label class="srow swrow"><span>${esc(label)}</span>${info(inf,'src_'+attr)}<input type="checkbox" class="toggle" role="switch" data-${attr}${on?' checked':''}></label>`;
       body=`<div class="srcList">${swr('ao',_t('Polárna žiara'),auEff(),_t('Zapnuté stiahne Kp z NOAA SWPC a ukáže dlaždicu Polárna žiara a graf Kp v Predpovedi. Predvolene je zapnuté tam, kde môže byť žiara viditeľná (potrebné Kp najviac 6).'))}
         ${swr('mo',_t('Morské údaje'),maEff(),_t('Zapnuté stiahne teplotu mora, hladinu a vlny z Open-Meteo Marine a ukáže morské dlaždice a časť More. Predvolene je zapnuté pri pobrežných lokalitách do 30 km.'))}</div>`;
       HELP.src_ao=[_t('Polárna žiara'),htext(_t('Zapnuté stiahne Kp z NOAA SWPC a ukáže dlaždicu Polárna žiara a graf Kp v Predpovedi. Predvolene je zapnuté tam, kde môže byť žiara viditeľná (potrebné Kp najviac 6).'))];

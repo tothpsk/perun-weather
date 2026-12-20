@@ -269,6 +269,13 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .toggle{appearance:none;width:42px;height:24px;border-radius:12px;background:#4B586C;position:relative;cursor:pointer;flex:none;transition:.15s}
 .toggle::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#E8EAF0;transition:.15s}
 .toggle:checked{background:#2E7FB8}.toggle:checked::after{left:21px}
+/* aurora and sea switches of the sources editor as in Android: the label, the info button and the switch at the end */
+.srow.swrow{padding:12px 6px;border-radius:0}.srow.swrow+.srow.swrow{border-top:1px solid #ffffff14}.srow input.toggle{width:42px;height:24px;flex:none;accent-color:initial}
+/* Forecast, Aurora: the Kp bar of a day (the white mark: the Kp the place needs, the dot: the Kp of the day) */
+.fscale.au{overflow:visible;background:none}.fscale.au .tr{position:absolute;inset:0;border-radius:4px}.fscale.au .mk{width:1.5px;top:-1px;bottom:-1px;margin-left:-.75px;border-radius:1px;background:#fff}
+.fscale.au .dot{position:absolute;top:-1px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;display:grid;place-items:center}.fscale.au .dot em{width:7px;height:7px;border-radius:50%;display:block}
+/* the page scrolls with a scrollbar only when it is longer (Nearby events with a long list): its width stays, so the map keeps its size */
+.main{scrollbar-gutter:stable}
 /* about */
 .help.wide{width:min(760px,94vw)}
 .aboutRows{display:grid;gap:6px;margin:10px 0 12px}
