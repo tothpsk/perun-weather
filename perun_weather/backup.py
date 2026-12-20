@@ -281,7 +281,7 @@ def export(settings: Settings) -> str:
             put("perun_notifications", k, n[k])
         put("perun_notifications", "alertLocations", n["alertLocations"])
         put("perun_notifications", "rules", json.dumps(n["rules"], separators=(",", ":")))
-        for k in ("daily", "dailyHour", "tomorrow", "tomorrowHour", "status", "statusParam", "statusLoc", "dailyLoc", "tomorrowLoc"):
+        for k in ("daily", "dailyHour", "tomorrow", "tomorrowHour", "status", "statusParam", "statusLoc", "dailyLoc", "tomorrowLoc", "aurora"):
             put("perun_notifications", k, n[k])
 
     put("perun_desktop", "lang", settings.lang)
@@ -475,7 +475,7 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
 
     note = {k: get("perun_notifications", k) for k in ("enabled", "alerts", "alertLevel", "alertScope", "alertLocations", "rules",
                                                       "daily", "dailyHour", "tomorrow", "tomorrowHour", "status",
-                                                      "statusParam", "statusLoc", "dailyLoc", "tomorrowLoc")}
+                                                      "statusParam", "statusLoc", "dailyLoc", "tomorrowLoc", "aurora")}
     note = {k: v for k, v in note.items() if v is not None}
     if note or replace:
         from .notify import settings_of

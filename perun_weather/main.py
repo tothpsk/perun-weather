@@ -16,7 +16,7 @@ gi.require_version("WebKit", "6.0")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
-from . import api, autostart, cap, nearby, notify, places, rules
+from . import api, aurora, autostart, cap, nearby, notify, places, rules
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, marine_on, Location, load, save, load_cache, save_cache
 from . import __version__
 from . import backup
@@ -114,7 +114,8 @@ class App(Adw.Application):
         self.last_check = time.time()
         show, gone = [], []
         for work in (lambda: notify.check_places(self.settings, payload, lang), lambda: rules.check(self.settings, payload, lang),
-                     lambda: (rules.due_summaries(self.settings, lang), []), lambda: nearby.check(self.settings, lang)):
+                     lambda: (rules.due_summaries(self.settings, lang), []), lambda: nearby.check(self.settings, lang),
+                     lambda: aurora.check(self.settings, payload, lang)):
             try:
                 s, g = work()
                 show += s

@@ -12,7 +12,7 @@ const NOAA_SITE='https://www.swpc.noaa.gov/';
 
 Object.entries({'Polárna žiara':'Aurora','Bez údajov':'No data','potrebné Kp $1':'needs Kp $1','príliš svetlo':'too much light','zamračené $1 %':'overcast $1 %',
   'Môže byť viditeľná':'May be visible','Teraz nie je viditeľná':'Not visible now','môže byť viditeľná o':'may be visible at','zamračené':'overcast','výhľad NOAA':'NOAA outlook',
-  'Ostatné zdroje':'Other sources','Ostatné':'Other','Polárna žiara · Kp':'Aurora · Kp','Údaj nedostupný':'Data unavailable','Žiadne':'None','Zapnuté':'On','Vypnuté':'Off',
+  'Ostatné zdroje':'Other sources','Upozorní, keď sa v najbližších 24 hodinách objaví šanca vidieť polárnu žiaru. Najviac raz za noc a lokalitu, pre lokality so zapnutým zdrojom Polárna žiara.':'Notifies when a chance to see the aurora appears in the next 24 hours. At most once a night and place, for places with the Aurora source on.','Ostatné':'Other','Polárna žiara · Kp':'Aurora · Kp','Údaj nedostupný':'Data unavailable','Žiadne':'None','Zapnuté':'On','Vypnuté':'Off',
   'Morské údaje':'Sea data','Morské údaje a polárna žiara sa zapínajú pre každú lokalitu zvlášť v jej zdrojoch (ceruzka vpravo hore, Ostatné).':'The sea data and the aurora are turned on for each place in its sources (pencil at the top right, Other).',
   'Morské údaje sú pre túto lokalitu vypnuté. Zapneš ich v zdrojoch lokality (ceruzka vpravo hore, Ostatné).':'Sea data are off for this place. Turn them on in the sources of the place (pencil at the top right, Other).',
   'Planetárny index Kp (0 až 9) z NOAA SWPC v aktuálnom 3-hodinovom úseku, zaokrúhlený na celé číslo. Biela ryska na stupnici je Kp potrebné pre toto miesto: odhad z geomagnetickej šírky, asi (66 − geomagnetická šírka) / 2; biela bodka je Kp teraz. Žiaru možno vidieť, keď Kp dosiahne potrebnú hodnotu, je tma (slnko aspoň 6° pod obzorom) a nie je zamračené. Keď niečo z toho chýba, je bez šance: bodka, číslo, žiara a zelená časť stupnice (Kp 0–4) sú sivé a pod číslom je dôvod; farby búrok G1 až G5 zostávajú. Pri šanci majú číslo a stupnica farby NOAA a žiara sa rozžiari zeleno až fialovo.':
@@ -136,5 +136,7 @@ function auroraRow(d){const h=P.h,info=auroraDay(d),need=neededKp(P.lat,P.lon),k
   return {icon:c=>auroraGlyphSolid(c,22),label:_t('Polárna žiara · Kp'),zero:true,vals:kpv.map(v=>v==null?null:kpInt(v)),color:i=>ok(kpv[i])?kpColor(kpInt(kpv[i])):C.muted,
     fmt:(i,ch)=>{const v=kpv[i];if(!ok(v))return null;const k=kpInt(v);if(!ch)return String(k);const b=auroraBlock(k,need,AS.sunAlt(h.time[i],P.lat,P.lon),h.cloud_cover?h.cloud_cover[i]:NaN);
       return k+' Kp'+(b==null?' · '+_t('Môže byť viditeľná').toLowerCase():'')},
-    marks:info.atIdx||[],markIcon:auroraGlyph(true,12)}}
+    marks:info.atIdx||[],markSize:16,markIcon:auroraGlyph(true,16)}}
+/** Whether the aurora is on for any saved place: the notification switch is shown only then. */
+function auroraAnyOn(){return (APP.state.locations||[]).some((pl,i)=>auroraOnFor(placeSources(i),pl.latitude,pl.longitude))}
 function auForecastRedraw(){if(S.view==='forecast'&&auroraOnSel())keepScroll(renderForecastView)}

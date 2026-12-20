@@ -142,10 +142,11 @@ const sgroup=(label,body,inf='')=>`<div class="sgroup"><div class="sgHead"><span
  *  "danger:<date>" the fire danger panel with that day open, forecast/air/now that screen, otherwise the Alerts tab. */
 function openNotified(view){const v=String(view||'');
   if(v.startsWith('nearby:'))return openNearbyFocus(v.slice(7));if(v.startsWith('danger:'))return openDangerFocus(v.slice(7));
+  if(v==='aurora'){S.fmode='Aurora';return go('forecast')}
   if(['forecast','air','now'].includes(v))return go(v);AL.sel=null;openAlertsOn(0)}
 // ---------- notifications (Android Notifications.kt; on the desktop they come while the app runs) ----------
 const NT_DEF={enabled:false,alerts:true,alertLevel:'yellow',alertScope:'active',alertLocations:[],rules:[],daily:false,dailyHour:7,tomorrow:false,tomorrowHour:18,
-  status:false,statusParam:'temp',statusLoc:'active',dailyLoc:'active',tomorrowLoc:'active'};
+  status:false,statusParam:'temp',statusLoc:'active',dailyLoc:'active',tomorrowLoc:'active',aurora:false};
 const ntGet=()=>({...NT_DEF,...(APP.state.notifications||{})});
 function ntSet(ch){const n={...ntGet(),...ch};APP.state.notifications=n;setSetting('notifications',JSON.stringify(n));renderSettings()}
 // Quantities of the custom rules (Notifications.kt Specs): key, group, kind; thresholds stay in °C, km/h, mm, cm, hPa, m, µg/m³.
@@ -217,6 +218,8 @@ function ntPage(head){const n=ntGet(),s=APP.state,keys=s.location_keys||[];
         setInfo('setNtScope',_t('Lokality'),_t('Výstrahy aktívnej lokality sa berú z práve načítanej predpovede. Ostatné lokality sa pri obnovení načítajú navyše, najviac raz za 15 minút.'))):''}</div>
   <div class="card scard">${T(_t('Vlastné pravidlá'),setInfo('setNtRules',_t('Vlastné pravidlá'),_t('Pravidlo sa vyhodnocuje z aktuálnych hodnôt zvolenej lokality pri každom obnovení. Upozorní raz pri prekročení a znova až po návrate hodnoty o desatinu prahu späť.')+'\n\n'+_t('Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky, zemetrasenia a požiare je v skupine Udalosti v okolí.')))}
     ${rules}<div class="aboutBtns ntAdd"><button class="pill" id="ntAdd">${_t('Pridať pravidlo')}</button></div></div>
+  ${auroraAnyOn()?`<div class="card scard">${T(_t('Polárna žiara'))}
+    ${tg('aurora',_t('Polárna žiara'),_t('Upozorní, keď sa v najbližších 24 hodinách objaví šanca vidieť polárnu žiaru. Najviac raz za noc a lokalitu, pre lokality so zapnutým zdrojom Polárna žiara.'),n.aurora)}</div>`:''}
   <div class="card scard">${T(_t('Denné prehľady'),setInfo('setNtSum',_t('Denné prehľady'),_t('Prehľad sa doručí v prvých dvoch hodinách od zvoleného času, ak je aplikácia spustená. Načíta sa nezávisle od intervalu obnovovania.')))}
     ${tg('daily',_t('Denný prehľad'),_t('Ráno: počasie na dnes, teploty, zrážky, nárazy vetra, UV, východ a západ Slnka.'),n.daily)}
     ${n.daily?sgroup(_t('Čas'),hours('ntdh',[5,6,7,8,9],n.dailyHour))+row(_t('Lokalita'),ntLocSelect('ntdl',n.dailyLoc)):''}

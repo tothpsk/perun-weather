@@ -131,7 +131,7 @@ def normalize(raw: dict) -> dict:
             "status": bool(raw.get("status", False)),
             "statusParam": raw.get("statusParam") if raw.get("statusParam") in STATUS_OPTIONS else "temp",
             "statusLoc": str(raw.get("statusLoc") or "active"), "dailyLoc": str(raw.get("dailyLoc") or "active"),
-            "tomorrowLoc": str(raw.get("tomorrowLoc") or "active")}
+            "tomorrowLoc": str(raw.get("tomorrowLoc") or "active"), "aurora": bool(raw.get("aurora", False))}
 
 
 def _units(settings) -> dict:
