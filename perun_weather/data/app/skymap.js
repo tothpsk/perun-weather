@@ -68,6 +68,11 @@ function skyMapInit(){const nx=v=>{S.skyStep=((S.skyStep==null?2:S.skyStep)+v+SK
     window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)};
 }
 function skyBindMode(){const m=$('skMode');if(m)m.onclick=()=>{S.skyMap=!S.skyMap;renderSky()}}
-/** The chart as high as the map card (in Android both fill the same window): the card of the map is the 2 px frame, 12 px padding, a 28 px header, a 12 px gap,
- *  the map of the proportions 2:1 and a 28 px foot with the info button; the chart takes what is left of that height under its own header. */
-function skyChartHeight(){const el=$('skyCh'),c=el&&el.closest('.card');if(!c)return 320;const target=2+24+28+12+Math.round((c.offsetWidth-26)/2)+28,over=c.offsetHeight-el.offsetHeight;return Math.max(240,target-over)}
+/** The chart as high as the map card (in Android both fill the same window): the card of the map is a 2 px frame, 8 px of padding above and below, a 28 px
+ *  header, a gap of 9 px (as the switch is from the edge of the card), the map of the proportions 2:1 and a 28 px foot with the info button. */
+const skyMapCardHeight=w=>2+16+28+9+Math.round((w-26)/2)+28;
+/** The chart takes what is left of that height under its own header; skyAdj is the difference measured once (skyFitChart), if the layout adds anything. */
+function skyChartHeight(){const el=$('skyCh'),c=el&&el.closest('.card');if(!c)return 320;const over=c.offsetHeight-el.offsetHeight;return Math.max(240,skyMapCardHeight(c.offsetWidth)-over+(S.skyAdj||0))}
+/** After the chart is drawn: when its card is not as high as the card of the map, the chart is drawn once more with the difference taken off. */
+function skyFitChart(){const el=$('skyCh'),c=el&&el.closest('.card');if(!c)return;const d=Math.round(c.offsetHeight-skyMapCardHeight(c.offsetWidth));
+  if(d&&!S._skyFit){S._skyFit=true;S.skyAdj=(S.skyAdj||0)-d;renderSky()}else S._skyFit=false}

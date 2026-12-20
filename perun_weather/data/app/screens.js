@@ -439,7 +439,7 @@ function renderSky(){if(S.skyDay==null)S.skyDay=skyYmd();S.skyDay=Math.max(Date.
     return `<g data-tip="${esc(lab+' · '+dmy(t)+' '+hhmm(t))}">${disc}<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#C8CED8" stroke-width="1.3"/><text x="${Math.max(left,Math.min(right-w,cx-w/2))}" y="${Math.max(top+9,cy-r-3)}" font-size="9.5" fill="#C8CED8">${lab}</text></g>`}).join('');
   timeChart($('skyCh'),{title:_t('Výška na oblohe'),times,step:600,start:d,end:d+span,now:S.now,group:'sky',height:skyChartHeight(),zeroLine:true,badgeTime:false,legendEl:$('lg_sky'),
     metrics:[{id:'s',label:_t('Slnko'),vals:sa,color:'#FFD166',axis:'alt',unit:'°',dec:1,kind:'area'},{id:'m',label:_t('Mesiac'),vals:ma,color:'#C8CED8',axis:'alt',unit:'°',dec:1,dash:true}],
-    axes:{alt:{fixed:[-90,90],fmt:v=>num(v)+'°'}},isDay:i=>sa[i]>=-.833,extra})}
+    axes:{alt:{fixed:[-90,90],fmt:v=>num(v)+'°'}},isDay:i=>sa[i]>=-.833,extra});skyFitChart()}
 
 // ---------- SEA (MarineScreen.kt and MarineOverview.kt, Android 1.5.0) ----------
 // Charts like the Charts screen: one chart per selected quantity, up to three custom charts, the sea data switch and Now.

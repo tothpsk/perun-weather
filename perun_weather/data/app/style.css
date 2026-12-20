@@ -277,16 +277,17 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 /* the page scrolls with a scrollbar only when it is longer (Nearby events with a long list): its width stays, so the map keeps its size */
 .main{scrollbar-gutter:stable}
 /* Sun and Moon: the day and night map */
-.skMapCard{padding:12px}.skMapHead{display:flex;align-items:center;gap:8px;height:28px;margin-bottom:12px}.skMapHead b{flex:1;font-size:14px}
+.skMapCard{padding:8px 12px}.skMapHead{display:flex;align-items:center;gap:8px;height:28px;margin-bottom:9px}.skMapHead b{flex:1;font-size:14px}
 .skStep{display:flex;align-items:center;height:28px;border:1px solid var(--edge);border-radius:14px;background:var(--panel)}
 .skStep button{width:28px;height:28px;display:grid;place-items:center;background:none;border:0;cursor:pointer;padding:0}.skStep span{font-size:13px;font-weight:600;min-width:42px;text-align:center}
 .skTime{color:var(--blue);font-size:14px;min-width:42px;text-align:right}
 .skWorld{position:relative;width:100%;aspect-ratio:2/1;overflow:hidden;cursor:ew-resize;touch-action:none;user-select:none;border-radius:10px}
 .skWorld svg.bg{position:absolute;inset:0;width:100%;height:100%;display:block}.skM{position:absolute;pointer-events:none;line-height:0}
-.skMapFoot{display:flex;align-items:center;justify-content:flex-end;height:28px}
+.skMapFoot{height:28px}.skMapCard .iinfo{position:absolute;right:8px;bottom:4px}
+#skyCh svg{display:block}
 .skStep .flip svg{transform:scaleX(-1)}
-/* the button between the map and the chart is a circle as in Android, as high as the date pill */
-.skyNav .skMode{flex:none;align-self:stretch;aspect-ratio:1/1;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid var(--edge);background:var(--panel)}
+/* the button between the map and the chart is a circle as in Android, as high as the Now button (40 px) */
+.skyNav .skMode{flex:none;width:40px;height:40px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid var(--edge);background:var(--panel)}.skyNav .skMode:hover{border-color:var(--blue)}
 /* about */
 .help.wide{width:min(760px,94vw)}
 .aboutRows{display:grid;gap:6px;margin:10px 0 12px}
