@@ -58,12 +58,13 @@ const EV_LABEL={newest:'Čas',nearest:'Vzdialenosť',strength:'Sila / počet',az
 const EV_DIR={newest:['Najnovšie prvé','Najstaršie prvé'],nearest:['Najbližšie prvé','Najvzdialenejšie prvé'],strength:['Najsilnejšie prvé','Najslabšie prvé'],az:['Od A po Z','Od Z po A']};
 const evSummary=o=>[_t(EV_LABEL[o.sort]),o.grouped||o.sort==='strength'?_t('podľa typu'):null].filter(Boolean).join(' · ');
 const evDirection=o=>_t(EV_DIR[o.sort][o.reversed?1:0]);
-const EV_ARROW={up:'<path d="M12 19V5M6 11l6-6 6 6"/>',down:'<path d="M12 5v14M6 13l6 6 6-6"/>'};
+// The icon of Android (PerunGlyphs.kt Sort and SortUp): three bars getting shorter and an arrow, up for ascending and down for descending.
+const EV_ARROW={up:'<path d="M3 6h10M3 12h7.5M3 18h5"/><path d="M17.5 20V4M14 7.5L17.5 4 21 7.5"/>',down:'<path d="M3 6h10M3 12h7.5M3 18h5"/><path d="M17.5 4v16M14 16.5L17.5 20 21 16.5"/>'};
 function evBarHtml(){const o=evOrder(),dir=evDirection(o),rev=_t('Obrátiť poradie')+': '+dir;
   const item=(k)=>`<button class="evItem" role="menuitemradio" aria-checked="${o.sort===k}" data-evsort="${k}"><span class="evRadio${o.sort===k?' on':''}"></span>${esc(_t(EV_LABEL[k]))}</button>`;
   const locked=o.sort==='strength';
   return `<span class="evBar"><button class="evSum" id="evSum" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(_t('Zoradenie zoznamu: $1').replace('$1',evSummary(o)))}">${esc(evSummary(o))}</button>`+
-    `<button class="evDir" id="evDir" aria-label="${esc(rev)}" data-tip="${esc(rev)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${evAscending(o)?EV_ARROW.up:EV_ARROW.down}</svg></button>`+
+    `<button class="evDir" id="evDir" aria-label="${esc(rev)}" data-tip="${esc(rev)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#BBC4D2" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${evAscending(o)?EV_ARROW.up:EV_ARROW.down}</svg></button>`+
     `<div class="evMenu" id="evMenu" role="menu" hidden><div class="evMenuT">${esc(_t('Zoradiť'))}</div>${EV_SORTS.map(item).join('')}<hr>`+
     `<button class="evItem${locked?' off':''}" role="menuitemcheckbox" aria-checked="${evGroups(o)}" data-evgroup${locked?' disabled':''}><span class="evCheck${evGroups(o)?' on':''}"></span><span>${esc(_t('Zoskupiť podľa typu'))}${locked?`<small>${esc(_t('Sila sa porovnáva len v rámci typu'))}</small>`:''}</span></button></div></span>`}
 let EV_CLOSE=false;

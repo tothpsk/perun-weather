@@ -342,9 +342,8 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head='';
     <div class="card scard"><div class="scTitle"><h3>${_t('Požiare')}</h3></div>${sgroup(_t('Obdobie'),chips('evfd',FR_DAYS.map(d=>[d,nbPeriod(d)]),frSettings().days))}
     <label class="setRow"><span><b>${_t('Skryť detekcie s nízkou istotou')}</b></span><input type="checkbox" class="toggle" data-evfl${frSettings().hideLow?' checked':''}></label></div>
     ${gdSettingsHtml()}`}
-  if(id==='sources')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Zdroje údajov')}</h3></div>
-    ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}
-    <div class="ts ntNote">${_t('Morské údaje a polárna žiara sa zapínajú pre každú lokalitu zvlášť v jej zdrojoch (ceruzka vpravo hore, Ostatné).')}</div></div>`;
+  if(id==='sources')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Zdroje údajov')}</h3>${setInfo('setSources',_t('Zdroje údajov'),_t('Morské údaje a polárna žiara sa zapínajú pre každú lokalitu zvlášť v jej zdrojoch (ceruzka vpravo hore, Ostatné).'))}</div>
+    ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}</div>`;
   if(id==='backup')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Záloha a obnova')}</h3></div><div class="ts">${_t('Export uloží lokality a ich poradie, jednotky, zobrazenie a poradie dlaždíc, nastavenia grafov a vlastné grafy, morský panel a kvalitu ovzdušia do jedného súboru JSON v rovnakom formáte ako Android aplikácia. API kľúče sa neexportujú.')}</div>
     <div class="ts">${_t('Zo zálohy z Androidu sa prevezmú nastavenia, ktoré majú zmysel na počítači. Ostatné (pravidlá a prehľady notifikácií, widgety, obnovovanie na pozadí) sa uchovajú a pri ďalšom exporte sa zapíšu späť, takže súbor môže putovať medzi telefónom a počítačom bez straty.')}</div>
     <div class="aboutBtns"><button class="pill on" id="bkExport">${_t('Exportovať konfiguráciu')}</button><button class="pill" id="bkOpen">${_t('Obnoviť zo súboru…')}</button></div>
@@ -374,7 +373,9 @@ function hookSettings(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(
     if(m){const cur=TILE_M.map(t=>t[0]).filter(x=>tileOn('marine:'+x));const x=k.slice(7);setUi('marineTiles',c.checked?[...new Set([...cur,x])]:cur.filter(y=>y!==x))}
     else{const cur=TILE_W.map(t=>t[0]).filter(tileOn);setUi('tiles',c.checked?[...new Set([...cur,k])]:cur.filter(y=>y!==k))}renderSettings()});
   const tr=$('tilesReset');if(tr)tr.onclick=()=>{const u={...(s.ui||{})};delete u.tiles;delete u.marineTiles;delete u.tileOrder;s.ui=u;setSetting('ui',JSON.stringify(u));renderSettings()};
-  const g=$('tileGrid');if(g){let drag=null;g.querySelectorAll('.tcell').forEach(c=>{c.ondragstart=e=>{drag=c;c.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',c.dataset.tk)};
+  const g=$('tileGrid');if(g){let drag=null;g.querySelectorAll('.tcell').forEach(c=>{c.ondragstart=e=>{drag=c;c.classList.add('dragging');e.dataTransfer.effectAllowed='move';
+      // The row itself moves in the list; the large picture the system drags along is replaced by nothing.
+      {const bl=document.createElement('canvas');bl.width=bl.height=1;bl.style.cssText='position:fixed;left:-10px;top:-10px;width:1px;height:1px';document.body.appendChild(bl);e.dataTransfer.setDragImage(bl,0,0);setTimeout(()=>bl.remove(),0)}e.dataTransfer.setData('text/plain',c.dataset.tk)};
     c.ondragend=()=>{c.classList.remove('dragging');if(drag){drag=null;setUi('tileOrder',[...g.querySelectorAll('.tcell')].map(x=>x.dataset.tk));renderSettings()}};
     c.ondragover=e=>{e.preventDefault();if(!drag||drag===c)return;const r=c.getBoundingClientRect(),after=(e.clientY-r.top)/r.height>.5||((e.clientY-r.top)/r.height>.2&&(e.clientX-r.left)/r.width>.5);c.parentNode.insertBefore(drag,after?c.nextSibling:c)}})}
   const es=$('envSave');if(es){const lo=$('envLo'),hi=$('envHi'),chk=()=>{const a=+lo.value,b=+hi.value,v=/^\d{1,3}$/.test(lo.value)&&/^\d{1,3}$/.test(hi.value)&&a>=0&&b<=100&&a<b;$('envErr').hidden=v;es.disabled=!v||(a===envLo()&&b===envHi());return v};
