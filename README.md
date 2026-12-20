@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">Perun Weather</h1>
-<p align="center">Version 6.1.0</p>
+<p align="center">Version 6.2.0</p>
 <p align="center"><em>Weather, made visible.</em></p>
 
 Perun Weather is a weather application for Linux and Windows built around interactive charts.
@@ -20,7 +20,7 @@ Perun Weather started as an HTML mockup for the desktop. That first desktop desi
 [Perun Weather Android app](https://github.com/tothpsk/perun-weather-android). The Android app then grew on
 its own, with new screens, icons and rules, and in version 6 the circle closes: the Android app is now the
 reference for the desktop. The desktop app has the same screens, icons, colours, data sources and rules as
-Android 1.6.0, laid out for a large window, and both apps read and write the same backup file.
+Android 1.7.0, laid out for a large window, and both apps read and write the same backup file.
 
 The interface is built with web technologies and shown in a native window: GTK 4 and WebKitGTK on Linux,
 Qt WebEngine on Windows.
@@ -29,8 +29,8 @@ Qt WebEngine on Windows.
 
 - **Now:** current conditions, the most severe alert with the number of others, a day summary, precipitation
   nowcast for the next hour, storms nearby and tiles you can switch on and arrange, including the EFFIS
-  fire danger
-- **Forecast:** days with temperature, precipitation, wind, cloud cover, UV, humidity, visibility or pressure,
+  fire danger and the aurora
+- **Forecast:** days with temperature, precipitation, wind, cloud cover, UV, humidity, visibility, pressure or, where it is switched on for the place, the aurora (Kp),
   and an hour-by-hour chart of the chosen day
 - **Charts:** all eight charts at once over the whole forecast range, up to three custom charts and an
   ensemble envelope with adjustable percentiles
@@ -38,15 +38,15 @@ Qt WebEngine on Windows.
 - **Alerts:** official warnings from MeteoAlarm and the FOSS Public Alert Server worldwide, plus local
   estimates from the forecast, merged as in the Android app and shown in a Gantt chart, and a six-day
   fire danger forecast (Copernicus EFFIS)
-- **Nearby events:** recorded earthquakes (EMSC, USGS), lightning detected by satellite (LibreWXR) and active
-  fires (Copernicus EFFIS/GWIS) within a chosen radius, on a map and in a list
+- **Nearby events:** recorded earthquakes (EMSC, USGS), lightning detected by satellite (LibreWXR), active
+  fires (Copernicus EFFIS/GWIS) and disasters (GDACS: volcanoes, floods, tropical cyclones) within a chosen radius, on a map and in a list
 - **Air quality and pollen:** European or US AQI, particulate matter, gases (µg/m³ or ppb) and six pollen types
-- **Sun and Moon:** altitude curves, rise and set times, day length, moon phase and main phases for any date
-- **Sea:** sea temperature, sea level with model maxima and minima, waves and their direction for coastal places
+- **Sun and Moon:** altitude curves, rise and set times, day length, moon phase and main phases for any date, and a day and night map of the world
+- **Sea:** sea temperature, sea level with model maxima and minima, waves and their direction for coastal places, switched on for each place in its sources
 - **Places:** as many as you like, found by name or coordinates, reordered by dragging, each with its own
-  weather model, ensemble, nowcast source and alert sources
+  weather model, ensemble, nowcast source, alert sources and switches for the aurora and sea data
 - **Notifications:** alerts, custom rules for 26 quantities and 7 phenomena (including fire danger),
-  earthquakes, lightning and fires nearby, a morning summary, an evening
+  earthquakes, lightning, fires and disasters nearby, the aurora, a morning summary, an evening
   forecast for tomorrow and a chosen value at the panel icon (symbol, value with unit, wind arrow)
 - **Background:** keeps running with a panel icon after the window is closed and can start after login
 - **Backup:** export and import in the format of the Android app
@@ -57,9 +57,9 @@ Maps, nowcasts and local estimates supplement forecasts and official warnings; t
 
 ## Release notes
 
-Version 6.1.0 · 2026-12-06: [English](docs/release-notes-6.1.0.md) · [Slovensky](docs/release-notes-6.1.0.sk.md)
+Version 6.2.0 · 2026-12-20: [English](docs/release-notes-6.2.0.md) · [Slovensky](docs/release-notes-6.2.0.sk.md)
 
-Older versions: [6.0.3](docs/release-notes-6.0.3.md) · [5.2.0](docs/release-notes-5.2.0.md) · [5.1.0](docs/release-notes-5.1.0.md) ·
+Older versions: [6.1.0](docs/release-notes-6.1.0.md) · [6.0.3](docs/release-notes-6.0.3.md) · [5.2.0](docs/release-notes-5.2.0.md) · [5.1.0](docs/release-notes-5.1.0.md) ·
 [5.0.0](docs/release-notes-5.0.0.md) · [4.6.0](docs/release-notes-4.6.0.md) · [4.5.1](docs/release-notes-4.5.1.md)
 
 ## Screenshots
@@ -69,10 +69,11 @@ The pictures live in [docs/screenshots](docs/screenshots).
 | | |
 |---|---|
 | **Now**<br>[![Now](docs/screenshots/now.png)](docs/screenshots/now.png) | **Forecast**<br>[![Forecast](docs/screenshots/forecast.png)](docs/screenshots/forecast.png) |
-| **Charts**<br>[![Charts](docs/screenshots/charts.png)](docs/screenshots/charts.png) | **Maps**<br>[![Maps](docs/screenshots/maps.png)](docs/screenshots/maps.png) |
-| **Alerts**<br>[![Alerts](docs/screenshots/alerts.png)](docs/screenshots/alerts.png) | **Air quality and pollen**<br>[![Air quality](docs/screenshots/air.png)](docs/screenshots/air.png) |
-| **Sun and Moon**<br>[![Sun and Moon](docs/screenshots/sky.png)](docs/screenshots/sky.png) | **Sea**<br>[![Sea](docs/screenshots/sea.png)](docs/screenshots/sea.png) |
-| **Settings**<br>[![Settings](docs/screenshots/settings.png)](docs/screenshots/settings.png) | |
+| **Aurora**<br>[![Aurora](docs/screenshots/aurora.png)](docs/screenshots/aurora.png) | **Charts**<br>[![Charts](docs/screenshots/charts.png)](docs/screenshots/charts.png) |
+| **Maps**<br>[![Maps](docs/screenshots/maps.png)](docs/screenshots/maps.png) | **Alerts**<br>[![Alerts](docs/screenshots/alerts.png)](docs/screenshots/alerts.png) |
+| **Nearby events**<br>[![Nearby events](docs/screenshots/nearby.png)](docs/screenshots/nearby.png) | **Air quality and pollen**<br>[![Air quality](docs/screenshots/air.png)](docs/screenshots/air.png) |
+| **Sun and Moon**<br>[![Sun and Moon](docs/screenshots/sky.png)](docs/screenshots/sky.png) | **Day and night map**<br>[![Day and night map](docs/screenshots/sky-map.png)](docs/screenshots/sky-map.png) |
+| **Sea**<br>[![Sea](docs/screenshots/sea.png)](docs/screenshots/sea.png) | **Settings**<br>[![Settings](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
 
 ## About the name
 
@@ -105,7 +106,7 @@ The packages are on the [Releases](https://github.com/tothpsk/perun-weather/rele
 Choose the package for your Fedora version (`fc45` for Fedora 45, `fc44` for Fedora 44):
 
 ```bash
-sudo dnf install ./perun-weather-6.1.0-1.fc45.noarch.rpm
+sudo dnf install ./perun-weather-6.2.0-1.fc45.noarch.rpm
 ```
 
 `dnf` installs the required dependencies automatically.
@@ -113,7 +114,7 @@ sudo dnf install ./perun-weather-6.1.0-1.fc45.noarch.rpm
 ### Debian (DEB)
 
 ```bash
-sudo apt install ./perun-weather_6.1.0-1_all.deb
+sudo apt install ./perun-weather_6.2.0-1_all.deb
 ```
 
 Use `apt install` with the `./` prefix rather than `dpkg -i`, so that `apt` installs the dependencies for you.
@@ -123,7 +124,7 @@ Built for Debian 13 (trixie); the application requires Python 3.12 or newer.
 
 ```bash
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user ./PerunWeather-6.1.0.flatpak
+flatpak install --user ./PerunWeather-6.2.0.flatpak
 ```
 
 The Flatpak uses the GNOME 49 runtime from Flathub. Start after login is not available in the Flatpak yet.
@@ -164,7 +165,7 @@ Local builds:
 
 ```bash
 # Fedora
-git archive --format=tar.gz --prefix=perun-weather-6.1.0/ -o ~/rpmbuild/SOURCES/perun-weather-6.1.0.tar.gz HEAD
+git archive --format=tar.gz --prefix=perun-weather-6.2.0/ -o ~/rpmbuild/SOURCES/perun-weather-6.2.0.tar.gz HEAD
 rpmbuild -ba packaging/perun-weather.spec
 
 # Debian
@@ -234,6 +235,11 @@ data from the following services:
   Interactive map rendering: **[Leaflet 1.9.4](https://leafletjs.com/)**, bundled locally, under the
   [BSD-2-Clause license](perun_weather/data/leaflet-LICENSE.txt). Leaflet is a software library, not a weather
   data provider.
+- **Aurora:** the planetary K index forecast and the 27-day outlook of the
+  [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/).
+- **Disasters:** [GDACS](https://www.gdacs.org/), the Global Disaster Alert and Coordination System of the United
+  Nations and the European Commission: volcanoes, floods and tropical cyclones.
+- **Day and night map:** land from [Natural Earth](https://www.naturalearthdata.com/) (public domain).
 
 Map data, map backgrounds and software libraries have separate terms.
 Provider credits displayed on the map must be preserved.

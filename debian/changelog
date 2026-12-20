@@ -1,3 +1,16 @@
+perun-weather (6.2.0-1) unstable; urgency=medium
+
+  * New upstream release 6.2.0.
+  * Aurora: tile on Now, Aurora mode in the Forecast with the 27-day outlook
+    and a notification.
+  * Aurora and sea data are chosen for each place in its sources.
+  * Nearby events: GDACS disasters (volcanoes, floods, tropical cyclones)
+    with notification rules.
+  * Sun and Moon: day and night map of the world.
+  * Parity with the Android app 1.7.0.
+
+ -- Peter Tóth <tothpsk@users.noreply.github.com>  Sun, 20 Dec 2026 22:30:00 +0100
+
 perun-weather (6.1.0-1) unstable; urgency=medium
 
   * New upstream release 6.1.0.

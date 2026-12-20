@@ -20,9 +20,22 @@
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/tothpsk/perun-weather/main/docs/screenshots/now.png</image>
     </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/tothpsk/perun-weather/main/docs/screenshots/aurora.png</image>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/tothpsk/perun-weather/main/docs/screenshots/nearby.png</image>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/tothpsk/perun-weather/main/docs/screenshots/sky-map.png</image>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/tothpsk/perun-weather/main/docs/screenshots/forecast.png</image>
+    </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="6.2.0" date="2026-12-20"/>
     <release version="6.1.0" date="2026-12-06"/>
     <release version="6.0.3" date="2026-12-02"/>
     <release version="6.0.2" date="2026-12-02"/>
