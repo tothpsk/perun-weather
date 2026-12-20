@@ -82,6 +82,10 @@ class Settings:
     # Sources of each place as in Android (perun_location_preferences): key location.v1.<sha256> -> entry.
     sources: dict = field(default_factory=dict)
     sources_migrated: bool = False
+    # Android 1.7.0: the sea data are a choice of each place; the one switch of earlier versions moves into the places once. The last load of an
+    # automatic place found a sea within 30 km (True) or none (False): location key -> bool.
+    marine_migrated: bool = False
+    marine_relevance: dict = field(default_factory=dict)
 
 
 REFRESH_CHOICES = (0, 15, 30, 60, 120, 180, 360, 720, 1440)
@@ -148,6 +152,27 @@ def _migrate_sources(settings: "Settings") -> None:
     settings.sources_migrated = True
 
 
+def marine_on(settings: "Settings", location: "Location") -> bool:
+    """The sea data of a place (marineEnabled): on, off, or automatic: on until a load finds no sea near the place."""
+    from .catalogue import location_key
+    mode = location_sources(settings, location).get("marine", "auto")
+    if mode != "auto":
+        return mode == "on"
+    return settings.marine_relevance.get(location_key(location.latitude, location.longitude)) is not False
+
+
+def _migrate_marine(settings: "Settings") -> None:
+    """Version 6.2: the sea switch of earlier versions was one for all places; the places saved then keep it off when it was off."""
+    if settings.marine_migrated:
+        return
+    if not settings.marine_enabled:
+        for location in settings.locations:
+            current = location_sources(settings, location)
+            current["marine"] = "off"
+            set_location_sources(settings, location, current)
+    settings.marine_migrated = True
+
+
 def load() -> Settings:
     _migrate_legacy_config()
     CONFIG.mkdir(parents=True, exist_ok=True)
@@ -161,12 +186,14 @@ def load() -> Settings:
         _fill_units(out)
         _fill_v6(out)
         _migrate_sources(out)
+        _migrate_marine(out)
         return out
     except Exception:
         out = Settings()
         _fill_units(out)
         _fill_v6(out)
         _migrate_sources(out)
+        _migrate_marine(out)
         return out
 
 def save(settings: Settings) -> None:

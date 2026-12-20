@@ -10,7 +10,7 @@ function native(a,p={}){const b=window.qtBridge;
   if(b){switch(a){case'refresh':return b.refresh();case'select':return b.select(Number(p.index));case'delete':return b.delete(Number(p.index));
     case'reorder':return b.reorder(typeof p.order==='string'?p.order:JSON.stringify(p.order||[]));case'add':return b.add(String(p.query||''));
     case'add_confirm':return b.add_confirm(typeof p.location==='string'?p.location:JSON.stringify(p.location||{}));
-    case'setting':return b.setting(String(p.key||''),String(p.value??''));case'open_url':return b.open_url(String(p.url||''));case'sources':return b.sources(Number(p.index),String(p.value||'{}'));case'backup_export':return b.backup_export();case'backup_open':return b.backup_open();case'backup_apply':return b.backup_apply(String(p.mode||''));case'notify_test':return b.notify_test();case'quake_place':return b.quake_place?b.quake_place(String(p.q||'{}')):setQuakePlace(null);default:return console.warn('Unknown native action:',a)}}
+    case'setting':return b.setting(String(p.key||''),String(p.value??''));case'open_url':return b.open_url(String(p.url||''));case'sources':return b.sources(Number(p.index),String(p.value||'{}'));case'backup_export':return b.backup_export();case'backup_open':return b.backup_open();case'backup_apply':return b.backup_apply(String(p.mode||''));case'notify_test':return b.notify_test();case'sea_relevant':return b.sea_relevant?b.sea_relevant(Number(p.index),!!p.value):undefined;case'quake_place':return b.quake_place?b.quake_place(String(p.q||'{}')):setQuakePlace(null);default:return console.warn('Unknown native action:',a)}}
   const q=new URLSearchParams(p).toString();window.location.href='perunweather://'+a+(q?'?'+q:'')}
 const setSetting=(k,v)=>native('setting',{key:k,value:String(v)});
 
@@ -32,7 +32,7 @@ function adapt(d){const off=Number(d.utc_offset_seconds)||0,p={name:d.name,lat:+
       hc[k]=h[k].map((v,i)=>{if(!ok(v)&&ok(F[k][i])){c++;return F[k][i]}return v});if(c)p.filled.add(k)});
     if(p.filled.size)p.hc=hc}
   const air=d.air&&d.air.hourly;p.air=air&&air.european_aqi&&air.european_aqi.some(ok)?series(air,off):null;
-  const m=d.marine;p.seaH=m&&m.hourly&&((m.hourly.wave_height||[]).some(ok)||(m.hourly.sea_surface_temperature||[]).some(ok))?series(m.hourly,Number(m.utc_offset_seconds)||off):null;
+  const m=d.marine;p.seaH=m&&m.hourly&&((m.hourly.wave_height||[]).some(ok)||(m.hourly.sea_surface_temperature||[]).some(ok))?series(m.hourly,Number(m.utc_offset_seconds)||off):null;if(m&&!d.marine_error&&!p.seaH)seaReport(p,false);
   if(p.seaH){const M=p.seaH;['wave_height','wave_direction','wave_period','sea_surface_temperature','sea_level_height_msl'].forEach(k=>{if(!M[k])M[k]=M.time.map(()=>null)});
     // marineValue(): negative heights and periods and directions outside 0–360° are not valid
     ['wave_height','wave_period'].forEach(k=>{M[k]=M[k].map(v=>ok(v)&&v>=0?v:null)});M.wave_direction=M.wave_direction.map(v=>ok(v)&&v>=0&&v<=360?v:null);
@@ -41,7 +41,7 @@ function adapt(d){const off=Number(d.utc_offset_seconds)||0,p={name:d.name,lat:+
     Object.keys(M).forEach(k=>{if(Array.isArray(M[k]))M[k]=M[k].slice(0,last+1)});
     p.seaC=M.sea_surface_temperature.slice();M.sea_surface_temperature=M.sea_surface_temperature.map(cT);
     const R=Math.PI/180,la=+m.latitude,lo=+m.longitude;p.seaDist=ok(la)&&ok(lo)?12742*Math.asin(Math.sqrt(Math.min(1,Math.sin((la-p.lat)*R/2)**2+Math.cos(p.lat*R)*Math.cos(la*R)*Math.sin((lo-p.lon)*R/2)**2))):NaN;
-    p.seaRelevant=(!ok(p.seaDist)||p.seaDist<=30)&&['wave_height','sea_surface_temperature'].some(k=>M[k].some(ok))}
+    p.seaRelevant=(!ok(p.seaDist)||p.seaDist<=30)&&['wave_height','sea_surface_temperature'].some(k=>M[k].some(ok));seaReport(p,p.seaRelevant)}
   // Official warnings of the place from its sources (cap.py); a cache from before 6.0 keeps the old MeteoAlarm list.
   p.uvSrc=Array.isArray(d.uv_sources)?d.uv_sources:null;p.tz=typeof d.timezone==='string'?d.timezone:null;
   const O=d.official;p.alertInfo=O&&Array.isArray(O.alerts)?{reports:O.reports||[],meteo:!!O.meteoalarm,fetched:O.fetched}:null;
@@ -60,8 +60,9 @@ function loadUi(){if(uiLoaded||!APP.state.ui)return;uiLoaded=true;const u=APP.st
   const c1=cg(u.custom,LM);if(c1)S.custom=c1;const c2=cg(u.seaCustom,SM);if(c2)S.seaCustom=c2}
 // Tiles added in a later version (Android TilesAddedLater, perun_forecast overviewTilesFireDanger): users who chose their
 // tiles get them once, shown; the flag is set after the first read, so a tile hidden later stays hidden.
-function migrateTiles(){const u=APP.state.ui;if(!u||typeof u!=='object'||u.overviewTilesFireDanger)return;const n={...u,overviewTilesFireDanger:true};
-  if(Array.isArray(u.tiles)&&!u.tiles.includes('fire_danger'))n.tiles=[...u.tiles,'fire_danger'];APP.state.ui=n;setSetting('ui',JSON.stringify(n))}
+function migrateTiles(){const u=APP.state.ui;if(!u||typeof u!=='object'||(u.overviewTilesFireDanger&&u.overviewTilesAurora))return;const n={...u,overviewTilesFireDanger:true,overviewTilesAurora:true};
+  if(Array.isArray(u.tiles)){const add=[];if(!u.overviewTilesFireDanger&&!u.tiles.includes('fire_danger'))add.push('fire_danger');if(!u.overviewTilesAurora&&!u.tiles.includes('aurora'))add.push('aurora');n.tiles=[...u.tiles,...add]}
+  APP.state.ui=n;setSetting('ui',JSON.stringify(n))}
 function saveUi(){const u={...(APP.state.ui||{}),charts:[...S.enabled],custom:S.custom,sea:[...S.seaShow],seaHide:[...S.seaHide],seaCustom:S.seaCustom};APP.state.ui=u;setSetting('ui',JSON.stringify(u))}
 
 // ---------- calls from Python ----------
@@ -141,10 +142,11 @@ const sgroup=(label,body,inf='')=>`<div class="sgroup"><div class="sgHead"><span
  *  "danger:<date>" the fire danger panel with that day open, forecast/air/now that screen, otherwise the Alerts tab. */
 function openNotified(view){const v=String(view||'');
   if(v.startsWith('nearby:'))return openNearbyFocus(v.slice(7));if(v.startsWith('danger:'))return openDangerFocus(v.slice(7));
+  if(v==='aurora'){S.fmode='Aurora';return go('forecast')}
   if(['forecast','air','now'].includes(v))return go(v);AL.sel=null;openAlertsOn(0)}
 // ---------- notifications (Android Notifications.kt; on the desktop they come while the app runs) ----------
 const NT_DEF={enabled:false,alerts:true,alertLevel:'yellow',alertScope:'active',alertLocations:[],rules:[],daily:false,dailyHour:7,tomorrow:false,tomorrowHour:18,
-  status:false,statusParam:'temp',statusLoc:'active',dailyLoc:'active',tomorrowLoc:'active'};
+  status:false,statusParam:'temp',statusLoc:'active',dailyLoc:'active',tomorrowLoc:'active',aurora:false};
 const ntGet=()=>({...NT_DEF,...(APP.state.notifications||{})});
 function ntSet(ch){const n={...ntGet(),...ch};APP.state.notifications=n;setSetting('notifications',JSON.stringify(n));renderSettings()}
 // Quantities of the custom rules (Notifications.kt Specs): key, group, kind; thresholds stay in °C, km/h, mm, cm, hPa, m, µg/m³.
@@ -155,7 +157,8 @@ const NT_SPECS=[['temp','weather','temp'],['feels','weather','temp'],['precip','
   ['grass_pollen','pollen','pollen'],['mugwort_pollen','pollen','pollen'],['ragweed_pollen','pollen','pollen'],['olive_pollen','pollen','pollen'],
   ['ev_storm','events','event'],['ev_hail','events','event'],['ev_fog','events','event'],['ev_snow','events','event'],['ev_freezing','events','event'],['ev_heavy','events','event'],
   // Android 1.6.0: fire danger with the phenomena, the group Nearby events (nearby.py, NearbyNotify.kt).
-  ['ev_fire_danger','events','danger'],['nb_quake','nearby','nearby'],['nb_lightning','nearby','nearby'],['nb_fire','nearby','nearby']];
+  ['ev_fire_danger','events','danger'],['nb_quake','nearby','nearby'],['nb_lightning','nearby','nearby'],['nb_fire','nearby','nearby'],
+  ['nb_gdacs_vo','nearby','nearby'],['nb_gdacs_fl','nearby','nearby'],['nb_gdacs_tc','nearby','nearby']];
 const NT_KIND=Object.fromEntries(NT_SPECS.map(x=>[x[0],x[2]]));
 const NT_STATUS=['temp','feels','precip','snow','prob','wind','gust','cloud','uv','humidity','dew','pressure','visibility','aqi','pm2_5','pm10','nitrogen_dioxide','ozone',
   'sulphur_dioxide','carbon_monoxide','alder_pollen','birch_pollen','grass_pollen','mugwort_pollen','ragweed_pollen','olive_pollen'];
@@ -165,13 +168,14 @@ const ntName=k=>({temp:_t('Teplota'),feels:_t('Pocitová teplota'),precip:_t('Zr
   ozone:_t('Ozón (O₃)'),sulphur_dioxide:_t('Oxid siričitý (SO₂)'),carbon_monoxide:_t('Oxid uhoľnatý (CO)'),alder_pollen:_t('Jelša'),birch_pollen:_t('Breza'),
   grass_pollen:_t('Trávy'),mugwort_pollen:_t('Palina'),ragweed_pollen:_t('Ambrózia'),olive_pollen:_t('Oliva'),ev_storm:_t('Búrka'),ev_hail:_t('Búrka s krupobitím'),
   ev_fog:_t('Hmla'),ev_snow:_t('Sneženie'),ev_freezing:_t('Mrznúci dážď alebo mrholenie'),ev_heavy:_t('Silný dážď'),
-  ev_fire_danger:_t('Požiarne nebezpečenstvo'),nb_quake:_t('Zemetrasenie'),nb_lightning:_t('Blesk'),nb_fire:_t('Požiar')})[k]||k;
+  ev_fire_danger:_t('Požiarne nebezpečenstvo'),nb_quake:_t('Zemetrasenie'),nb_lightning:_t('Blesk'),nb_fire:_t('Požiar'),nb_gdacs_vo:_t('Sopka'),nb_gdacs_fl:_t('Povodeň'),nb_gdacs_tc:_t('Tropický cyklón')})[k]||k;
 const ntGroup=g=>({weather:_t('Počasie'),air:_t('Ovzdušie'),pollen:_t('Peľ'),events:_t('Javy'),nearby:_t('Udalosti v okolí')})[g];
 // The choices of the Nearby events and fire danger rules (NearbyRules): threshold and extra of the Android rule JSON.
-const NB_RULE={mags:[2,2.5,3,3.5,4,4.5,5,5.5,6],quakeKm:[50,100,300,500,1000],lightKm:[10,25,50,100],renotify:[15,30,60,120],fireKm:[10,25,50,100],classes:[2,3,4]};
-const NB_RULE_DEF={nb_quake:[3,300],nb_lightning:[25,30],nb_fire:[25,0],ev_fire_danger:[3,1]};
+const NB_RULE={mags:[2,2.5,3,3.5,4,4.5,5,5.5,6],quakeKm:[50,100,300,500,1000],lightKm:[10,25,50,100],renotify:[15,30,60,120],fireKm:[10,25,50,100],classes:[2,3,4],gdacsKm:[300,500,1000,2000]};
+const NB_RULE_DEF={nb_quake:[3,300],nb_lightning:[25,30],nb_fire:[25,0],ev_fire_danger:[3,1],nb_gdacs_vo:[1,1000],nb_gdacs_fl:[1,1000],nb_gdacs_tc:[31,1000]};
 const ntWithin=km=>_t('do $1 km').replace('$1',Math.round(km));
 function nbRuleLabel(r){const x=Math.round(r.extra||0);
+  if(NB_GD_TYPE[r.metric])return gdRuleLabel(r);
   if(r.metric==='nb_quake')return _t('Zemetrasenie')+' · M ≥ '+num(r.threshold,1)+' · '+ntWithin(x);
   if(r.metric==='nb_fire')return _t('Požiar')+' · '+ntWithin(r.threshold);
   if(r.metric==='ev_fire_danger')return _t('Požiarne nebezpečenstvo')+' · '+_t('od triedy $1').replace('$1',(FD_CLASSES[Math.max(0,Math.min(5,Math.round(r.threshold)))]||FD_CLASSES[3]).label)+' · '+((r.extra||0)>=.5?_t('zajtra'):_t('dnes'));
@@ -214,6 +218,8 @@ function ntPage(head){const n=ntGet(),s=APP.state,keys=s.location_keys||[];
         setInfo('setNtScope',_t('Lokality'),_t('Výstrahy aktívnej lokality sa berú z práve načítanej predpovede. Ostatné lokality sa pri obnovení načítajú navyše, najviac raz za 15 minút.'))):''}</div>
   <div class="card scard">${T(_t('Vlastné pravidlá'),setInfo('setNtRules',_t('Vlastné pravidlá'),_t('Pravidlo sa vyhodnocuje z aktuálnych hodnôt zvolenej lokality pri každom obnovení. Upozorní raz pri prekročení a znova až po návrate hodnoty o desatinu prahu späť.')+'\n\n'+_t('Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky, zemetrasenia a požiare je v skupine Udalosti v okolí.')))}
     ${rules}<div class="aboutBtns ntAdd"><button class="pill" id="ntAdd">${_t('Pridať pravidlo')}</button></div></div>
+  ${auroraAnyOn()?`<div class="card scard">${T(_t('Polárna žiara'))}
+    ${tg('aurora',_t('Polárna žiara'),_t('Upozorní, keď sa v najbližších 24 hodinách objaví šanca vidieť polárnu žiaru. Najviac raz za noc a lokalitu, pre lokality so zapnutým zdrojom Polárna žiara.'),n.aurora)}</div>`:''}
   <div class="card scard">${T(_t('Denné prehľady'),setInfo('setNtSum',_t('Denné prehľady'),_t('Prehľad sa doručí v prvých dvoch hodinách od zvoleného času, ak je aplikácia spustená. Načíta sa nezávisle od intervalu obnovovania.')))}
     ${tg('daily',_t('Denný prehľad'),_t('Ráno: počasie na dnes, teploty, zrážky, nárazy vetra, UV, východ a západ Slnka.'),n.daily)}
     ${n.daily?sgroup(_t('Čas'),hours('ntdh',[5,6,7,8,9],n.dailyHour))+row(_t('Lokalita'),ntLocSelect('ntdl',n.dailyLoc)):''}
@@ -252,6 +258,8 @@ function drawRule(){const d=ruleDlg(),{r,i,q}=RULE,ev=NT_KIND[r.metric]==='event
   d.querySelectorAll('[data-rw]').forEach(b=>b.onclick=()=>{r.threshold=+b.dataset.rw;drawRule()});
   d.querySelectorAll('[data-rnt]').forEach(b=>b.onclick=()=>{r.threshold=+b.dataset.rnt;drawRule()});
   d.querySelectorAll('[data-rnx]').forEach(b=>b.onclick=()=>{r.extra=+b.dataset.rnx;drawRule()});
+  d.querySelectorAll('[data-rgl]').forEach(b=>b.onclick=()=>{r.threshold=gdThreshold(+b.dataset.rgl,gdRuleCategory(r));drawRule()});
+  d.querySelectorAll('[data-rgc]').forEach(b=>b.onclick=()=>{r.threshold=gdThreshold(gdRuleLevel(r),+b.dataset.rgc);drawRule()});
   d.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{r.above=b.dataset.ra==='1';rTh();drawRule()});
   const rTh=()=>{const t=$('ruleTh');if(t&&t.value!==''&&isFinite(+t.value))r.threshold=ntBack(r.metric,+t.value)};
   const th=$('ruleTh');if(th)th.onchange=rTh;
@@ -260,6 +268,7 @@ function drawRule(){const d=ruleDlg(),{r,i,q}=RULE,ev=NT_KIND[r.metric]==='event
   const del=$('ruleDel');if(del)del.onclick=()=>{const rules=ntGet().rules.filter((_x,j)=>j!==i);d.close();ntSet({rules})}}
 /** The editor of a Nearby events or fire danger rule (RuleSheet: nearby, danger): chips and the note of the rule. */
 function nbRuleControls(r){const km=list=>list.map(k=>[k,k+' km']),note=t=>`<div class="ts ntNote">${t}</div>`;
+  if(NB_GD_TYPE[r.metric])return gdRuleControls(r,km,note);
   if(r.metric==='nb_quake')return sgroup(_t('Magnitúda aspoň'),chips('rnt',NB_RULE.mags.map(m=>[m,num(m,1)]),r.threshold))
     +sgroup(_t('Vzdialenosť do'),chips('rnx',km(NB_RULE.quakeKm),Math.round(r.extra||0)))+note(ntNearbyNote());
   if(r.metric==='nb_fire')return sgroup(_t('Požiar bližšie ako'),chips('rnt',km(NB_RULE.fireKm),Math.round(r.threshold)))+note(_t(NT_FIRE_NOTE));
@@ -294,7 +303,7 @@ function setPages(){const s=APP.state,uiS=s.ui||{};
   ['tiles',_t('Dlaždice'),'SetOverview',tilesOn+_t(' z ')+tileDefaults().length+_t(' zapnutých')],
   ['forecast',_t('Grafy a predpoveď'),'SetForecast',_t('Percentily obálky ')+`P${envLo()}–P${envHi()} · `+_t('písmo ')+({s:_t('normálne'),m:_t('väčšie'),l:_t('najväčšie')})[(s.ui||{}).chartFont||'m']],
   ['events',_t('Udalosti v okolí'),'SetQuake',nbSummary()],
-  ['sources',_t('Zdroje údajov'),'Map',_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))+' · '+_t('more ')+(s.marine_enabled?_t('zap.'):_t('vyp.'))],
+  ['sources',_t('Zdroje údajov'),'Map',_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))],
   ['backup',_t('Záloha a obnova'),'SetBackup',_t('Exportovať alebo obnoviť konfiguráciu')],
   ['about',_t('O aplikácii'),'SetAbout',_t('Verzia, autor, licencia a zdroje údajov')]]}
 function renderSettings(){const pages=setPages();if(!S.setPage||!pages.find(p=>p[0]===S.setPage))S.setPage=pages[0][0];
@@ -331,10 +340,11 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head='';
     <div class="card scard"><div class="scTitle"><h3>${_t('Zemetrasenia')}</h3></div>${sgroup(_t('Najmenšia magnitúda'),chips('evm',NB_MAGS.map(m=>[m,magText(m)]),e.minMagnitude))}${sgroup(_t('Obdobie'),chips('evd',NB_DAYS.map(d=>[d,nbPeriod(d)]),e.days))}</div>
     <div class="card scard"><div class="scTitle"><h3>${_t('Blesky')}</h3></div>${sgroup(_t('Obdobie'),chips('evl',LT_MINUTES.map(m=>[m,m+' min']),ltSettings().minutes))}</div>
     <div class="card scard"><div class="scTitle"><h3>${_t('Požiare')}</h3></div>${sgroup(_t('Obdobie'),chips('evfd',FR_DAYS.map(d=>[d,nbPeriod(d)]),frSettings().days))}
-    <label class="setRow"><span><b>${_t('Skryť detekcie s nízkou istotou')}</b></span><input type="checkbox" class="toggle" data-evfl${frSettings().hideLow?' checked':''}></label></div>`}
+    <label class="setRow"><span><b>${_t('Skryť detekcie s nízkou istotou')}</b></span><input type="checkbox" class="toggle" data-evfl${frSettings().hideLow?' checked':''}></label></div>
+    ${gdSettingsHtml()}`}
   if(id==='sources')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Zdroje údajov')}</h3></div>
     ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}
-    ${sw('marine_enabled',_t('Morské údaje'),_t('Teplota mora, hladina a vlny z Open-Meteo Marine pre pobrežné lokality do 30 km. Modelové hodnoty, nie merania; nie sú určené na navigáciu.'))}</div>`;
+    <div class="ts ntNote">${_t('Morské údaje a polárna žiara sa zapínajú pre každú lokalitu zvlášť v jej zdrojoch (ceruzka vpravo hore, Ostatné).')}</div></div>`;
   if(id==='backup')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Záloha a obnova')}</h3></div><div class="ts">${_t('Export uloží lokality a ich poradie, jednotky, zobrazenie a poradie dlaždíc, nastavenia grafov a vlastné grafy, morský panel a kvalitu ovzdušia do jedného súboru JSON v rovnakom formáte ako Android aplikácia. API kľúče sa neexportujú.')}</div>
     <div class="ts">${_t('Zo zálohy z Androidu sa prevezmú nastavenia, ktoré majú zmysel na počítači. Ostatné (pravidlá a prehľady notifikácií, widgety, obnovovanie na pozadí) sa uchovajú a pri ďalšom exporte sa zapíšu späť, takže súbor môže putovať medzi telefónom a počítačom bez straty.')}</div>
     <div class="aboutBtns"><button class="pill on" id="bkExport">${_t('Exportovať konfiguráciu')}</button><button class="pill" id="bkOpen">${_t('Obnoviť zo súboru…')}</button></div>
@@ -358,6 +368,7 @@ function hookSettings(){const q=(sel,f)=>document.querySelectorAll(sel).forEach(
   q('[data-evl]',b=>b.onclick=()=>{nbWrite({lightningMinutes:+b.dataset.evl});renderSettings()});
   q('[data-evfd]',b=>b.onclick=()=>{nbWrite({fireDays:+b.dataset.evfd});renderSettings()});
   q('[data-evfl]',c=>c.onchange=()=>{nbWrite({fireHideLow:c.checked});renderSettings()});
+  gdBindSettings(q);
   q('[data-gas]',b=>b.onclick=()=>{s.gas_unit=b.dataset.gas;setSetting('gas_unit',s.gas_unit);renderSettings()});
   q('[data-ton]',c=>c.onchange=()=>{const k=c.dataset.ton,m=k.startsWith('marine:');
     if(m){const cur=TILE_M.map(t=>t[0]).filter(x=>tileOn('marine:'+x));const x=k.slice(7);setUi('marineTiles',c.checked?[...new Set([...cur,x])]:cur.filter(y=>y!==x))}

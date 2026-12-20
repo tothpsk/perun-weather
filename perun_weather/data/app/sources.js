@@ -9,7 +9,8 @@ const srcShort=id=>id==='local'?_t('Lokálne'):id==='meteo'?'MeteoAlarm':id==='l
 const alertSet=v=>{v=v||'v2:local,meteo,kde';const ids=v.startsWith('v2:')?v.slice(3).split(','):['local','meteo',v==='libre'?'libre':'kde'];return SRC_ALERTS.map(a=>a[0]).filter(i=>ids.includes(i))};
 const alertValue=ids=>'v2:'+SRC_ALERTS.map(a=>a[0]).filter(i=>ids.includes(i)).join(',');
 const wLabel=id=>(CAT_W.find(m=>m[0]===id)||[id,id])[1],eLabel=id=>(CAT_E.find(m=>m[0]===id)||[id,id])[1];
-function placeSources(k){const s=(APP.state.sources||[])[k]||{};return{weatherModel:s.weatherModel||'best_match',ensembleModel:s.ensembleModel||'auto',alertSource:s.alertSource||'v2:local,meteo,kde',nowcastSource:s.nowcastSource||'libre'}}
+function placeSources(k){const s=(APP.state.sources||[])[k]||{};return{weatherModel:s.weatherModel||'best_match',ensembleModel:s.ensembleModel||'auto',alertSource:s.alertSource||'v2:local,meteo,kde',nowcastSource:s.nowcastSource||'libre',
+    aurora:['on','off'].includes(s.aurora)?s.aurora:'auto',marine:['on','off'].includes(s.marine)?s.marine:'auto',marineOn:s.marineOn,marineRel:s.marineRel}}
 const curSources=()=>placeSources(APP.state.selected||0);
 // Ensemble chosen automatically from the family of the forecast model (LongEnsembleData.kt resolveLongEnsemble).
 function resolveEnsemble(w,sel){if(sel&&sel!=='auto'&&CAT_E.some(m=>m[0]===sel))return sel;
@@ -42,9 +43,12 @@ function askUnsaved(valid){return new Promise(res=>{let d=document.getElementByI
   d.onclick=e=>{if(e.target===d)close(null)};d.showModal();(d.querySelector('[data-a="save"]:not([disabled])')||d.querySelector('[data-a="discard"]')).focus()})}
 function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;const saved=placeSources(k);const ed={...saved,section:null,note:null,savedNote:false};
   // What was saved last in this editor, to tell whether the choices differ from it.
-  let baseline={...saved};const choices=()=>({weatherModel:ed.weatherModel,ensembleModel:ed.ensembleModel,alertSource:alertValue(alertSet(ed.alertSource)),nowcastSource:ed.nowcastSource});
-  const dirty=()=>{const c=choices();return c.weatherModel!==baseline.weatherModel||c.ensembleModel!==baseline.ensembleModel||c.alertSource!==alertValue(alertSet(baseline.alertSource))||c.nowcastSource!==baseline.nowcastSource};
+  let baseline={...saved};const choices=()=>({weatherModel:ed.weatherModel,ensembleModel:ed.ensembleModel,alertSource:alertValue(alertSet(ed.alertSource)),nowcastSource:ed.nowcastSource,aurora:ed.aurora,marine:ed.marine});
+  const dirty=()=>{const c=choices();return c.aurora!==baseline.aurora||c.marine!==baseline.marine||c.weatherModel!==baseline.weatherModel||c.ensembleModel!==baseline.ensembleModel||c.alertSource!==alertValue(alertSet(baseline.alertSource))||c.nowcastSource!==baseline.nowcastSource};
   const dlg=$('help');
+  // What the switches mean now: automatic is on where the aurora can be seen and where the last load found sea within 30 km.
+  const auEff=()=>ed.aurora==='on'||(ed.aurora==='auto'&&auroraOnFor({aurora:'auto'},pl.latitude,pl.longitude));
+  const maEff=()=>ed.marine==='on'||(ed.marine==='auto'&&saved.marineRel!==false);
   const sw=(kind)=>kind==='w'?ed.weatherModel:ed.ensembleModel;
   const watch=(kind)=>{const id=sw(kind),st=availOf(pl,id);if(st==='nodata'||st==='failed'){ed.note=(st==='nodata'?_t('%1 nemá údaje pre túto lokalitu. Ponechaný je pôvodný výber.'):_t('%1 sa nepodarilo overiť (sieť). Ponechaný je pôvodný výber.')).replace('%1',kind==='w'?wLabel(id):eLabel(id));
     if(kind==='w')ed.weatherModel=baseline.weatherModel;else ed.ensembleModel=baseline.ensembleModel}};
@@ -55,11 +59,17 @@ function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;cons
     const ids=alertSet(ed.alertSource);let title,body;
     if(!ed.section){title=_t('Zdroje · ')+pl.name;
       body=`<div class="srcHub">${hub('w',_t('Predpovedný model'),wLabel(ed.weatherModel),ws==='checking')}${hub('e',_t('Ensemble model'),eLabel(ed.ensembleModel)+(ed.ensembleModel==='auto'?' · '+eLabel(resolveEnsemble(ed.weatherModel,'auto')):''),es==='checking')}
-        ${hub('n',_t('Nowcast zrážok'),(SRC_NOWCAST.find(c=>c[0]===ed.nowcastSource)||['',''])[1],false)}${hub('a',_t('Výstrahy'),ids.length?ids.map(srcShort).join(', '):_t('Žiadny zdroj'),false)}</div>
+        ${hub('n',_t('Nowcast zrážok'),(SRC_NOWCAST.find(c=>c[0]===ed.nowcastSource)||['',''])[1],false)}${hub('a',_t('Výstrahy'),ids.length?ids.map(srcShort).join(', '):_t('Žiadny zdroj'),false)}
+        ${hub('o',_t('Ostatné zdroje'),[auEff()?_t('Polárna žiara'):null,maEff()?_t('Morské údaje'):null].filter(Boolean).join(', ')||_t('Žiadne'),false)}</div>
         ${ed.note?`<div class="srcNote">${esc(ed.note)}</div>`:''}${ed.savedNote?`<div class="srcNote" style="color:${C.blue}">${esc(_t('Uložené'))}</div>`:''}`}
     else if(ed.section==='w'){title=_t('Predpovedný model');body=`<div class="srcList">${CAT_W.map(([v,l])=>radio('wm',v,l,ed.weatherModel===v,ed.weatherModel===v&&ws==='checking')).join('')}</div>`}
     else if(ed.section==='e'){title=_t('Ensemble model');body=`<div class="srcList">${CAT_E.map(([v,l])=>radio('em',v,l,ed.ensembleModel===v,ed.ensembleModel===v&&es==='checking')).join('')}</div>`}
     else if(ed.section==='n'){title=_t('Nowcast zrážok');body=`<div class="srcList">${SRC_NOWCAST.map(([v,l])=>radio('nm',v,l,ed.nowcastSource===v,false)).join('')}</div>`}
+    else if(ed.section==='o'){title=_t('Ostatné zdroje');const swr=(attr,label,on,inf)=>`<label class="srow swrow"><span>${esc(label)}</span>${info(inf,'src_'+attr)}<input type="checkbox" class="toggle" role="switch" data-${attr}${on?' checked':''}></label>`;
+      body=`<div class="srcList">${swr('ao',_t('Polárna žiara'),auEff(),_t('Zapnuté stiahne Kp z NOAA SWPC a ukáže dlaždicu Polárna žiara a graf Kp v Predpovedi. Predvolene je zapnuté tam, kde môže byť žiara viditeľná (potrebné Kp najviac 6).'))}
+        ${swr('mo',_t('Morské údaje'),maEff(),_t('Zapnuté stiahne teplotu mora, hladinu a vlny z Open-Meteo Marine a ukáže morské dlaždice a časť More. Predvolene je zapnuté pri pobrežných lokalitách do 30 km.'))}</div>`;
+      HELP.src_ao=[_t('Polárna žiara'),htext(_t('Zapnuté stiahne Kp z NOAA SWPC a ukáže dlaždicu Polárna žiara a graf Kp v Predpovedi. Predvolene je zapnuté tam, kde môže byť žiara viditeľná (potrebné Kp najviac 6).'))];
+      HELP.src_mo=[_t('Morské údaje'),htext(_t('Zapnuté stiahne teplotu mora, hladinu a vlny z Open-Meteo Marine a ukáže morské dlaždice a časť More. Predvolene je zapnuté pri pobrežných lokalitách do 30 km.'))]}
     else{title=_t('Výstrahy');body=`<div class="srcList">${SRC_ALERTS.map(([v,l])=>`<label class="srow"><input type="checkbox" data-am="${v}"${ids.includes(v)?' checked':''}><span>${esc(l)}</span>${SRC_ALERT_INFO[v]?info(SRC_ALERT_INFO[v],'src_'+v):''}</label>`).join('')}</div>
       <div class="mutedSmall">${_t('V Európe svetové zdroje opakujú výstrahy MeteoAlarmu. Tá istá výstraha z viacerých zdrojov sa zobrazí raz, so všetkými zdrojmi.')}</div>`;
       Object.entries(SRC_ALERT_INFO).forEach(([v,t])=>HELP['src_'+v]=[SRC_ALERTS.find(a=>a[0]===v)[1],htext(t)])}
@@ -71,6 +81,8 @@ function openSources(k){const pl=(APP.state.locations||[])[k];if(!pl)return;cons
     q('[data-wm]',r=>r.onchange=()=>{ed.note=null;ed.weatherModel=r.dataset.wm;ed.section=null;render();checkModel(pl,ed.weatherModel,false,render)});
     q('[data-em]',r=>r.onchange=()=>{ed.note=null;ed.ensembleModel=r.dataset.em;ed.section=null;render();checkModel(pl,ed.ensembleModel,true,render)});
     q('[data-nm]',r=>r.onchange=()=>{ed.nowcastSource=r.dataset.nm;ed.section=null;render()});
+    q('[data-ao]',c=>c.onchange=()=>{ed.aurora=auEff()?'off':'on';render()});
+    q('[data-mo]',c=>c.onchange=()=>{ed.marine=maEff()?'off':'on';render()});
     q('[data-am]',c=>c.onchange=()=>{const s=new Set(alertSet(ed.alertSource));c.checked?s.add(c.dataset.am):s.delete(c.dataset.am);ed.alertSource=alertValue([...s]);render()});
     $('srcCancel').onclick=guard;
     $('srcSave').onclick=()=>{save();render()}};

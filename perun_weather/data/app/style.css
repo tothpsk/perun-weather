@@ -269,6 +269,25 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .toggle{appearance:none;width:42px;height:24px;border-radius:12px;background:#4B586C;position:relative;cursor:pointer;flex:none;transition:.15s}
 .toggle::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#E8EAF0;transition:.15s}
 .toggle:checked{background:#2E7FB8}.toggle:checked::after{left:21px}
+/* aurora and sea switches of the sources editor as in Android: the label, the info button and the switch at the end */
+.srow.swrow{padding:12px 6px;border-radius:0}.srow.swrow+.srow.swrow{border-top:1px solid #ffffff14}.srow input.toggle{width:42px;height:24px;flex:none;accent-color:initial}
+/* Forecast, Aurora: the Kp bar of a day (the white mark: the Kp the place needs, the dot: the Kp of the day) */
+.fscale.au{overflow:visible;background:none}.fscale.au .tr{position:absolute;inset:0;border-radius:4px}.fscale.au .mk{width:1.5px;top:-1px;bottom:-1px;margin-left:-.75px;border-radius:1px;background:#fff}
+.fscale.au .dot{position:absolute;top:-1px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;display:grid;place-items:center}.fscale.au .dot em{width:7px;height:7px;border-radius:50%;display:block}
+/* the page scrolls with a scrollbar only when it is longer (Nearby events with a long list): its width stays, so the map keeps its size */
+.main{scrollbar-gutter:stable}
+/* Sun and Moon: the day and night map */
+.skMapCard{padding:8px 12px}.skMapHead{display:flex;align-items:center;gap:8px;height:28px;margin-bottom:9px}.skMapHead b{flex:1;font-size:14px}
+.skStep{display:flex;align-items:center;height:28px;border:1px solid var(--edge);border-radius:14px;background:var(--panel)}
+.skStep button{width:28px;height:28px;display:grid;place-items:center;background:none;border:0;cursor:pointer;padding:0}.skStep span{font-size:13px;font-weight:600;min-width:42px;text-align:center}
+.skTime{color:var(--blue);font-size:14px;min-width:42px;text-align:right}
+.skWorld{position:relative;width:100%;aspect-ratio:2/1;overflow:hidden;cursor:ew-resize;touch-action:none;user-select:none;border-radius:10px}
+.skWorld svg.bg{position:absolute;inset:0;width:100%;height:100%;display:block}.skM{position:absolute;pointer-events:none;line-height:0}
+.skMapFoot{height:28px}.skMapCard .iinfo{position:absolute;right:8px;bottom:4px}
+#skyCh svg{display:block}
+.skStep .flip svg{transform:scaleX(-1)}
+/* the button between the map and the chart is a circle as in Android, as high as the Now button (40 px) */
+.skyNav .skMode{flex:none;width:40px;height:40px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid var(--edge);background:var(--panel)}.skyNav .skMode:hover{border-color:var(--blue)}
 /* about */
 .help.wide{width:min(760px,94vw)}
 .aboutRows{display:grid;gap:6px;margin:10px 0 12px}

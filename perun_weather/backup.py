@@ -23,7 +23,12 @@ SKIP_STORES = {"perun_widget_alerts", "perun_model_availability", "perun_current
                # The cache of earthquake place names (QuakePlaces.kt), not a setting.
                "perun_quake_places"}
 SKIP_WORDS = ("apikey", "api_key", "token", "secret", "password")
-SKIP_KEYS = {"perun_background": {"lastAttempt", "lastSuccess", "lastSkipReason"}, "perun_notifications": {"sentAlerts"}}
+# What the notifications already announced (warnings, earthquakes, fires) and per rule and place "rule_<id>_<place>" (a rule
+# holds now), "rule_<id>_nbl_<place>" (storm announced), "rule_<id>_nbd_<place>" (day of fire danger announced) is bookkeeping
+# of one device: restored on another it would keep quiet what was never shown there (Android 1.6.1).
+SKIP_KEYS = {"perun_background": {"lastAttempt", "lastSuccess", "lastSkipReason"},
+             "perun_notifications": {"sentAlerts", "nearbyQuakes", "nearbyFires"}}
+SKIP_PREFIXES = {"perun_notifications": ("rule_",)}
 
 # Desktop model ids and the ids of the Android model catalogue (LocationModelCatalogue.kt).
 MODEL_TO_ANDROID = {
@@ -65,8 +70,14 @@ EVENT_MAGNITUDES = (2.0, 2.5, 3.0, 3.5, 4.0, 5.0)
 EVENT_DAYS = (1, 3, 7)
 EVENT_LIGHTNING_MINUTES = (15, 30, 60, 120)
 EVENT_FIRE_DAYS = (1, 3, 7)
-EVENT_TYPE_KEYS = ("showEarthquakes", "showLightning", "showFires")
-WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen", "fire_danger"]
+EVENT_TYPE_KEYS = ("showEarthquakes", "showLightning", "showFires", "showDisasters")
+EVENT_SORTS = ("newest", "nearest", "strength", "az")
+EVENT_ORDER_FLAGS = ("eventsGroup", "eventsReversed")
+# GDACS disasters (Android 1.7.0 GdacsSettings): the period, the types, the minimum levels, the cyclone category, ongoing floods, the track.
+GDACS_DAYS = (3, 7, 14)
+GDACS_BOOLS = ("gdacsVolcano", "gdacsFlood", "gdacsCyclone", "gdacsFloodCurrent", "gdacsCycloneTrack")
+GDACS_INTS = (("gdacsVolcanoLevel", 2), ("gdacsFloodLevel", 2), ("gdacsCycloneLevel", 2), ("gdacsCycloneCategory", 5))
+WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen", "fire_danger", "aurora"]
 MARINE_TILES = ["sea_surface_temperature", "sea_level_height_msl", "wave_height", "wave_period"]
 CHARTS = ["Temp", "Rain", "Wind", "Cloud", "Uv", "Humidity", "Visibility", "Pressure"]
 SEA_METRICS = ["Temperature", "Level", "Waves", "Period"]
@@ -111,7 +122,7 @@ def _value(entry):
 
 def _keeps(store: str, key: str) -> bool:
     return (store.startswith("perun_") and store not in SKIP_STORES and key not in SKIP_KEYS.get(store, ())
-            and not any(w in key.lower() for w in SKIP_WORDS))
+            and not key.startswith(SKIP_PREFIXES.get(store, ())) and not any(w in key.lower() for w in SKIP_WORDS))
 
 
 # ---------- reading a file ----------
@@ -165,7 +176,8 @@ def _locations(settings: Settings, extra: dict) -> tuple[list, int]:
 
 def export(settings: Settings) -> str:
     extra = settings.android or {}
-    stores = copy.deepcopy(extra.get("stores") or {})
+    stores = {s: {k: e for k, e in keys.items() if _keeps(s, k)}
+              for s, keys in copy.deepcopy(extra.get("stores") or {}).items() if isinstance(keys, dict)}
     ui = settings.ui or {}
 
     def put(store, key, value):
@@ -199,6 +211,8 @@ def export(settings: Settings) -> str:
         stores.get("perun_forecast", {}).pop("overviewTileOrder", None)
 
     put("perun_marine", "enabled", bool(settings.marine_enabled))
+    # Android 1.7.0: the sea data are a choice of each place (perun_location_preferences, "marine").
+    put("perun_marine", "perLocationV1", True)
     if isinstance(ui.get("sea"), list):
         put("perun_marine", "visibleMetrics", [m for m in ui["sea"] if m in SEA_METRICS])
     if isinstance(ui.get("seaCustom"), list):
@@ -225,6 +239,20 @@ def export(settings: Settings) -> str:
         put("perun_events", "days", int(events["days"]))
     if events.get("alertsTab") in (0, 1):
         put("perun_events", "alertsTab", int(events["alertsTab"]))
+    # Order of the Nearby events list (Android 1.6.1 EventSort.kt: eventsSort, eventsGroup, eventsReversed).
+    if events.get("eventsSort") in EVENT_SORTS:
+        put("perun_events", "eventsSort", events["eventsSort"])
+    for key in EVENT_ORDER_FLAGS:
+        if isinstance(events.get(key), bool):
+            put("perun_events", key, events[key])
+    if events.get("gdacsDays") in GDACS_DAYS and not isinstance(events.get("gdacsDays"), bool):
+        put("perun_events", "gdacsDays", int(events["gdacsDays"]))
+    for key in GDACS_BOOLS:
+        if isinstance(events.get(key), bool):
+            put("perun_events", key, events[key])
+    for key, top in GDACS_INTS:
+        if isinstance(events.get(key), int) and not isinstance(events.get(key), bool) and 0 <= events[key] <= top:
+            put("perun_events", key, int(events[key]))
     # Lightning period and the types shown on the Nearby events tab (Lightning.kt: lightningMinutes, show*).
     if events.get("lightningMinutes") in EVENT_LIGHTNING_MINUTES and not isinstance(events.get("lightningMinutes"), bool):
         put("perun_events", "lightningMinutes", int(events["lightningMinutes"]))
@@ -253,7 +281,7 @@ def export(settings: Settings) -> str:
             put("perun_notifications", k, n[k])
         put("perun_notifications", "alertLocations", n["alertLocations"])
         put("perun_notifications", "rules", json.dumps(n["rules"], separators=(",", ":")))
-        for k in ("daily", "dailyHour", "tomorrow", "tomorrowHour", "status", "statusParam", "statusLoc", "dailyLoc", "tomorrowLoc"):
+        for k in ("daily", "dailyHour", "tomorrow", "tomorrowHour", "status", "statusParam", "statusLoc", "dailyLoc", "tomorrowLoc", "aurora"):
             put("perun_notifications", k, n[k])
 
     put("perun_desktop", "lang", settings.lang)
@@ -398,6 +426,21 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
         events["fireDays"] = fire_days
     if isinstance(get("perun_events", "fireHideLow"), bool):
         events["fireHideLow"] = get("perun_events", "fireHideLow")
+    if get("perun_events", "eventsSort") in EVENT_SORTS:
+        events["eventsSort"] = get("perun_events", "eventsSort")
+    for key in EVENT_ORDER_FLAGS:
+        if isinstance(get("perun_events", key), bool):
+            events[key] = get("perun_events", key)
+    gdays = get("perun_events", "gdacsDays")
+    if isinstance(gdays, int) and not isinstance(gdays, bool) and gdays in GDACS_DAYS:
+        events["gdacsDays"] = gdays
+    for key in GDACS_BOOLS:
+        if isinstance(get("perun_events", key), bool):
+            events[key] = get("perun_events", key)
+    for key, top in GDACS_INTS:
+        value = get("perun_events", key)
+        if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= top:
+            events[key] = value
     if events:
         ui["events"] = events
 
@@ -418,11 +461,21 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
         if key not in settings.sources:
             settings.sources[key] = normalize_sources({"weatherModel": legacy,
                                                        "alertSource": get("perun_forecast", "alertSourceDefault")})
+    # Android 1.7.0 (LocationSourceStore): a backup from before the sea data were chosen for each place keeps them off in its places when its
+    # one switch was off; one with the flag has the choice in the entries of the places.
+    if stores.get("perun_marine") is not None and get("perun_marine", "perLocationV1") is not True \
+            and get("perun_marine", "enabled") is not True:
+        for loc in settings.locations:
+            key = location_key(loc.latitude, loc.longitude)
+            entry = normalize_sources(settings.sources.get(key))
+            entry["marine"] = "off"
+            settings.sources[key] = entry
+    settings.marine_migrated = True
     settings.sources_migrated = True
 
     note = {k: get("perun_notifications", k) for k in ("enabled", "alerts", "alertLevel", "alertScope", "alertLocations", "rules",
                                                       "daily", "dailyHour", "tomorrow", "tomorrowHour", "status",
-                                                      "statusParam", "statusLoc", "dailyLoc", "tomorrowLoc")}
+                                                      "statusParam", "statusLoc", "dailyLoc", "tomorrowLoc", "aurora")}
     note = {k: v for k, v in note.items() if v is not None}
     if note or replace:
         from .notify import settings_of

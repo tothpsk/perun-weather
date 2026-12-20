@@ -121,11 +121,13 @@ function meteogram(el,cfg){let sel=null;
       o+=`<g class="rowIcon" data-tip="${esc(r.label)}">${at(r.icon('#FFFFFF'),9,y0+rh/2-11)}<rect x="0" y="${y0}" width="${left-2}" height="${rh}" fill="transparent"/></g>`;
       const vs=(r.kind==='bar'||r.kind==='dir'?idx:pts).map(i=>r.vals[i]).filter(ok);let lo=r.zero?0:Math.min(...vs),hi=Math.max(...vs);if(!vs.length){lo=0;hi=1}
       if(r.minSpan&&hi-lo<r.minSpan){const m=(hi+lo)/2;lo=m-r.minSpan/2;hi=m+r.minSpan/2}if(r.max!=null)hi=Math.max(hi,r.max);if(!(hi>lo))hi=lo+1;
-      const base=r.kind==='bar'&&r.snowMarks?15:3,y=v=>y1-base-(v-lo)/(hi-lo)*Math.max(1,rh-base-16);
+      const base=(r.kind==='bar'&&r.snowMarks)?15:r.marks?(r.markSize||12)+3:3,y=v=>y1-base-(v-lo)/(hi-lo)*Math.max(1,rh-base-16);
       if(r.kind==='bar'){const bw=(x(start+3600)-x(start))*.7,b0=y(0);idx.forEach(i=>{const v=r.vals[i];if(ok(v)&&v>0){const l=Math.max(left,x(times[i])-bw/2),rr=Math.min(right,x(times[i])+bw/2),yy=Math.min(y(v),b0-1);o+=`<rect x="${l}" y="${yy}" width="${Math.max(0,rr-l)}" height="${b0-yy}" fill="${r.color(i)}"/>`}})}
       else if(r.kind!=='dir'){let p=null;idx.forEach(i=>{const v=r.vals[i];if(ok(v)){if(p!=null&&times[i]-times[p]===3600)o+=`<line x1="${x(times[p])}" y1="${y(r.vals[p])}" x2="${x(times[i])}" y2="${y(v)}" stroke="${r.color(i)}" stroke-width="1.4"/>`;o+=`<circle cx="${x(times[i])}" cy="${y(v)}" r="1.3" fill="${r.color(i)}"/>`;p=i}else p=null});
         // 23:00 to 24:00: on to the first hour of the next day, without its dot.
         if(nx!=null&&p!=null&&times[nx]-times[p]===3600&&ok(r.vals[nx]))o+=`<line x1="${x(times[p])}" y1="${y(r.vals[p])}" x2="${x(times[nx])}" y2="${y(r.vals[nx])}" stroke="${r.color(nx)}" stroke-width="1.4"/>`}
+      // small marks under the row (the aurora under the hours of the Kp row with a chance), as the snow marks of the precipitation row
+      if(r.marks){const ms=r.markSize||12;r.marks.forEach(i=>{const xx=x(times[i]);if(xx>=left&&xx<=right)o+=at(r.markIcon,(xx-ms/2).toFixed(1),(y1-ms-2).toFixed(1))})}
       // labels every 3 h, the selected hour in RainBlue; labels never overlap the selected one
       const selI=sel!=null?pts.find(i=>times[i]===sel):null;const chosen=selI!=null?r.fmt(selI,true):null,cw=chosen?textW(chosen,10):0,cx=selI!=null?selX(x(times[selI]),cw):null;let lastEnd=-1e9;
       // The first hour of the next day (24:00) gets its value only at the cursor.

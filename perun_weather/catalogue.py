@@ -14,6 +14,9 @@ ALERT_SOURCE_IDS = ["local", "meteo", "libre", "kde"]
 ALL_ALERT_SOURCES = "v2:local,meteo,libre,kde"
 LEGACY_ALERT_SOURCES = "v2:local,meteo,kde"
 NOWCAST_SOURCES = ("libre", "openmeteo")
+# Android 1.7.0: the aurora and the sea data are chosen for each place: "auto" (on where the aurora can be seen, on until a load finds no sea
+# within 30 km), "on" or "off".
+SWITCH_VALUES = ("auto", "on", "off")
 
 
 def weather_label(model_id: str) -> str:
@@ -73,6 +76,8 @@ def normalize_sources(raw) -> dict:
         "ensembleModel": ensemble if ensemble in ENSEMBLE_IDS else AUTOMATIC_ENSEMBLE,
         "alertSource": normalize_alert_source(o.get("alertSource") if isinstance(o.get("alertSource"), str) else None),
         "nowcastSource": nowcast if nowcast in NOWCAST_SOURCES else "libre",
+        "aurora": o.get("aurora") if o.get("aurora") in SWITCH_VALUES else "auto",
+        "marine": o.get("marine") if o.get("marine") in SWITCH_VALUES else "auto",
     }
 
 
