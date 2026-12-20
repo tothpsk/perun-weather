@@ -43,7 +43,7 @@ function skyDayTo(v){if(S.skyMap&&S.skyT!=null){const t1=S.skyT+(v-S.skyDay)*864
 
 // ---------- the drawing ----------
 const SKY_PIN='M18 46C15 42 2 28 2 18a16 16 0 0 1 32 0c0 10-13 24-16 28Z';
-function skySunMark(){return `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="4.2" fill="#FFD166" stroke="#fff" stroke-width="1"/>${Array.from({length:8},(_,k)=>{const a=k*Math.PI/4;return `<line x1="${(9+6*Math.cos(a)).toFixed(2)}" y1="${(9+6*Math.sin(a)).toFixed(2)}" x2="${(9+8.4*Math.cos(a)).toFixed(2)}" y2="${(9+8.4*Math.sin(a)).toFixed(2)}" stroke="#FFD166" stroke-width="1.4" stroke-linecap="round"/>`}).join('')}</svg>`}
+function skySunMark(){return `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#FFD166" fill-opacity=".333"/><circle cx="9" cy="9" r="5" fill="#FFD166"/></svg>`}
 function skyWorldHtml(t){const w=skyWorld(t),la=P.lat,lo=P.lon,illum=Math.max(0,Math.min(100,Math.round(AS.pos(t,la,lo).illum)))/100,
     x=lon=>(lon+180)/360*100,y=lat=>(90-lat)/180*100,grid='rgba(255,255,255,.24)';
   const lines=[.25,.5,.75].map(f=>`<line x1="${360*f}" y1="0" x2="${360*f}" y2="180" stroke="${grid}" stroke-width="${f===.5?.6:.35}" vector-effect="non-scaling-stroke"/>`).join('')+
@@ -57,7 +57,7 @@ function skyMapCard(d){const t=skyInstant(),k=S.skyStep==null?2:S.skyStep;
     htext(_t('Noc je tam, kde je Slnko viac ako 0,833° pod obzorom. Slnko a Mesiac stoja nad miestom, nad ktorým sú práve v zenite; červená špendlíková značka je zvolená lokalita. Polohy sa počítajú v aplikácii, nie sú to merania.'))];
   return `<div class="card skMapCard"><div class="skMapHead"><b>${_t('Mapa dňa a noci')}</b><div class="skStep"><button id="skStepPrev" aria-label="${_t('Predchádzajúci krok')}">${nav('Back',17,C.blue)}</button><span>${SKY_STEPS[k]}</span><button class="flip" id="skStepNext" aria-label="${_t('Nasledujúci krok')}">${nav('Back',17,C.blue)}</button></div><span class="skTime" id="skTime">${hhmm(t)}</span></div>
    <div class="skWorld" id="skWorld" role="img" aria-label="${_t('Mapa dňa a noci')}">${skyWorldHtml(t)}</div>
-   <div class="skMapFoot"><span class="mutedSmall">${_t('Údaje mapy: Natural Earth')}</span>${info(_t('Údaje mapy: Natural Earth'),'skyMap')}</div></div>`}
+   <div class="skMapFoot">${info(_t('Údaje mapy: Natural Earth'),'skyMap')}</div></div>`}
 /** The handlers of the map card: the step buttons and the drag; a drag across midnight shows the next day. */
 function skyMapInit(){const nx=v=>{S.skyStep=((S.skyStep==null?2:S.skyStep)+v+SKY_STEPS.length)%SKY_STEPS.length;const sp=document.querySelector('.skStep span');if(sp)sp.textContent=SKY_STEPS[S.skyStep]};
   $('skStepPrev').onclick=()=>nx(-1);$('skStepNext').onclick=()=>nx(1);
@@ -68,3 +68,6 @@ function skyMapInit(){const nx=v=>{S.skyStep=((S.skyStep==null?2:S.skyStep)+v+SK
     window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)};
 }
 function skyBindMode(){const m=$('skMode');if(m)m.onclick=()=>{S.skyMap=!S.skyMap;renderSky()}}
+/** The chart as high as the map card (in Android both fill the same window): the card of the map is the 2 px frame, 12 px padding, a 28 px header, a 12 px gap,
+ *  the map of the proportions 2:1 and a 28 px foot with the info button; the chart takes what is left of that height under its own header. */
+function skyChartHeight(){const el=$('skyCh'),c=el&&el.closest('.card');if(!c)return 320;const target=2+24+28+12+Math.round((c.offsetWidth-26)/2)+28,over=c.offsetHeight-el.offsetHeight;return Math.max(240,target-over)}

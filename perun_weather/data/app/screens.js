@@ -437,7 +437,7 @@ function renderSky(){if(S.skyDay==null)S.skyDay=skyYmd();S.skyDay=Math.max(Date.
   const extra=({x,y,top,bottom,left,right})=>mains.filter(([t])=>t>=d&&t<=d+span).map(([t,k])=>{const cx=x(t),cy=Math.max(top,Math.min(bottom,y(AS.moonAlt(t,P.lat,P.lon)))),r=5,
     disc=k===0?`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#2B3550"/>`:k===2?`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#E8EAF0"/>`:`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#202833"/><path d="M${cx} ${cy-r}A${r} ${r} 0 0 ${(k===1)!==south?1:0} ${cx} ${cy+r}Z" fill="#E8EAF0"/>`,lab=SKY_MAIN()[k],w=textW(lab,9.5);
     return `<g data-tip="${esc(lab+' · '+dmy(t)+' '+hhmm(t))}">${disc}<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#C8CED8" stroke-width="1.3"/><text x="${Math.max(left,Math.min(right-w,cx-w/2))}" y="${Math.max(top+9,cy-r-3)}" font-size="9.5" fill="#C8CED8">${lab}</text></g>`}).join('');
-  timeChart($('skyCh'),{title:_t('Výška na oblohe'),times,step:600,start:d,end:d+span,now:S.now,group:'sky',height:320,zeroLine:true,badgeTime:false,legendEl:$('lg_sky'),
+  timeChart($('skyCh'),{title:_t('Výška na oblohe'),times,step:600,start:d,end:d+span,now:S.now,group:'sky',height:skyChartHeight(),zeroLine:true,badgeTime:false,legendEl:$('lg_sky'),
     metrics:[{id:'s',label:_t('Slnko'),vals:sa,color:'#FFD166',axis:'alt',unit:'°',dec:1,kind:'area'},{id:'m',label:_t('Mesiac'),vals:ma,color:'#C8CED8',axis:'alt',unit:'°',dec:1,dash:true}],
     axes:{alt:{fixed:[-90,90],fmt:v=>num(v)+'°'}},isDay:i=>sa[i]>=-.833,extra})}
 
