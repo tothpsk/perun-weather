@@ -15,7 +15,7 @@ from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
-from . import autostart, cap, nearby, notify, places, qt_scheme, rules
+from . import aurora, autostart, cap, nearby, notify, places, qt_scheme, rules
 from . import api
 from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, load_cache, save, save_cache
 from . import __version__
@@ -146,6 +146,10 @@ class Bridge(QObject):
     def notify_test(self):
         self.app.handle_action({"action": "notify_test"})
 
+    @Slot(int, bool)
+    def sea_relevant(self, index, value):
+        self.app.handle_action({"action": "sea_relevant", "index": index, "value": value})
+
     @Slot(str, str)
     def setting(self, key, value):
         self.app.handle_action(
@@ -226,7 +230,8 @@ class App(QObject):
         self.last_check = time.time()
         show, gone = [], []
         for work in (lambda: notify.check_places(self.settings, payload, lang), lambda: rules.check(self.settings, payload, lang),
-                     lambda: (rules.due_summaries(self.settings, lang), []), lambda: nearby.check(self.settings, lang)):
+                     lambda: (rules.due_summaries(self.settings, lang), []), lambda: nearby.check(self.settings, lang),
+                     lambda: aurora.check(self.settings, payload, lang)):
             try:
                 s, g = work()
                 show += s
@@ -534,6 +539,16 @@ class App(QObject):
                 return
             if action == "backup_apply":
                 self.backup_apply(message.get("mode") == "replace")
+                return
+
+            if action == "sea_relevant":
+                # What the last load of an automatic place found: a sea within 30 km or none (Android storeMarineRelevance).
+                index = int(message.get("index", -1))
+                if 0 <= index < len(self.settings.locations):
+                    place = self.settings.locations[index]
+                    self.settings.marine_relevance[catalogue.location_key(place.latitude, place.longitude)] = bool(message.get("value"))
+                    save(self.settings)
+                    self.push_locations()
                 return
 
             if action == "quake_place":
