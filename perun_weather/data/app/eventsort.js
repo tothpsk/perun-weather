@@ -79,9 +79,10 @@ function evBind(){const sum=$('evSum'),dir=$('evDir'),m=$('evMenu');if(!sum||!m)
 
 // ---------- style ----------
 (function(){const s=document.createElement('style');s.textContent=`
-.nbHeadSort{display:flex;align-items:center;gap:8px}
+.nbHeadSort{position:relative;display:flex;align-items:center;gap:8px}
 .nbHeadSort>span:first-child{flex:1;min-width:0}
-.evBar{position:relative;display:inline-flex;align-items:center;gap:2px;margin-left:auto}
+/* The 36 px buttons of the order sit on the title without making its row higher: the title stands where "Prehľad výstrah" stands. */
+.evBar{position:absolute;right:0;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:2px}
 .evSum{background:none;border:0;color:#9AA6B7;font:inherit;font-size:13px;font-weight:400;min-height:36px;padding:0 8px;border-radius:8px;cursor:pointer}
 .evSum:hover,.evDir:hover{background:rgba(255,255,255,.07)}
 .evDir{background:none;border:0;color:#9AA6B7;width:36px;height:36px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
