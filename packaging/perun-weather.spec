@@ -1,5 +1,5 @@
 Name:           perun-weather
-Version:        6.1.0
+Version:        6.2.0
 Release:        1%{?dist}
 Summary:        Weather, made visible - interactive charts powered by Open-Meteo
 
@@ -60,6 +60,12 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.tothpsk.Per
 %{_datadir}/icons/hicolor/symbolic/apps/io.github.tothpsk.PerunWeather-symbolic.svg
 
 %changelog
+* Sun Dec 20 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 6.2.0-1
+- Aurora: tile on Now, Aurora mode in the Forecast with the 27-day outlook, a notification
+- Aurora and sea data are chosen for each place in its sources
+- Nearby events: GDACS disasters (volcanoes, floods, tropical cyclones) with notification rules
+- Sun and Moon: day and night map of the world
+- Parity with Android 1.7.0
 * Sun Dec 06 2026 Peter Tóth <tothpsk@users.noreply.github.com> - 6.1.0-1
 - Fire danger: EFFIS forecast tile on Now and a six-day panel in Alerts
 - Alerts: tabs Alerts and Nearby events with earthquakes, lightning and fires on a map
