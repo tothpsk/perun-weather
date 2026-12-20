@@ -17,7 +17,7 @@ gi.require_version("WebKit", "6.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
 
 from . import api, autostart, cap, nearby, notify, places, rules
-from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, Location, load, save, load_cache, save_cache
+from .config import REFRESH_CHOICES, UNIT_CHOICES, location_sources, set_location_sources, marine_on, Location, load, save, load_cache, save_cache
 from . import __version__
 from . import backup
 from . import catalogue
@@ -444,6 +444,16 @@ class App(Adw.Application):
                 threading.Thread(target=self._quake_place_worker, args=(message.get("q", "{}"),), daemon=True).start()
                 return
 
+            if action == "sea_relevant":
+                # What the last load of an automatic place found: a sea within 30 km or none (Android storeMarineRelevance).
+                index = int(message.get("index", -1))
+                if 0 <= index < len(self.settings.locations):
+                    place = self.settings.locations[index]
+                    self.settings.marine_relevance[catalogue.location_key(place.latitude, place.longitude)] = bool(message.get("value"))
+                    save(self.settings)
+                    self.push_locations()
+                return
+
             if action == "sources":
                 index = int(message.get("index", -1))
                 if 0 <= index < len(self.settings.locations):
@@ -686,12 +696,14 @@ class App(Adw.Application):
             "hours": self.settings.hours,
             "auto": self.settings.auto,
             "model": self.current_sources()["weatherModel"],
-            "sources": [location_sources(self.settings, loc) for loc in self.settings.locations],
+            "sources": [dict(location_sources(self.settings, loc), marineOn=marine_on(self.settings, loc),
+                             marineRel=self.settings.marine_relevance.get(catalogue.location_key(loc.latitude, loc.longitude)))
+                        for loc in self.settings.locations],
             "interval": self.settings.interval,
             "smoothing": self.settings.smoothing,
             "icon_models_available": icon_available,
             'lang': self.settings.lang,
-            "marine_enabled": self.settings.marine_enabled,
+            "marine_enabled": bool(selected_location and marine_on(self.settings, selected_location)),
             "aqi_scale": self.settings.aqi_scale,
             "radar_enabled": self.settings.radar_enabled,
             "unit_temp": self.settings.unit_temp,
@@ -727,7 +739,7 @@ class App(Adw.Application):
         units = "metric"
         hours = self.settings.hours
         model = location_sources(self.settings, location)["weatherModel"]
-        marine_enabled = self.settings.marine_enabled
+        marine_enabled = marine_on(self.settings, location)
         self.refresh_pending = True
         self.call_js("setRefreshing(true)")
         threading.Thread(

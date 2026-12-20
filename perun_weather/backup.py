@@ -77,7 +77,7 @@ EVENT_ORDER_FLAGS = ("eventsGroup", "eventsReversed")
 GDACS_DAYS = (3, 7, 14)
 GDACS_BOOLS = ("gdacsVolcano", "gdacsFlood", "gdacsCyclone", "gdacsFloodCurrent", "gdacsCycloneTrack")
 GDACS_INTS = (("gdacsVolcanoLevel", 2), ("gdacsFloodLevel", 2), ("gdacsCycloneLevel", 2), ("gdacsCycloneCategory", 5))
-WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen", "fire_danger"]
+WEATHER_TILES = ["precipitation", "wind", "cloud", "uv", "humidity", "pressure", "visibility", "sun", "moon", "air", "pollen", "fire_danger", "aurora"]
 MARINE_TILES = ["sea_surface_temperature", "sea_level_height_msl", "wave_height", "wave_period"]
 CHARTS = ["Temp", "Rain", "Wind", "Cloud", "Uv", "Humidity", "Visibility", "Pressure"]
 SEA_METRICS = ["Temperature", "Level", "Waves", "Period"]
@@ -211,6 +211,8 @@ def export(settings: Settings) -> str:
         stores.get("perun_forecast", {}).pop("overviewTileOrder", None)
 
     put("perun_marine", "enabled", bool(settings.marine_enabled))
+    # Android 1.7.0: the sea data are a choice of each place (perun_location_preferences, "marine").
+    put("perun_marine", "perLocationV1", True)
     if isinstance(ui.get("sea"), list):
         put("perun_marine", "visibleMetrics", [m for m in ui["sea"] if m in SEA_METRICS])
     if isinstance(ui.get("seaCustom"), list):
@@ -459,6 +461,16 @@ def apply(settings: Settings, backup: dict, replace: bool) -> None:
         if key not in settings.sources:
             settings.sources[key] = normalize_sources({"weatherModel": legacy,
                                                        "alertSource": get("perun_forecast", "alertSourceDefault")})
+    # Android 1.7.0 (LocationSourceStore): a backup from before the sea data were chosen for each place keeps them off in its places when its
+    # one switch was off; one with the flag has the choice in the entries of the places.
+    if stores.get("perun_marine") is not None and get("perun_marine", "perLocationV1") is not True \
+            and get("perun_marine", "enabled") is not True:
+        for loc in settings.locations:
+            key = location_key(loc.latitude, loc.longitude)
+            entry = normalize_sources(settings.sources.get(key))
+            entry["marine"] = "off"
+            settings.sources[key] = entry
+    settings.marine_migrated = True
     settings.sources_migrated = True
 
     note = {k: get("perun_notifications", k) for k in ("enabled", "alerts", "alertLevel", "alertScope", "alertLocations", "rules",

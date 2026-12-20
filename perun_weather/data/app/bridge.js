@@ -32,7 +32,7 @@ function adapt(d){const off=Number(d.utc_offset_seconds)||0,p={name:d.name,lat:+
       hc[k]=h[k].map((v,i)=>{if(!ok(v)&&ok(F[k][i])){c++;return F[k][i]}return v});if(c)p.filled.add(k)});
     if(p.filled.size)p.hc=hc}
   const air=d.air&&d.air.hourly;p.air=air&&air.european_aqi&&air.european_aqi.some(ok)?series(air,off):null;
-  const m=d.marine;p.seaH=m&&m.hourly&&((m.hourly.wave_height||[]).some(ok)||(m.hourly.sea_surface_temperature||[]).some(ok))?series(m.hourly,Number(m.utc_offset_seconds)||off):null;
+  const m=d.marine;p.seaH=m&&m.hourly&&((m.hourly.wave_height||[]).some(ok)||(m.hourly.sea_surface_temperature||[]).some(ok))?series(m.hourly,Number(m.utc_offset_seconds)||off):null;if(m&&!d.marine_error&&!p.seaH)seaReport(p,false);
   if(p.seaH){const M=p.seaH;['wave_height','wave_direction','wave_period','sea_surface_temperature','sea_level_height_msl'].forEach(k=>{if(!M[k])M[k]=M.time.map(()=>null)});
     // marineValue(): negative heights and periods and directions outside 0–360° are not valid
     ['wave_height','wave_period'].forEach(k=>{M[k]=M[k].map(v=>ok(v)&&v>=0?v:null)});M.wave_direction=M.wave_direction.map(v=>ok(v)&&v>=0&&v<=360?v:null);
@@ -41,7 +41,7 @@ function adapt(d){const off=Number(d.utc_offset_seconds)||0,p={name:d.name,lat:+
     Object.keys(M).forEach(k=>{if(Array.isArray(M[k]))M[k]=M[k].slice(0,last+1)});
     p.seaC=M.sea_surface_temperature.slice();M.sea_surface_temperature=M.sea_surface_temperature.map(cT);
     const R=Math.PI/180,la=+m.latitude,lo=+m.longitude;p.seaDist=ok(la)&&ok(lo)?12742*Math.asin(Math.sqrt(Math.min(1,Math.sin((la-p.lat)*R/2)**2+Math.cos(p.lat*R)*Math.cos(la*R)*Math.sin((lo-p.lon)*R/2)**2))):NaN;
-    p.seaRelevant=(!ok(p.seaDist)||p.seaDist<=30)&&['wave_height','sea_surface_temperature'].some(k=>M[k].some(ok))}
+    p.seaRelevant=(!ok(p.seaDist)||p.seaDist<=30)&&['wave_height','sea_surface_temperature'].some(k=>M[k].some(ok));seaReport(p,p.seaRelevant)}
   // Official warnings of the place from its sources (cap.py); a cache from before 6.0 keeps the old MeteoAlarm list.
   p.uvSrc=Array.isArray(d.uv_sources)?d.uv_sources:null;p.tz=typeof d.timezone==='string'?d.timezone:null;
   const O=d.official;p.alertInfo=O&&Array.isArray(O.alerts)?{reports:O.reports||[],meteo:!!O.meteoalarm,fetched:O.fetched}:null;
@@ -60,8 +60,9 @@ function loadUi(){if(uiLoaded||!APP.state.ui)return;uiLoaded=true;const u=APP.st
   const c1=cg(u.custom,LM);if(c1)S.custom=c1;const c2=cg(u.seaCustom,SM);if(c2)S.seaCustom=c2}
 // Tiles added in a later version (Android TilesAddedLater, perun_forecast overviewTilesFireDanger): users who chose their
 // tiles get them once, shown; the flag is set after the first read, so a tile hidden later stays hidden.
-function migrateTiles(){const u=APP.state.ui;if(!u||typeof u!=='object'||u.overviewTilesFireDanger)return;const n={...u,overviewTilesFireDanger:true};
-  if(Array.isArray(u.tiles)&&!u.tiles.includes('fire_danger'))n.tiles=[...u.tiles,'fire_danger'];APP.state.ui=n;setSetting('ui',JSON.stringify(n))}
+function migrateTiles(){const u=APP.state.ui;if(!u||typeof u!=='object'||(u.overviewTilesFireDanger&&u.overviewTilesAurora))return;const n={...u,overviewTilesFireDanger:true,overviewTilesAurora:true};
+  if(Array.isArray(u.tiles)){const add=[];if(!u.overviewTilesFireDanger&&!u.tiles.includes('fire_danger'))add.push('fire_danger');if(!u.overviewTilesAurora&&!u.tiles.includes('aurora'))add.push('aurora');n.tiles=[...u.tiles,...add]}
+  APP.state.ui=n;setSetting('ui',JSON.stringify(n))}
 function saveUi(){const u={...(APP.state.ui||{}),charts:[...S.enabled],custom:S.custom,sea:[...S.seaShow],seaHide:[...S.seaHide],seaCustom:S.seaCustom};APP.state.ui=u;setSetting('ui',JSON.stringify(u))}
 
 // ---------- calls from Python ----------
@@ -299,7 +300,7 @@ function setPages(){const s=APP.state,uiS=s.ui||{};
   ['tiles',_t('Dlaždice'),'SetOverview',tilesOn+_t(' z ')+tileDefaults().length+_t(' zapnutých')],
   ['forecast',_t('Grafy a predpoveď'),'SetForecast',_t('Percentily obálky ')+`P${envLo()}–P${envHi()} · `+_t('písmo ')+({s:_t('normálne'),m:_t('väčšie'),l:_t('najväčšie')})[(s.ui||{}).chartFont||'m']],
   ['events',_t('Udalosti v okolí'),'SetQuake',nbSummary()],
-  ['sources',_t('Zdroje údajov'),'Map',_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))+' · '+_t('more ')+(s.marine_enabled?_t('zap.'):_t('vyp.'))],
+  ['sources',_t('Zdroje údajov'),'Map',_t('radar ')+(s.radar_enabled?_t('zap.'):_t('vyp.'))],
   ['backup',_t('Záloha a obnova'),'SetBackup',_t('Exportovať alebo obnoviť konfiguráciu')],
   ['about',_t('O aplikácii'),'SetAbout',_t('Verzia, autor, licencia a zdroje údajov')]]}
 function renderSettings(){const pages=setPages();if(!S.setPage||!pages.find(p=>p[0]===S.setPage))S.setPage=pages[0][0];
@@ -340,7 +341,7 @@ function setPage(id){const s=APP.state,p=setPages().find(x=>x[0]===id),head='';
     ${gdSettingsHtml()}`}
   if(id==='sources')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Zdroje údajov')}</h3></div>
     ${sw('radar_enabled',_t('Nowcast a búrky z radaru'),_t('Zrážky na najbližšiu hodinu a búrkové bunky z LibreWXR.'))}
-    ${sw('marine_enabled',_t('Morské údaje'),_t('Teplota mora, hladina a vlny z Open-Meteo Marine pre pobrežné lokality do 30 km. Modelové hodnoty, nie merania; nie sú určené na navigáciu.'))}</div>`;
+    <div class="ts ntNote">${_t('Morské údaje a polárna žiara sa zapínajú pre každú lokalitu zvlášť v jej zdrojoch (ceruzka vpravo hore, Ostatné).')}</div></div>`;
   if(id==='backup')return head+`<div class="card scard"><div class="scTitle"><h3>${_t('Záloha a obnova')}</h3></div><div class="ts">${_t('Export uloží lokality a ich poradie, jednotky, zobrazenie a poradie dlaždíc, nastavenia grafov a vlastné grafy, morský panel a kvalitu ovzdušia do jedného súboru JSON v rovnakom formáte ako Android aplikácia. API kľúče sa neexportujú.')}</div>
     <div class="ts">${_t('Zo zálohy z Androidu sa prevezmú nastavenia, ktoré majú zmysel na počítači. Ostatné (pravidlá a prehľady notifikácií, widgety, obnovovanie na pozadí) sa uchovajú a pri ďalšom exporte sa zapíšu späť, takže súbor môže putovať medzi telefónom a počítačom bez straty.')}</div>
     <div class="aboutBtns"><button class="pill on" id="bkExport">${_t('Exportovať konfiguráciu')}</button><button class="pill" id="bkOpen">${_t('Obnoviť zo súboru…')}</button></div>
