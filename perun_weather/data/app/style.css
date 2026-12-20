@@ -275,7 +275,7 @@ h2{margin:0 0 0 6px;font-size:20px;font-weight:700}
 .fscale.au{overflow:visible;background:none}.fscale.au .tr{position:absolute;inset:0;border-radius:4px}.fscale.au .mk{width:1.5px;top:-1px;bottom:-1px;margin-left:-.75px;border-radius:1px;background:#fff}
 .fscale.au .dot{position:absolute;top:-1px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;display:grid;place-items:center}.fscale.au .dot em{width:7px;height:7px;border-radius:50%;display:block}
 /* the page scrolls with a scrollbar only when it is longer (Nearby events with a long list): its width stays, so the map keeps its size */
-.main{scrollbar-gutter:stable}
+.main{overflow-y:scroll}
 /* Sun and Moon: the day and night map */
 .skMapCard{padding:8px 12px}.skMapHead{display:flex;align-items:center;gap:8px;height:28px;margin-bottom:9px}.skMapHead b{flex:1;font-size:14px}
 .skStep{display:flex;align-items:center;height:28px;border:1px solid var(--edge);border-radius:14px;background:var(--panel)}
@@ -318,7 +318,7 @@ pre.mit{white-space:pre-wrap;font-size:12px;line-height:1.45;font-family:inherit
 .sgHead{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:8px}.sgHead>span{flex:1}
 .sgroup .ts{margin-bottom:10px}
 .tileGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 14px}
-.tcell{display:flex;align-items:center;background:#1A1D24;border:1px solid #414958;border-radius:14px;min-height:52px}
+.tcell{display:flex;align-items:center;background:#1B2330;border:1px solid #414958;border-radius:14px;min-height:52px}
 .tcell.dragging{background:#283241;border-color:var(--blue);opacity:.85}
 .tcell .drag{width:40px;display:flex;justify-content:center;cursor:grab}
 .tcell label{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:12px;cursor:pointer;font-size:14px}

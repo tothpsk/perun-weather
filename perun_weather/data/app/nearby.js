@@ -252,13 +252,15 @@ const flameSvg=(c,size,alpha)=>nbSvg(size,size,`<path d="${FIRE_ICON_D}" fill="$
 const boltSvg=(c,size,alpha)=>nbSvg(size,size,`<path d="${BOLT_GLYPH_D}" fill="${c}" stroke="rgba(16,19,26,.85)" stroke-width="1.6" stroke-linejoin="round" opacity="${alpha||1}"/>`);
 /** The map box, created once and moved into each render of the tab (the tiles and the view stay). */
 function nbMapBox(){if(NB.map)return NB.map;const Lf=window.L;const box=document.createElement('div');box.className='nbMapBox';
-  const tool=(id,label)=>`<button class="nbBubble" id="${id}" aria-label="${esc(label)}" data-tip="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true">${NB_TOOL_SVG[id.slice(2).toLowerCase()]}</svg></button>`;
+  const tool=(id,label)=>`<button class="nbBubble" id="${id}" aria-label="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true">${NB_TOOL_SVG[id.slice(2).toLowerCase()]}</svg></button>`;
   box.innerHTML=`<div class="nbMap" id="nbMapEl" role="application"></div><div class="nbTools">${tool('nbHome',_t('Späť na lokalitu a okruh'))}${tool('nbWorld',_t('Celý svet'))}${tool('nbRefresh',_t('Obnoviť udalosti v okolí'))}${tool('nbInfo',_t('Legenda mapy'))}</div>
     <div class="nbLegend" id="nbLegend" role="dialog" hidden></div><div class="nbMsg" id="nbMsg" role="status" hidden></div>`;
   const M={box,map:null,loc:null,km:0,circle:null,pin:null,dots:null,ring:null,sel:null,touched:false,drawn:null};NB.map=M;
   const $b=id=>box.querySelector('#'+id);
   if(!Lf){const m=$b('nbMsg');m.textContent=_t('Mapu sa nepodarilo načítať.');m.hidden=false;return M}
   const map=Lf.map($b('nbMapEl'),{center:[48.7,19.1],zoom:5,minZoom:1,maxZoom:12,zoomSnap:.5,worldCopyJump:true,renderer:Lf.canvas({tolerance:8})});M.map=map;
+  // No native tips on the zoom buttons: they would show over the map as the round buttons used to.
+  map.getContainer().querySelectorAll('.leaflet-control-zoom a').forEach(a=>a.removeAttribute('title'));
   map.attributionControl.setPrefix('Leaflet');
   // Only the required credit "Leaflet | © OpenStreetMap contributors"; the event sources are in the source line under the list.
   new (nbTileClass())('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,maxNativeZoom:12,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
@@ -439,7 +441,7 @@ HELP.nbNote=()=>{const q=nbQuakes(),l=nbLight(),f=nbFire(),g=nbDis();
 /** The type pills under the map (TypePills): icon and count, three equal outlined pills, any combination, one always on. */
 function nbPillsHtml(){const t=nbTypes(),q=nbQuakes(),l=nbLight(),f=nbFire(),g=nbDis();
   const pill=(k,g,name,count)=>{const en=NB_ENABLED.includes(k),on=en&&t.includes(k),label=count==null?name:name+': '+count;
-    return `<button class="nbPill${on?' on':''}" data-nbtype="${k}" role="checkbox" aria-checked="${on}" aria-label="${esc(label)}" data-tip="${esc(en?label:name+' – '+_t('Pribudne neskôr'))}"${en?'':' aria-disabled="true"'}>${glyph(g,on?C.text:C.muted,16)}${count!=null?`<span>${count}</span>`:''}</button>`};
+    return `<button class="nbPill${on?' on':''}" data-nbtype="${k}" role="checkbox" aria-checked="${on}" aria-label="${esc(label)}"${en?'':' aria-disabled="true"'}>${glyph(g,on?C.text:C.muted,16)}${count!=null?`<span>${count}</span>`:''}</button>`};
   return `<div class="nbPills">${pill('q','SetQuake',_t('Zemetrasenia'),q?q.events.length:null)}${pill('l','Bolt',_t('Blesky'),l?l.storms.length:null)}${pill('f','Fire',_t('Požiare'),f?f.fires.length:null)}${pill('d','Disaster',_t('Katastrofy'),g?g.nearby.length:null)}</div>`}
 
 /** From a nearby notification ("nearby:<id>": an earthquake, a strike L: or a detection D:): the Nearby events tab, the row of
